@@ -169,6 +169,41 @@ def test_frozen_case_rejects_incomplete_historical_evidence(
     assert result.exit_code == 4
 
 
+def _rewrite_codeowners_evidence(case: Path, content: bytes) -> None:
+    path = case / "sources/CODEOWNERS_at_base.txt"
+    path.write_bytes(content)
+    manifest_path = case / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["files"]["sources/CODEOWNERS_at_base.txt"] = hashlib.sha256(content).hexdigest()
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+
+def _collect_frozen(case: Path, repo: Path, store: Path):
+    return CliRunner().invoke(
+        app,
+        ["collect-frozen", "--case", str(case), "--repo-path", str(repo), "--store", str(store)],
+    )
+
+
+def test_frozen_case_accepts_crlf_codeowners_evidence(frozen_case, tmp_path: Path) -> None:
+    case, repo = frozen_case
+    recorded = (case / "sources/CODEOWNERS_at_base.txt").read_bytes()
+    assert b"\r\n" not in recorded
+    # Evidence frozen on Windows has CRLF line endings; it is still the same content.
+    _rewrite_codeowners_evidence(case, recorded.replace(b"\n", b"\r\n"))
+    result = _collect_frozen(case, repo, tmp_path / "out")
+    assert result.exit_code in {0, 1, 2}, result.output
+
+
+def test_frozen_case_rejects_changed_codeowners_evidence(frozen_case, tmp_path: Path) -> None:
+    case, repo = frozen_case
+    recorded = (case / "sources/CODEOWNERS_at_base.txt").read_bytes()
+    _rewrite_codeowners_evidence(case, recorded + b"* @someone-else\r\n")
+    result = _collect_frozen(case, repo, tmp_path / "out")
+    assert result.exit_code == 4
+    assert "CODEOWNERS evidence does not match" in result.output
+
+
 def _make_v4(case: Path, *, available: bool) -> None:
     metadata_path = case / "case.yaml"
     metadata = yaml.safe_load(metadata_path.read_text(encoding="utf-8"))
