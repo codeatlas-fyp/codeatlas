@@ -335,9 +335,9 @@ def load_frozen_case(case_dir: Path, repo_path: Path) -> FrozenCase:
         ),
         None,
     )
-    if recorded_owner != (
-        actual_owner if actual_owner is not None else b"NO CODEOWNERS FILE AT BASE\n"
-    ):
+    expected_owner = actual_owner if actual_owner is not None else b"NO CODEOWNERS FILE AT BASE\n"
+    # Evidence frozen on Windows may carry CRLF line endings; compare line content only.
+    if recorded_owner.replace(b"\r\n", b"\n") != expected_owner.replace(b"\r\n", b"\n"):
         raise ConfigError("Frozen CODEOWNERS evidence does not match the base revision.")
     pr = _json(root / "sources/pr.json")
     commits, reviews = _json(root / "sources/commits.json"), _json(root / "sources/reviews.json")
