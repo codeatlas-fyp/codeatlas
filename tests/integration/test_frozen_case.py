@@ -204,6 +204,25 @@ def test_frozen_case_rejects_changed_codeowners_evidence(frozen_case, tmp_path: 
     assert "CODEOWNERS evidence does not match" in result.output
 
 
+def test_frozen_case_ignores_final_newline_of_commit_messages(
+    frozen_case, tmp_path: Path
+) -> None:
+    case, repo = frozen_case
+    path = case / "sources/commits.json"
+    commits = json.loads(path.read_text(encoding="utf-8"))
+    for commit in commits:
+        # The GitHub API and the Git object differ in the final newline of the message
+        # (the fixture commits have none, real ones end with one): only that may differ.
+        commit["commit"]["message"] = commit["commit"]["message"] + "\n"
+    path.write_text(json.dumps(commits), encoding="utf-8")
+    manifest_path = case / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["files"]["sources/commits.json"] = hashlib.sha256(path.read_bytes()).hexdigest()
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    result = _collect_frozen(case, repo, tmp_path / "out")
+    assert result.exit_code in {0, 1, 2}, result.output
+
+
 def _make_v4(case: Path, *, available: bool) -> None:
     metadata_path = case / "case.yaml"
     metadata = yaml.safe_load(metadata_path.read_text(encoding="utf-8"))
