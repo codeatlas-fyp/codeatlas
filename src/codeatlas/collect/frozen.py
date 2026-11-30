@@ -403,7 +403,9 @@ def load_frozen_case(case_dir: Path, repo_path: Path) -> FrozenCase:
             actual = git._repo[oid]
             if (
                 not isinstance(actual, pygit2.Commit)
-                or details.get("message") != actual.message
+                or not isinstance(details.get("message"), str)
+                # The GitHub API and the Git object differ in the final newline of a message.
+                or details["message"].rstrip("\r\n") != actual.message.rstrip("\r\n")
                 or _time(date) != datetime.fromtimestamp(actual.commit_time, UTC)
             ):
                 raise ConfigError("Frozen commit metadata does not match the local Git object.")
