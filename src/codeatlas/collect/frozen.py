@@ -335,9 +335,9 @@ def load_frozen_case(case_dir: Path, repo_path: Path) -> FrozenCase:
         ),
         None,
     )
-    if recorded_owner != (
-        actual_owner if actual_owner is not None else b"NO CODEOWNERS FILE AT BASE\n"
-    ):
+    expected_owner = actual_owner if actual_owner is not None else b"NO CODEOWNERS FILE AT BASE\n"
+    # Evidence frozen on Windows may carry CRLF line endings; compare line content only.
+    if recorded_owner.replace(b"\r\n", b"\n") != expected_owner.replace(b"\r\n", b"\n"):
         raise ConfigError("Frozen CODEOWNERS evidence does not match the base revision.")
     pr = _json(root / "sources/pr.json")
     commits, reviews = _json(root / "sources/commits.json"), _json(root / "sources/reviews.json")
@@ -403,7 +403,9 @@ def load_frozen_case(case_dir: Path, repo_path: Path) -> FrozenCase:
             actual = git._repo[oid]
             if (
                 not isinstance(actual, pygit2.Commit)
-                or details.get("message") != actual.message
+                or not isinstance(details.get("message"), str)
+                # The GitHub API and the Git object differ in the final newline of a message.
+                or details["message"].rstrip("\r\n") != actual.message.rstrip("\r\n")
                 or _time(date) != datetime.fromtimestamp(actual.commit_time, UTC)
             ):
                 raise ConfigError("Frozen commit metadata does not match the local Git object.")
