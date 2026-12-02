@@ -2,6 +2,8 @@
 
 All three rankers read the same `Corpus` (same chunks, same text, same pinned commit) and
 the same criteria, word for word: the criterion text and its version are never rewritten.
+(The exploratory `title_context` run option puts the requirement title in front of the query
+before it reaches every ranker alike; see `query_context`.)
 So a difference between rankers comes from the ranker alone.
 
 Scoring:

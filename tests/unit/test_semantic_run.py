@@ -201,3 +201,33 @@ def test_load_once_retries_a_loader_that_failed() -> None:
     with pytest.raises(EmbedderUnavailable):
         loaders["codet5p"]()
     assert isinstance(loaders["codet5p"](), BagOfWords) and len(attempts) == 2
+
+
+# ---- title_context option (exploratory, default off) -----------------------------------------
+
+TITLE = Criterion(
+    criterion_id="SBX-3:v1:ac1",
+    key="SBX-3",
+    version_no=1,
+    text="Late fee for overdue books",
+    derived_from_description=True,
+)
+VAGUE = Criterion(
+    criterion_id="SBX-3:v1:ac2",
+    key="SBX-3",
+    version_no=1,
+    text="Users are confused today.",
+    derived_from_description=True,
+)
+
+
+def test_title_context_changes_the_query_only() -> None:
+    plain = _run(criteria=[TITLE, VAGUE], bm25_only=True)
+    titled = _run(criteria=[TITLE, VAGUE], bm25_only=True, title_context=True)
+    bm25_plain = next(o for o in plain.outputs if o.name == "bm25")
+    bm25_titled = next(o for o in titled.outputs if o.name == "bm25")
+    assert bm25_plain.rankings.get("SBX-3:v1:ac2", []) == []  # no shared word with the code
+    top = bm25_titled.rankings["SBX-3:v1:ac2"][0].entity_id
+    assert top.endswith("calculate_late_fee")
+    assert {c.criterion_id for c in titled.candidates} <= {"SBX-3:v1:ac1", "SBX-3:v1:ac2"}
+    assert [g.criterion_id for g in titled.gates] == ["SBX-3:v1:ac1", "SBX-3:v1:ac2"]

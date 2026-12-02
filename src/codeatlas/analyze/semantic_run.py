@@ -22,6 +22,7 @@ from typing import Final
 from codeatlas.analyze import rankers
 from codeatlas.analyze.codet5p import EmbedderUnavailable, load_codet5p
 from codeatlas.analyze.minilm import load_minilm
+from codeatlas.analyze.query_context import with_requirement_title
 from codeatlas.analyze.rankers import Embedder, RankerOutput
 from codeatlas.analyze.semantic_corpus import Corpus, build_corpus
 from codeatlas.analyze.semantic_gate import (
@@ -93,10 +94,13 @@ def run_semantic(
     loaders: dict[str, Loader] | None = None,
     cache_root: Path | None = None,
     exclude_tests: bool = False,
+    title_context: bool = False,
 ) -> SemanticRunResult:
     """`cache_root` is where the default loaders keep embedding vectors between runs (a
     folder `embeddings/` inside it); None keeps no cache. Ignored when `loaders` is given.
-    `exclude_tests` leaves entities in test files out of the corpus (default off)."""
+    `exclude_tests` leaves entities in test files out of the corpus (default off).
+    `title_context` ranks each criterion with its requirement's title in front of it
+    (`query_context.with_requirement_title`, default off); ids and stored text are unchanged."""
     corpus = build_corpus(
         entities=entities,
         file_sources=file_sources,
@@ -106,14 +110,15 @@ def run_semantic(
     calibration = calibration or load_calibration()
     loaders = loaders if loaders is not None else default_loaders(cache_root)
 
-    outputs = [rankers.rank_bm25(corpus, criteria)]
+    queries = with_requirement_title(criteria) if title_context else criteria
+    outputs = [rankers.rank_bm25(corpus, queries)]
     for name in ("minilm", "codet5p"):
         load = loaders.get(name)
         if bm25_only or load is None:
             why = "disabled (bm25_only)" if bm25_only else "no loader configured"
             outputs.append(RankerOutput(name, f"{name}@unavailable", "unavailable", why))
             continue
-        outputs.append(rankers.rank_dense(name, corpus, criteria, load))
+        outputs.append(rankers.rank_dense(name, corpus, queries, load))
 
     candidates = rankers.fuse_candidates(criteria, outputs, top_k=top_k)
     gates = decide([c.criterion_id for c in criteria], outputs, calibration)
