@@ -106,6 +106,7 @@ def run_case(
         calibration=load_calibration(args.calibration) if args.calibration else None,
         loaders=loaders,
         exclude_tests=args.exclude_tests,
+        title_context=args.title_context,
     )
     folder = args.out / case.case_id
     write_export(
@@ -175,6 +176,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="leave entities in test files out of the corpus (exploratory option, default off)",
     )
+    parser.add_argument(
+        "--title-context",
+        action="store_true",
+        help="rank each criterion with its requirement title in front (exploratory, default off)",
+    )
     args = parser.parse_args(argv)
     if not args.case and args.cases_dir is None:
         parser.error("give --cases-dir or at least one --case")
@@ -207,6 +213,7 @@ def main(argv: list[str] | None = None) -> int:
         json.dumps(
             {
                 "exclude_tests": args.exclude_tests,
+                "title_context": args.title_context,
                 "top_k": args.top_k,
                 "bm25_only": args.bm25_only,
                 "calibration": str(args.calibration) if args.calibration else "default",

@@ -242,6 +242,15 @@ def test_run_with_exclude_tests_still_passes_the_entity_list_check(tmp_path: Pat
     assert all(r["universe_ok"] for r in summary)
 
 
+def test_run_with_title_context_records_the_option(tmp_path: Path) -> None:
+    assert _run(tmp_path, "--title-context") == 0
+    out = tmp_path / "out"
+    options = json.loads((out / "run_options.json").read_text(encoding="utf-8"))
+    assert options["title_context"] is True and options["exclude_tests"] is False
+    rows = list(csv.DictReader((out / "LB-01" / "rankings.csv").open(encoding="utf-8")))
+    assert {r["criterion_id"] for r in rows} <= {"LB-01K-1:v1:ac1", "LB-01K-1:v1:ac2"}
+
+
 def test_run_scores_the_cases_with_labels(tmp_path: Path) -> None:
     labels = tmp_path / "labels.csv"
     labels.write_text(
