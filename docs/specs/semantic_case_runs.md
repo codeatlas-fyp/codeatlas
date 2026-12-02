@@ -36,6 +36,10 @@ uv run python scripts/run_semantic_cases.py --repos-dir D:\FYP\codeatlas-eval\ev
 
 `--exclude-tests` (default off) removes every entity in a test file before any ranker reads the corpus. A file counts as a test file by `codeatlas.analyze.test_paths.is_test_path`: under a `tests/` or `test/` folder, or named `test_*.py`, `*_test.py` or `conftest.py`. This is the same rule that fills the `is_test` column of `packet/entities.csv`, so the entity list check compares the corpus with the packet rows that have `is_test = 0`. The run folder gets `run_options.json`, and `cases_summary.json` gets `tests_excluded` and `candidates` per case. Models, fusion and gate thresholds are unchanged. Results of this option on a reference it was chosen on are post-hoc exploratory results, not held-out validation. Always write them to a separate `--out` folder.
 
+### Exploratory option: requirement title as query context
+
+`--title-context` (default off) ranks every criterion with its requirement's title in front of the query text. The title is the first line of the requirement version's ac1 criterion, which the splitter takes from the issue text. Criteria that lost their topic when the issue was split ("Use sphinx is a better way.") get it back. Criterion ids, the stored criterion text, the export and the labels are unchanged; `run_options.json` records `title_context`. It can be combined with `--exclude-tests`. The same caution applies: results on the reference it was chosen on are post-hoc and exploratory.
+
 ## What the results contain
 
 | Output | Content |
