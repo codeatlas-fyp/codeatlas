@@ -52,6 +52,43 @@ def _json(path: Path) -> Any:
         raise ConfigError("Frozen case contains missing or invalid JSON evidence.") from error
 
 
+_TEXT_FIELDS = ("summary", "description")
+
+
+class FrozenHistoryUnavailable(Exception):
+    """The requirement history at the cutoff cannot be rebuilt; the message says why."""
+
+
+def _cutoff_texts(summary: str, description: str) -> set[str]:
+    """The text `jira_<KEY>_at_cutoff.txt` would hold for this summary and description.
+
+    The freeze tool writes `summary, blank line, description` in text mode and the loader reads
+    it back with universal newlines. Written on Windows, a CRLF inside Jira text becomes CR CR LF
+    and reads back as two line breaks, so both platforms' forms are exact matches.
+    """
+    text = f"{summary}\n\n{description}".rstrip()
+    written = (text, text.replace("\n", "\r\n"))
+    return {w.replace("\r\n", "\n").replace("\r", "\n").rstrip() for w in written}
+
+
+def _entry(
+    index: int,
+    history: dict[str, Any],
+    field: str,
+    old: str | None,
+    new: str | None,
+    *,
+    archived: bool,
+) -> dict[str, Any]:
+    """One changelog entry for the lifecycle reconstruction (no author: none is verified)."""
+    identity = history.get("archive_mid") if archived else history.get("id")
+    return {
+        "id": str(identity or f"frozen-{index}"),
+        "created": history["created"],
+        "items": [{"field": field, "fromString": old, "toString": new}],
+    }
+
+
 class FrozenJira:
     """Read only the issue, history, categories and memberships covered by a manifest."""
 
@@ -170,6 +207,103 @@ class FrozenJira:
             "text_note": fields.get("reconstruction_note", ""),
             "state": state,
         }
+
+    def fetch_cutoff_history(
+        self, key: str, snapshot: dict[str, Any]
+    ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+        """The requirement text history up to the cutoff, as an issue and a changelog.
+
+        Only summary and description are rebuilt, from the frozen issue: an archived issue is
+        replayed forward from its created text, a cached REST issue is rolled back from its
+        fetched text with the old values of later edits. The text at the cutoff must equal
+        `jira_<KEY>_at_cutoff.txt`. Status, priority, assignee, labels and every other field
+        are left out: their values as fetched are not their values at the cutoff. Raises
+        `FrozenHistoryUnavailable` with the reason when the history cannot be rebuilt.
+        """
+        if snapshot.get("text_status") != "reconstructed":
+            raise FrozenHistoryUnavailable(
+                f"cutoff text is {snapshot.get('text_status')}"
+                + (f" ({snapshot['text_note']})" if snapshot.get("text_note") else "")
+            )
+        relative = f"sources/jira_{key}.json"
+        if relative not in self.listed:
+            raise FrozenHistoryUnavailable("no frozen issue history")
+        issue = _json(self.root / relative)
+        fields = issue.get("fields") if isinstance(issue, dict) else None
+        changelog = issue.get("changelog") if isinstance(issue, dict) else None
+        histories = changelog.get("histories") if isinstance(changelog, dict) else None
+        if (
+            not isinstance(issue, dict)
+            or issue.get("key") != key
+            or not isinstance(fields, dict)
+            or not isinstance(fields.get("created"), str)
+            or not isinstance(histories, list)
+            or not all(
+                isinstance(h, dict)
+                and isinstance(h.get("created"), str)
+                and isinstance(h.get("items"), list)
+                for h in histories
+            )
+        ):
+            raise FrozenHistoryUnavailable("frozen issue history is incomplete")
+        if _time(fields["created"]) > self.cutoff:
+            raise FrozenHistoryUnavailable("issue created after the cutoff")
+        text = {name: fields.get(name) or "" for name in _TEXT_FIELDS}
+        if not all(isinstance(value, str) for value in text.values()):
+            raise FrozenHistoryUnavailable("frozen issue text is not plain text")
+        ordered = sorted(
+            enumerate(histories), key=lambda pair: (_time(pair[1]["created"]), pair[0])
+        )
+        edits = [
+            (index, history, item)
+            for index, history in ordered
+            for item in history["items"]
+            if isinstance(item, dict) and item.get("field") in _TEXT_FIELDS
+        ]
+        before = [edit for edit in edits if _time(edit[1]["created"]) <= self.cutoff]
+        archived = issue.get("source") == "apache_mail_archive"
+        if archived:
+            # The created text, then each archived edit (new value only), up to the cutoff.
+            entries = []
+            for index, history, item in before:
+                field = item["field"]
+                if not isinstance(item.get("toString"), str):
+                    raise FrozenHistoryUnavailable(f"archived {field} edit has no new text")
+                entries.append(
+                    _entry(index, history, field, text[field], item["toString"], archived=True)
+                )
+                text[field] = item["toString"]
+        else:
+            # Undo every edit after the cutoff, newest first, with its recorded old value.
+            for _, history, item in reversed(edits):
+                if _time(history["created"]) <= self.cutoff:
+                    break
+                if not isinstance(item.get("fromString"), str):
+                    raise FrozenHistoryUnavailable(
+                        f"{item['field']} edit at {history['created']} has no old text"
+                    )
+                text[item["field"]] = item["fromString"]
+            entries = [
+                _entry(
+                    index,
+                    history,
+                    item["field"],
+                    item.get("fromString"),
+                    item.get("toString"),
+                    archived=False,
+                )
+                for index, history, item in before
+            ]
+        recorded = (snapshot.get("text") or "").rstrip()
+        if recorded not in _cutoff_texts(text["summary"], text["description"]):
+            raise FrozenHistoryUnavailable(
+                "rebuilt text at the cutoff does not match the frozen cutoff text"
+            )
+        bounded = {
+            "key": key,
+            "fields": {"created": fields["created"], **text},
+        }
+        return bounded, entries
 
     def group_members(self, group: str) -> set[str]:
         if not re.fullmatch(r"[\w.-]+", group):

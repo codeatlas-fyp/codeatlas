@@ -31,6 +31,7 @@ from codeatlas.analyze import semantic_run as semantic_run_analysis
 from codeatlas.analyze.lifecycle import JiraHistory, LifecycleContext, TextForms, reconstruct
 from codeatlas.bundle.hashing import effective_policy_hash, sha256_hex, verdict_hash
 from codeatlas.bundle.store import BundleStore, load_bundle
+from codeatlas.collect.frozen import FrozenHistoryUnavailable
 from codeatlas.collect.git.repo import DiffHunk, FileDelta
 from codeatlas.collect.jira.adf import adf_to_text, wiki_to_text
 from codeatlas.config import ChangeFile
@@ -672,13 +673,46 @@ def collect_bundle(
                 read_cutoff = getattr(source, "fetch_cutoff_snapshot", None)
                 if not callable(read_cutoff):
                     raise ConfigError("Frozen cutoff adapter is unavailable.")
-                frozen_cutoff[key] = read_cutoff(key)
+                snapshot = read_cutoff(key)
+                frozen_cutoff[key] = snapshot
+                read_history = getattr(source, "fetch_cutoff_history", None)
+                try:
+                    if not callable(read_history):
+                        raise FrozenHistoryUnavailable("no frozen history adapter")
+                    issue, changelog = read_history(key, snapshot)
+                except FrozenHistoryUnavailable as error:
+                    snapshot["history"] = {"status": "unavailable", "reason": str(error)}
+                    notes.append(
+                        f"{key}: cutoff text and state are snapshots; lifecycle history is "
+                        f"incomplete ({error})"
+                    )
+                    notes.append(
+                        f"{key}: semantic ranking unavailable without a historical version identity"
+                    )
+                    continue
+                # Summary and description history up to the cutoff, cross-checked against the
+                # frozen cutoff text. No status, priority, assignee or label history: those stay
+                # unavailable, so C3, C4, C7 and C8 keep INSUFFICIENT_EVIDENCE.
+                snapshot["history"] = {"status": "rebuilt", "text_edits": len(changelog)}
                 notes.append(
-                    f"{key}: cutoff text and state are snapshots; lifecycle history is incomplete"
+                    f"{key}: requirement text history rebuilt from frozen evidence up to the "
+                    "cutoff; status, priority, assignee and labels are unavailable"
                 )
-                notes.append(
-                    f"{key}: semantic ranking unavailable without a historical version identity"
+                context = LifecycleContext(
+                    policy=request.policy,
+                    approvers=frozenset(),
+                    authorities=None,
+                    new_statuses=frozenset(),
+                    retrieved_at=at,
+                    extractor_version=__version__,
                 )
+                with log.stage("lifecycle"):
+                    result = reconstruct(
+                        JiraHistory(issue=issue, changelog=changelog), context, TEXT_FORMS
+                    )
+                events += result.events
+                versions += result.versions
+                lifecycle.append(result.facts)
                 continue
             try:
                 issue = source.fetch_issue(key)
