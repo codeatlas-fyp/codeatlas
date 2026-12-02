@@ -1,4 +1,4 @@
-"""The shared test-file rule (schema.test_paths) matches the case packets' is_test column."""
+"""The shared test-file rule (schema.test_paths), used by C9@4 and the case packets."""
 
 import importlib.util
 import sys
@@ -25,23 +25,32 @@ def _prepare_case():  # type: ignore[no-untyped-def]
         sys.path.pop(0)
 
 
-SAMPLES = [
-    "tests/unit/test_x.py",
-    "airflow/tests/models/test_dag.py",
-    "pkg/test_fees.py",
-    "pkg/fees_test.py",
-    "conftest.py",
-    "pkg/conftest.py",
-    "pyarrow\\\\tests\\\\test_array.py",
-    "pkg/fees.py",
-    "airflow/models/dag.py",
-    "docs/exts/exampleinclude.py",
+EXPECTED = [
+    ("tests/unit/test_x.py", True),
+    ("airflow/tests/models/test_dag.py", True),
+    ("pkg/test_fees.py", True),
+    ("test_fees.py", True),
+    ("pkg/fees_test.py", True),
+    ("conftest.py", True),
+    ("pkg/conftest.py", True),
+    ("pyarrow\\tests\\test_array.py", True),
+    ("pkg/fees.py", False),
+    ("airflow/models/dag.py", False),
+    ("docs/exts/exampleinclude.py", False),
 ]
 
 
-@pytest.mark.parametrize("path", SAMPLES)
-def test_same_answer_as_the_packets(path: str) -> None:
-    assert is_test_path(path) == _prepare_case().is_test_file(path)
+@pytest.mark.parametrize(("path", "expected"), EXPECTED)
+def test_the_rule_itself(path: str, expected: bool) -> None:
+    assert is_test_path(path) is expected
+
+
+@pytest.mark.parametrize(("path", "expected"), EXPECTED)
+def test_case_packets_use_the_same_rule(path: str, expected: bool) -> None:
+    """scripts/prepare_case.py delegates to schema.test_paths; it keeps no copy of the markers."""
+    prepare = _prepare_case()
+    assert prepare.is_test_file(path) is expected
+    assert not hasattr(prepare, "TEST_MARKERS")
 
 
 def test_conftest_and_plain_code() -> None:
