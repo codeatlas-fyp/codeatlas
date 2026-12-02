@@ -29,6 +29,7 @@ from semantic_target import load_target
 from codeatlas.analyze.criteria import split_criteria
 from codeatlas.analyze.semantic_corpus import ELIGIBLE_KINDS
 from codeatlas.analyze.semantic_labels import entity_ref
+from codeatlas.analyze.test_paths import is_test_path
 
 ENTITY_COLUMNS = (
     "entity_id",
@@ -41,12 +42,11 @@ ENTITY_COLUMNS = (
     "signature",
 )
 CRITERIA_COLUMNS = ("criterion_id", "key", "version_no", "criterion_text")
-TEST_MARKERS = ("tests/", "test/", "/test_", "_test.py", "conftest.py")
 
 
 def is_test_file(path: str) -> bool:
-    name = "/" + path.replace("\\", "/")
-    return name.rsplit("/", 1)[-1].startswith("test_") or any(m in name for m in TEST_MARKERS)
+    """Kept as the packet-side name; the rule itself is `analyze.test_paths.is_test_path`."""
+    return is_test_path(path)
 
 
 def _write(path: Path, columns: tuple[str, ...], rows: list[dict[str, str]]) -> None:
