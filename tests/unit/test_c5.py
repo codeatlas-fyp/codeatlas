@@ -68,7 +68,7 @@ def _commit(sha: str, login: str | None) -> Commit:
     )
 
 
-def _review(reviewer: str, state: str, commit_id: str) -> Review:
+def _review(reviewer: str, state: str, commit_id: str | None) -> Review:
     return Review(
         evidence_id=f"review:{reviewer}:{commit_id}",
         source="github",
@@ -385,3 +385,59 @@ def test_new_bundle_uses_versioned_c5() -> None:
 
     bundle = _bundle(governance=_governance(), reviews=[], commits=[], changed=[])
     assert "C5@2" in evaluate_bundle(bundle, "a" * 64).ruleset_version
+
+
+# ---- reviews whose commit GitHub did not record (frozen v2 fix a) ----------------------------
+
+
+def test_null_commit_approval_is_never_approval_of_head() -> None:
+    """A decisive approval with an unknown commit gives INSUFFICIENT_EVIDENCE, not SATISFIED."""
+    rule = C5OwnerDidNotApprove()
+    bundle = _bundle(
+        governance=_governance("/payments/ @areej\n"),
+        reviews=[_review("areej", "APPROVED", None)],
+        commits=[_commit("head", "yusra")],
+        changed=[_changed("payments/fees.py")],
+    )
+    result = rule.check(bundle, [], bundle.policy)
+    assert result.outcome == "INSUFFICIENT_EVIDENCE"
+    assert "no recorded commit" in result.message
+
+
+def test_null_commit_approval_does_not_hide_a_head_approval() -> None:
+    """Another owner's approval at the head still satisfies the path."""
+    rule = C5OwnerDidNotApprove()
+    bundle = _bundle(
+        governance=_governance("/payments/ @areej @saleha\n"),
+        reviews=[_review("areej", "APPROVED", None), _review("saleha", "APPROVED", "head")],
+        commits=[_commit("head", "yusra")],
+        changed=[_changed("payments/fees.py")],
+    )
+    assert rule.check(bundle, [], bundle.policy).outcome == "SATISFIED"
+
+
+def test_null_commit_changes_requested_is_not_decisive() -> None:
+    """Changes requested on an unknown commit is not approval either way: still VIOLATED."""
+    rule = C5OwnerDidNotApprove()
+    bundle = _bundle(
+        governance=_governance("/payments/ @areej\n"),
+        reviews=[_review("areej", "CHANGES_REQUESTED", None)],
+        commits=[_commit("head", "yusra")],
+        changed=[_changed("payments/fees.py")],
+    )
+    assert rule.check(bundle, [], bundle.policy).outcome == "VIOLATED"
+
+
+def test_null_commit_approval_superseded_by_later_head_approval() -> None:
+    """The reviewer's latest decision counts: a later approval at the head satisfies."""
+    rule = C5OwnerDidNotApprove()
+    early = _review("areej", "APPROVED", None).model_copy(
+        update={"submitted_at": NOW - timedelta(hours=1), "evidence_id": "review:areej:early"}
+    )
+    bundle = _bundle(
+        governance=_governance("/payments/ @areej\n"),
+        reviews=[early, _review("areej", "APPROVED", "head")],
+        commits=[_commit("head", "yusra")],
+        changed=[_changed("payments/fees.py")],
+    )
+    assert rule.check(bundle, [], bundle.policy).outcome == "SATISFIED"
