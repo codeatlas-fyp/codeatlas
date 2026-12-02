@@ -142,7 +142,9 @@ class FrozenJira:
         for name in ("status", "priority", "assignee", "resolution"):
             entry = states.get(name)
             if not isinstance(entry, dict) or entry.get("reconstruction") not in {
-                "reconstructed", "unverifiable", "unavailable"
+                "reconstructed",
+                "unverifiable",
+                "unavailable",
             }:
                 raise ConfigError("Frozen Jira cutoff field status is invalid.")
             if (
@@ -156,8 +158,7 @@ class FrozenJira:
                 raise ConfigError("Unavailable frozen Jira state must not contain a value.")
             changes = entry.get("changes_up_to_cutoff")
             if not isinstance(changes, list) or any(
-                not isinstance(change, dict)
-                or _time(change.get("at")) > self.cutoff
+                not isinstance(change, dict) or _time(change.get("at")) > self.cutoff
                 for change in changes
             ):
                 raise ConfigError("Frozen Jira transitions are invalid or after the cutoff.")
