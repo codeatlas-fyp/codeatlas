@@ -17,7 +17,7 @@ from codeatlas.bundle.replay import replay
 from codeatlas.bundle.store import BUNDLE_FILE, VERDICT_FILE, load_bundle, load_verdict
 from codeatlas.errors import CodeAtlasError, ReplayMismatchError
 from codeatlas.evaluate.links import bundle_links
-from codeatlas.evaluate.rules import default_rules, ruleset_version
+from codeatlas.evaluate.rules import default_rules, has_text_history, ruleset_version
 from codeatlas.evaluate.verdict import decide, run_rules
 from codeatlas.schema import CheckResult, EvidenceBundle, TraceLink, Verdict, VerdictValue
 
@@ -113,6 +113,7 @@ def evaluate_stored(bundle: EvidenceBundle, bundle_hash: str) -> Verdict:
         semantic_run=bundle.semantic_run is not None,
         advisory_c9=bundle.c9_rule_version == "3",
         frozen_cutoff=bundle.frozen_jira_cutoff is not None,
+        frozen_text_history=has_text_history(bundle),
     )
     results = run_rules(rules, bundle, bundle_links(bundle))
     value = decide(results)
