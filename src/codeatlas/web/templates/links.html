@@ -48,7 +48,7 @@
     <div class="sechead sechead--table">
       <div>
         <h2 id="crit-{{ loop.index }}" class="h-md">Top suggestions for <span class="mono key">{{ crit.criterion_id }}</span></h2>
-        <p class="sub small">“{{ crit.text }}” · ranked by BM25 and a local embedding model, fused. Suggestions are unverified, never confirmed traceability. They can satisfy the advisory C9 check and so contribute to PASS; C9 marks each such result PROVISIONAL.</p>
+        <p class="sub small">“{{ crit.text }}” · ranked by BM25 and a local embedding model, fused. Suggestions are unverified, never confirmed traceability. They can satisfy the advisory C9 check and so contribute to PASS. From C9@4 on, C9 marks each such result PROVISIONAL; older bundles keep their original C9 wording.</p>
       </div>
       {% for m in view.model_ids %}<span class="mono small codebox">{{ m }}</span>{% endfor %}
     </div>
