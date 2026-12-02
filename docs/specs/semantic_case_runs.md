@@ -28,6 +28,14 @@ A no-key case such as SP-03 (`jira_keys: [none]` in `case.yaml`) has no requirem
 
 `--labels` is a CSV of the adjudicated semantic labels with the columns `criterion_id, criterion_text, entity_id`. A criterion has one row per relevant entity, and an empty `entity_id` means no match. The `entity_id` can be the `label_ref` form, for example `airflow/models/dag.py::DAG.clear`.
 
+## Exploratory option: leave test files out of the corpus
+
+```powershell
+uv run python scripts/run_semantic_cases.py --repos-dir D:\FYP\codeatlas-eval\eval\repos --cases-dir D:\FYP\codeatlas-eval\eval\cases --out runs\exploratory-notests --labels scoring_labels.csv --exclude-tests
+```
+
+`--exclude-tests` (default off) removes every entity in a test file before any ranker reads the corpus. A file counts as a test file by `codeatlas.analyze.test_paths.is_test_path`: under a `tests/` or `test/` folder, or named `test_*.py`, `*_test.py` or `conftest.py`. This is the same rule that fills the `is_test` column of `packet/entities.csv`, so the entity list check compares the corpus with the packet rows that have `is_test = 0`. The run folder gets `run_options.json`, and `cases_summary.json` gets `tests_excluded` and `candidates` per case. Models, fusion and gate thresholds are unchanged. Results of this option on a reference it was chosen on are post-hoc exploratory results, not held-out validation. Always write them to a separate `--out` folder.
+
 ## What the results contain
 
 | Output | Content |
