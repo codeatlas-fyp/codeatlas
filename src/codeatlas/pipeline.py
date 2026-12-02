@@ -158,6 +158,7 @@ def evaluate_bundle(
             complete_file_inventory="changed_files" in bundle.model_fields_set,
             semantic_run=bundle.semantic_run is not None,
             advisory_c9=bundle.c9_rule_version == "3",
+            labelled_c9=bundle.c9_rule_version == "4",
             frozen_cutoff=bundle.frozen_jira_cutoff is not None,
             frozen_text_history=has_text_history(bundle),
         )
@@ -867,7 +868,7 @@ def collect_bundle(
             collection_notes=sorted(set(notes)),
             changed_files=changed_files,
             semantic_run=semantic_run,
-            c9_rule_version="3",
+            c9_rule_version="4",
             frozen_jira_cutoff=frozen_cutoff,
         )
 

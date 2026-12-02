@@ -17,6 +17,7 @@ from codeatlas.evaluate.rules.c7_test_evidence import FrozenTestEvidenceStub, Te
 from codeatlas.evaluate.rules.c8_priority_authority import PriorityWithoutAuthority
 from codeatlas.evaluate.rules.c9_unexplained_change import (
     C9Advisory,
+    C9LabelledSuggestions,
     C9SemanticRun,
     C9UnexplainedChange,
 )
@@ -30,6 +31,7 @@ def default_rules(
     complete_file_inventory: bool = False,
     semantic_run: bool = False,
     advisory_c9: bool = False,
+    labelled_c9: bool = False,
     frozen_cutoff: bool = False,
     frozen_text_history: bool = False,
 ) -> tuple[Rule, ...]:
@@ -45,7 +47,9 @@ def default_rules(
         C5Legacy()
         if legacy_c5
         else (C5CompleteFileInventory() if complete_file_inventory else C5OwnerDidNotApprove()),
-        C9Advisory()
+        C9LabelledSuggestions()
+        if labelled_c9
+        else C9Advisory()
         if advisory_c9
         else (C9SemanticRun() if semantic_run else C9UnexplainedChange()),
     )
