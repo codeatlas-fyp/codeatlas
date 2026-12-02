@@ -105,12 +105,15 @@ def run_case(
         bm25_only=args.bm25_only,
         calibration=load_calibration(args.calibration) if args.calibration else None,
         loaders=loaders,
+        exclude_tests=args.exclude_tests,
     )
     folder = args.out / case.case_id
     write_export(
         folder, result, criteria, run_id=case.case_id, repo=case.repo_name, top_n=args.top_n
     )
-    check = check_universe(result, read_entity_ids(case.entities_csv))
+    check = check_universe(
+        result, read_entity_ids(case.entities_csv, exclude_tests=args.exclude_tests)
+    )
     (folder / UNIVERSE_NAME).write_text(
         json.dumps(check.as_dict(), indent=2) + "\n", encoding="utf-8"
     )
@@ -124,6 +127,8 @@ def run_case(
         "analysis_root": case.analysis_root or "/",
         "status": "ran",
         "entities": check.corpus,
+        "tests_excluded": result.corpus.excluded_tests,
+        "candidates": len(result.candidates),
         "criteria": len(criteria),
         "rankers": {r.name: r.state for r in result.summary.rankers},
         "gates": dict(sorted(gates.items())),
@@ -165,6 +170,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--calibration", type=Path, default=None)
     parser.add_argument("--cache", type=Path, default=CACHE)
     parser.add_argument("--bm25-only", action="store_true")
+    parser.add_argument(
+        "--exclude-tests",
+        action="store_true",
+        help="leave entities in test files out of the corpus (exploratory option, default off)",
+    )
     args = parser.parse_args(argv)
     if not args.case and args.cases_dir is None:
         parser.error("give --cases-dir or at least one --case")
@@ -193,6 +203,20 @@ def main(argv: list[str] | None = None) -> int:
 
     rows.sort(key=lambda r: str(r["case_id"]))
     args.out.mkdir(parents=True, exist_ok=True)
+    (args.out / "run_options.json").write_text(
+        json.dumps(
+            {
+                "exclude_tests": args.exclude_tests,
+                "top_k": args.top_k,
+                "bm25_only": args.bm25_only,
+                "calibration": str(args.calibration) if args.calibration else "default",
+            },
+            indent=2,
+            sort_keys=True,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
     (args.out / "cases_summary.json").write_text(
         json.dumps(rows, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )

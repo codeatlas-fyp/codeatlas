@@ -224,6 +224,24 @@ def test_run_writes_one_checked_folder_per_case(tmp_path: Path) -> None:
     assert "| LB-01 | lib | lib |" in (out / "cases_summary.md").read_text(encoding="utf-8")
 
 
+def test_run_records_options_and_candidate_counts(tmp_path: Path) -> None:
+    assert _run(tmp_path) == 0
+    out = tmp_path / "out"
+    options = json.loads((out / "run_options.json").read_text(encoding="utf-8"))
+    assert options["exclude_tests"] is False
+    summary = json.loads((out / "cases_summary.json").read_text(encoding="utf-8"))
+    assert all(r["tests_excluded"] == 0 and r["candidates"] > 0 for r in summary)
+
+
+def test_run_with_exclude_tests_still_passes_the_entity_list_check(tmp_path: Path) -> None:
+    assert _run(tmp_path, "--exclude-tests") == 0
+    out = tmp_path / "out"
+    options = json.loads((out / "run_options.json").read_text(encoding="utf-8"))
+    assert options["exclude_tests"] is True
+    summary = json.loads((out / "cases_summary.json").read_text(encoding="utf-8"))
+    assert all(r["universe_ok"] for r in summary)
+
+
 def test_run_scores_the_cases_with_labels(tmp_path: Path) -> None:
     labels = tmp_path / "labels.csv"
     labels.write_text(
