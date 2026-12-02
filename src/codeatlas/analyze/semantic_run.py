@@ -92,10 +92,17 @@ def run_semantic(
     calibration: GateCalibration | None = None,
     loaders: dict[str, Loader] | None = None,
     cache_root: Path | None = None,
+    exclude_tests: bool = False,
 ) -> SemanticRunResult:
     """`cache_root` is where the default loaders keep embedding vectors between runs (a
-    folder `embeddings/` inside it); None keeps no cache. Ignored when `loaders` is given."""
-    corpus = build_corpus(entities=entities, file_sources=file_sources, pinned_sha=pinned_sha)
+    folder `embeddings/` inside it); None keeps no cache. Ignored when `loaders` is given.
+    `exclude_tests` leaves entities in test files out of the corpus (default off)."""
+    corpus = build_corpus(
+        entities=entities,
+        file_sources=file_sources,
+        pinned_sha=pinned_sha,
+        exclude_tests=exclude_tests,
+    )
     calibration = calibration or load_calibration()
     loaders = loaders if loaders is not None else default_loaders(cache_root)
 

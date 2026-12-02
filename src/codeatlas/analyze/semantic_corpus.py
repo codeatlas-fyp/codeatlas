@@ -17,6 +17,11 @@ line longer than `max_chars` is cut into pieces that join back into the original
 Joining the chunk bodies in order gives the whole body back (tested), so no text is dropped
 without a trace. Only trailing blank lines are left out.
 
+Option `exclude_tests` (default off) leaves out every entity in a test file
+(`analyze.test_paths.is_test_path`) before any ranker sees the corpus; the number dropped is
+`Corpus.excluded_tests`. Off, the corpus and its hash are exactly what they were before the
+option existed.
+
 Entities whose file text is missing are not dropped silently: they are listed in
 `Corpus.skipped` with a reason.
 
@@ -29,6 +34,7 @@ import hashlib
 import json
 from dataclasses import dataclass
 
+from codeatlas.analyze.test_paths import is_test_path
 from codeatlas.schema import CodeEntity
 
 CHUNKER_VERSION = "chunker@1"
@@ -72,6 +78,8 @@ class Corpus:
     docs: tuple[EntityDoc, ...]
     skipped: tuple[tuple[str, str], ...]  # (entity_id, reason)
     corpus_hash: str
+    exclude_tests: bool = False
+    excluded_tests: int = 0  # entities left out because they sit in test files
 
     def chunks(self) -> list[Chunk]:
         return [chunk for doc in self.docs for chunk in doc.chunks]
@@ -84,14 +92,20 @@ def build_corpus(
     pinned_sha: str,
     max_lines: int = MAX_LINES,
     max_chars: int = MAX_CHARS,
+    exclude_tests: bool = False,
 ) -> Corpus:
-    """Build the corpus from every eligible entity whose file text is in `file_sources`."""
+    """Build the corpus from every eligible entity whose file text is in `file_sources`.
+
+    `exclude_tests` drops entities in test files first, so rankers never see them."""
     if max_lines < 1 or max_chars < 1:
         raise ValueError("max_lines and max_chars must be at least 1")
-    eligible = sorted(
-        (e for e in entities if e.kind in ELIGIBLE_KINDS),
-        key=lambda e: (e.file, e.start_line, e.entity_id),
-    )
+    kept = [e for e in entities if e.kind in ELIGIBLE_KINDS]
+    excluded_tests = 0
+    if exclude_tests:
+        before = len(kept)
+        kept = [e for e in kept if not is_test_path(e.file)]
+        excluded_tests = before - len(kept)
+    eligible = sorted(kept, key=lambda e: (e.file, e.start_line, e.entity_id))
     lines_by_file: dict[str, list[str]] = {}
     docs: list[EntityDoc] = []
     skipped: list[tuple[str, str]] = []
@@ -133,7 +147,9 @@ def build_corpus(
         max_chars=max_chars,
         docs=tuple(docs),
         skipped=tuple(skipped),
-        corpus_hash=_corpus_hash(pinned_sha, max_lines, max_chars, docs),
+        corpus_hash=_corpus_hash(pinned_sha, max_lines, max_chars, docs, exclude_tests),
+        exclude_tests=exclude_tests,
+        excluded_tests=excluded_tests,
     )
 
 
@@ -234,8 +250,14 @@ def _spans(numbers: list[int]) -> tuple[Span, ...]:
     return tuple(spans)
 
 
-def _corpus_hash(pinned_sha: str, max_lines: int, max_chars: int, docs: list[EntityDoc]) -> str:
-    payload = {
+def _corpus_hash(
+    pinned_sha: str,
+    max_lines: int,
+    max_chars: int,
+    docs: list[EntityDoc],
+    exclude_tests: bool = False,
+) -> str:
+    payload: dict[str, object] = {
         "pinned_sha": pinned_sha,
         "chunker": [CHUNKER_VERSION, max_lines, max_chars],
         "chunks": [
@@ -244,5 +266,7 @@ def _corpus_hash(pinned_sha: str, max_lines: int, max_chars: int, docs: list[Ent
             for c in doc.chunks
         ],
     }
+    if exclude_tests:  # only when on, so the default hash is unchanged
+        payload["exclude_tests"] = True
     blob = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()

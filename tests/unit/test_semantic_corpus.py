@@ -175,3 +175,58 @@ def test_chunks_lists_every_chunk_in_document_order() -> None:
         c.chunk_id for d in corpus.docs for c in d.chunks
     ]
     assert len(corpus.chunks()) == len(corpus.docs)
+
+
+# ---- exclude_tests option (exploratory, default off) ----------------------------------------
+
+TEST_SRC = b"def test_return_book():\n    assert True\n"
+
+
+def _two_file_corpus(**kwargs):  # type: ignore[no-untyped-def]
+    entities = extract_entities(file_path="library/loans.py", source=LOANS)
+    entities += extract_entities(file_path="tests/test_loans.py", source=TEST_SRC)
+    return build_corpus(
+        entities=entities,
+        file_sources={"library/loans.py": LOANS, "tests/test_loans.py": TEST_SRC},
+        pinned_sha="a" * 40,
+        **kwargs,
+    )
+
+
+def test_exclude_tests_is_off_by_default_and_keeps_test_entities() -> None:
+    corpus = _two_file_corpus()
+    assert any(d.file == "tests/test_loans.py" for d in corpus.docs)
+    assert not corpus.exclude_tests
+    assert corpus.excluded_tests == 0
+
+
+def test_exclude_tests_drops_only_test_file_entities_and_counts_them() -> None:
+    all_docs = _two_file_corpus()
+    corpus = _two_file_corpus(exclude_tests=True)
+    assert corpus.exclude_tests
+    assert corpus.excluded_tests == 1
+    assert all(d.file == "library/loans.py" for d in corpus.docs)
+    assert len(corpus.docs) == len(all_docs.docs) - 1
+    assert not corpus.skipped
+
+
+def test_exclude_tests_changes_hash_only_when_on() -> None:
+    off = _two_file_corpus()
+    assert off.corpus_hash == _two_file_corpus().corpus_hash
+    on = _two_file_corpus(exclude_tests=True)
+    assert on.corpus_hash != off.corpus_hash
+    only_code = _corpus()  # same code, no test file at all
+    assert only_code.corpus_hash != on.corpus_hash  # the option is part of the hash
+
+
+def test_exclude_tests_treats_conftest_as_a_test_file() -> None:
+    src = b"def fixture_db():\n    return 1\n"
+    entities = extract_entities(file_path="pkg/conftest.py", source=src)
+    corpus = build_corpus(
+        entities=entities,
+        file_sources={"pkg/conftest.py": src},
+        pinned_sha="a" * 40,
+        exclude_tests=True,
+    )
+    assert corpus.docs == ()
+    assert corpus.excluded_tests == 1
