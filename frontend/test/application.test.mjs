@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { App, GraphVisualization, api, findingLabel } from "../.test-build/main.js";
+import { App, GraphVisualization, SemanticProvenance, api, findingLabel } from "../.test-build/main.js";
 
 test("initial view identifies the real evaluation workflow", () => {
   const html = renderToStaticMarkup(React.createElement(App));
@@ -47,4 +47,17 @@ test("API errors expose the server's safe message", async () => {
   } finally {
     globalThis.fetch = previous;
   }
+});
+
+test("verdict shows that semantic links are unverified and a provisional C9 next to it", () => {
+  const c9 = { case: "C9", outcome: "SATISFIED", severity: "none", evidence_ids: [],
+    message: "PROVISIONAL: all 1 changed non-test entities have a ticket key AND a semantic match, but 1 rest only on an unverified semantic suggestion: pkg.fees.calc (criterion SBX-4:v1:ac1, fused rank 2, gate review; commit abc; suggestion not accepted). Suggestions are not confirmed traceability." };
+  const html = renderToStaticMarkup(React.createElement(SemanticProvenance, { checks: [c9] }));
+  assert.match(html, /unverified suggestions, not confirmed traceability/);
+  assert.match(html, /including PASS/);
+  assert.match(html, /PROVISIONAL: rests on an unverified semantic suggestion/);
+  assert.match(html, /criterion SBX-4:v1:ac1/);
+  assert.doesNotMatch(html, /cannot affect PASS|never decide PASS/);
+  const none = renderToStaticMarkup(React.createElement(SemanticProvenance, { checks: [] }));
+  assert.match(none, /no result recorded/);
 });

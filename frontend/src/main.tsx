@@ -58,6 +58,15 @@ export async function api<T>(path: string, options?: RequestInit): Promise<T> {
   return response.json() as Promise<T>;
 }
 
+export function SemanticProvenance({ checks }: { checks: Check[] }) {
+  const c9 = checks.find((check) => check.case === "C9");
+  const provisional = Boolean(c9 && c9.outcome === "SATISFIED" && c9.message.startsWith("PROVISIONAL:"));
+  return <div className={provisional ? "notice semantic-provenance provisional" : "notice semantic-provenance"}>
+    <p><strong>Semantic links are unverified suggestions, not confirmed traceability.</strong> They can satisfy the advisory C9 check, so they can contribute to this verdict, including PASS.</p>
+    {c9 ? <p>C9 (advisory): {c9.outcome}{provisional ? " · PROVISIONAL: rests on an unverified semantic suggestion" : ""}. {c9.message}</p> : <p>C9 (advisory): no result recorded.</p>}
+  </div>;
+}
+
 export function App() {
   const [setup, setSetup] = useState<Setup | null>(null);
   const [projects, setProjects] = useState<JiraProject[]>([]);
@@ -169,7 +178,7 @@ export function App() {
         <div className="columns">{[comparison.before, comparison.after].map((side, index) => <div key={index}><h3>{index ? "After" : "Before"}: {side.verdict}</h3><p>{side.repo} · PR #{side.pr_number} · {side.source_mode || "source mode not recorded"}</p><p>Policy: {side.policy_source || "source not recorded"} · {side.policy_hash.slice(0, 12)}</p><p>Base {side.base_sha.slice(0, 12)} · head {side.head_sha.slice(0, 12)} · merge base {side.merge_base_sha.slice(0, 12)}</p><p>Cutoff {side.cutoff} · {side.ruleset_version}</p><p>Graph: {side.graph.entities} recorded entities, {side.graph.edges} edges. Semantic: {side.semantic.criteria} criteria, {side.semantic.candidates} candidates.</p><button className="secondary" onClick={() => setSelected(side.evaluation_id)}>Open {index ? "after" : "before"} evaluation</button></div>)}</div>
         <h3>Findings</h3><ul className="checks">{comparison.findings.map((finding) => <li key={finding.case}><strong>{finding.case} · {findingLabel(finding.change)}</strong><p>Before: {finding.before ? `${finding.before.outcome} · ${finding.before.severity} (${finding.before.message})` : "not recorded"}</p><p>After: {finding.after ? `${finding.after.outcome} · ${finding.after.severity} (${finding.after.message})` : "not recorded"}</p></li>)}</ul><p>{comparison.graph_note}</p><p>{comparison.semantic_note}</p></div>}
     </section>
-    {result && <section className="card" id="evidence"><div className="section-head"><div><p className="eyebrow">FROZEN BUNDLE</p><h2>Verdict: {result.verdict.value}</h2></div><a href={`/cases/${result.bundle_hash}`}>Open detailed evidence ↗</a></div><p>Policy source: {result.bundle.policy_source || "Not recorded"}</p><p>Replay: {replay ? (replay.refused ? "Refused" : replay.match ? "Match" : "Mismatch") : "Not loaded"}</p>{replay?.limitations.map((note) => <p key={note}>{note}</p>)}
+    {result && <section className="card" id="evidence"><div className="section-head"><div><p className="eyebrow">FROZEN BUNDLE</p><h2>Verdict: {result.verdict.value}</h2></div><a href={`/cases/${result.bundle_hash}`}>Open detailed evidence ↗</a></div><SemanticProvenance checks={result.verdict.results} /><p>Policy source: {result.bundle.policy_source || "Not recorded"}</p><p>Replay: {replay ? (replay.refused ? "Refused" : replay.match ? "Match" : "Mismatch") : "Not loaded"}</p>{replay?.limitations.map((note) => <p key={note}>{note}</p>)}
       <ul className="checks">{result.verdict.results.map((check) => <li key={check.case}><strong>{check.case} · {check.outcome}</strong><p>{check.message}</p><small>{check.evidence_ids.join(", ") || "No evidence references"}</small></li>)}</ul>
       {result.collection_notes.map((note) => <p key={note} className="notice">{note}</p>)}
       <h3>Graph evidence</h3><p>{graph ? `${graph.status} · ${graph.nodes.length} nodes · ${graph.edges.length} edges` : "Not loaded"}</p>{graph?.limitations.map((note) => <p key={note}>{note}</p>)}{graph && <GraphVisualization graph={graph} />}<ul>{graph?.edges.slice(0, 25).map((edge) => <li key={edge.id}>{edge.kind}: {edge.src} → {edge.dst} · {edge.confident === null ? "confidence unavailable" : edge.confident ? "confident static resolution" : "uncertain static resolution"}</li>)}</ul>{graph && graph.edges.length > 25 && <details><summary>Show the remaining {graph.edges.length - 25} recorded edges</summary><ul>{graph.edges.slice(25).map((edge) => <li key={edge.id}>{edge.kind}: {edge.src} → {edge.dst} · {edge.confident === null ? "confidence unavailable" : edge.confident ? "confident static resolution" : "uncertain static resolution"}</li>)}</ul></details>}
