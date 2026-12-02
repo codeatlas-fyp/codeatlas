@@ -128,7 +128,7 @@ class Commit(Evidence):
 class Review(Evidence):
     reviewer_login: str
     state: Literal["APPROVED", "CHANGES_REQUESTED", "COMMENTED", "DISMISSED"]
-    commit_id: str
+    commit_id: str | None  # None: GitHub recorded no commit for the review (unknown, not head)
     submitted_at: UtcDatetime
 
 
