@@ -66,6 +66,13 @@ class C5OwnerDidNotApprove:
             for login, review in latest_reviews.items()
             if review.state == "APPROVED" and review.commit_id == head_sha
         }
+        # An approval whose commit GitHub did not record may or may not be of the head: it never
+        # counts as approval, and where it would decide a path the result is unknown.
+        approvers_commit_unknown = {
+            login
+            for login, review in latest_reviews.items()
+            if review.state == "APPROVED" and review.commit_id is None
+        }
 
         pr_author = bundle.pr_author_login.casefold() if bundle.pr_author_login else None
 
@@ -110,6 +117,15 @@ class C5OwnerDidNotApprove:
             if owner_logins and owner_logins <= {pr_author}:
                 insufficient_reasons.append(
                     f"{path}: only owner(s) {sorted(owner_logins)} authored the PR"
+                )
+                continue
+
+            # An owner's latest decision is an approval of an unknown commit: decisive, unknown.
+            unknown = sorted((owner_logins & approvers_commit_unknown) - {pr_author})
+            if unknown:
+                insufficient_reasons.append(
+                    f"{path}: approval by {unknown} has no recorded commit, so approval of the "
+                    "head is unknown"
                 )
                 continue
 

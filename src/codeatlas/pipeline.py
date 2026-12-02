@@ -31,6 +31,7 @@ from codeatlas.analyze import semantic_run as semantic_run_analysis
 from codeatlas.analyze.lifecycle import JiraHistory, LifecycleContext, TextForms, reconstruct
 from codeatlas.bundle.hashing import effective_policy_hash, sha256_hex, verdict_hash
 from codeatlas.bundle.store import BundleStore, load_bundle
+from codeatlas.collect.frozen import FrozenHistoryUnavailable
 from codeatlas.collect.git.repo import DiffHunk, FileDelta
 from codeatlas.collect.jira.adf import adf_to_text, wiki_to_text
 from codeatlas.config import ChangeFile
@@ -41,7 +42,7 @@ from codeatlas.errors import (
     HistoricalCutoffUnavailable,
 )
 from codeatlas.evaluate.links import bundle_links
-from codeatlas.evaluate.rules import default_rules, ruleset_version
+from codeatlas.evaluate.rules import default_rules, has_text_history, ruleset_version
 from codeatlas.evaluate.rules.base import NOTE_APPROVERS_UNKNOWN, Rule
 from codeatlas.evaluate.verdict import decide, run_rules
 from codeatlas.logging import EventLog
@@ -159,6 +160,7 @@ def evaluate_bundle(
             advisory_c9=bundle.c9_rule_version == "3",
             labelled_c9=bundle.c9_rule_version == "4",
             frozen_cutoff=bundle.frozen_jira_cutoff is not None,
+            frozen_text_history=has_text_history(bundle),
         )
         if rules is None
         else rules
@@ -333,8 +335,10 @@ def _from_pull_request(
         state = raw.get("state")
         login = _text(raw, "user", "login")
         commit_id = raw.get("commit_id")
-        if state not in REVIEW_STATES or login is None or not isinstance(commit_id, str):
+        if state not in REVIEW_STATES or login is None:
             continue  # PENDING (unsubmitted) reviews and deleted users carry no decision
+        if commit_id is not None and not isinstance(commit_id, str):
+            continue  # a review without a commit is kept (commit unknown); a malformed one is not
         review_id = raw.get("id")
         submitted_at = _timestamp(_text(raw, "submitted_at"), f"review {review_id}")
         if submitted_at > at:
@@ -378,6 +382,14 @@ def _from_pull_request(
         collection_notes=(
             ["Reviews submitted after the evaluation cutoff were excluded."]
             if excluded_future_reviews
+            else []
+        )
+        + (
+            [
+                f"{unknown} review(s) have no recorded commit; "
+                "they never count as approval of the head"
+            ]
+            if (unknown := sum(review.commit_id is None for review in reviews))
             else []
         ),
     )
@@ -663,13 +675,46 @@ def collect_bundle(
                 read_cutoff = getattr(source, "fetch_cutoff_snapshot", None)
                 if not callable(read_cutoff):
                     raise ConfigError("Frozen cutoff adapter is unavailable.")
-                frozen_cutoff[key] = read_cutoff(key)
+                snapshot = read_cutoff(key)
+                frozen_cutoff[key] = snapshot
+                read_history = getattr(source, "fetch_cutoff_history", None)
+                try:
+                    if not callable(read_history):
+                        raise FrozenHistoryUnavailable("no frozen history adapter")
+                    issue, changelog = read_history(key, snapshot)
+                except FrozenHistoryUnavailable as error:
+                    snapshot["history"] = {"status": "unavailable", "reason": str(error)}
+                    notes.append(
+                        f"{key}: cutoff text and state are snapshots; lifecycle history is "
+                        f"incomplete ({error})"
+                    )
+                    notes.append(
+                        f"{key}: semantic ranking unavailable without a historical version identity"
+                    )
+                    continue
+                # Summary and description history up to the cutoff, cross-checked against the
+                # frozen cutoff text. No status, priority, assignee or label history: those stay
+                # unavailable, so C3, C4, C7 and C8 keep INSUFFICIENT_EVIDENCE.
+                snapshot["history"] = {"status": "rebuilt", "text_edits": len(changelog)}
                 notes.append(
-                    f"{key}: cutoff text and state are snapshots; lifecycle history is incomplete"
+                    f"{key}: requirement text history rebuilt from frozen evidence up to the "
+                    "cutoff; status, priority, assignee and labels are unavailable"
                 )
-                notes.append(
-                    f"{key}: semantic ranking unavailable without a historical version identity"
+                context = LifecycleContext(
+                    policy=request.policy,
+                    approvers=frozenset(),
+                    authorities=None,
+                    new_statuses=frozenset(),
+                    retrieved_at=at,
+                    extractor_version=__version__,
                 )
+                with log.stage("lifecycle"):
+                    result = reconstruct(
+                        JiraHistory(issue=issue, changelog=changelog), context, TEXT_FORMS
+                    )
+                events += result.events
+                versions += result.versions
+                lifecycle.append(result.facts)
                 continue
             try:
                 issue = source.fetch_issue(key)

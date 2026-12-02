@@ -171,7 +171,10 @@ def collect_frozen(
             identity_map_source=frozen.identity_map_source,
             run_id=log.run_id,
             collected_at=frozen.cutoff,
-            notes=["Offline frozen evidence; status and membership depend on recorded sources."],
+            notes=[
+                "Offline frozen evidence; status and membership depend on recorded sources.",
+                *frozen.notes,
+            ],
             target=PullRequestTarget(repo=frozen.repo, number=frozen.number),
             bm25_only=True,
             require_unchanged_jira=True,

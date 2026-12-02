@@ -22,6 +22,7 @@ from codeatlas.evaluate.rules.c9_unexplained_change import (
     C9UnexplainedChange,
 )
 from codeatlas.evaluate.rules.frozen_cutoff import FrozenCutoffRule
+from codeatlas.evaluate.rules.frozen_cutoff import has_text_history as has_text_history
 
 
 def default_rules(
@@ -32,6 +33,7 @@ def default_rules(
     advisory_c9: bool = False,
     labelled_c9: bool = False,
     frozen_cutoff: bool = False,
+    frozen_text_history: bool = False,
 ) -> tuple[Rule, ...]:
     """The rules every evaluation runs, in no particular order (order never matters)."""
     rules: tuple[Rule, ...] = (
@@ -53,7 +55,9 @@ def default_rules(
     )
     if frozen_cutoff:
         return tuple(
-            FrozenCutoffRule(rule) if rule.case in {"C1", "C3", "C4", "C6", "C8"} else rule
+            FrozenCutoffRule(rule, text_history=frozen_text_history)
+            if rule.case in {"C1", "C3", "C4", "C6", "C8"}
+            else rule
             for rule in rules
         )
     return rules
