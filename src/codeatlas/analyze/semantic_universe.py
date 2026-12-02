@@ -73,13 +73,18 @@ class UniverseCheck:
         }
 
 
-def read_entity_ids(path: Path) -> list[str]:
-    """The entity_id column of a packet's entities.csv (written by prepare_case.py)."""
+def read_entity_ids(path: Path, *, exclude_tests: bool = False) -> list[str]:
+    """The entity_id column of a packet's entities.csv (written by prepare_case.py).
+
+    `exclude_tests` skips rows with is_test = 1, which is what a corpus built with
+    `exclude_tests` should be compared with."""
     with path.open(encoding="utf-8", newline="") as handle:
         reader = csv.DictReader(handle)
         if reader.fieldnames is None or "entity_id" not in reader.fieldnames:
             raise ValueError(f"{path} has no entity_id column")
-        return [row["entity_id"] for row in reader]
+        if exclude_tests and "is_test" not in reader.fieldnames:
+            raise ValueError(f"{path} has no is_test column")
+        return [row["entity_id"] for row in reader if not (exclude_tests and row["is_test"] == "1")]
 
 
 def check_universe(result: SemanticRunResult, expected_ids: list[str]) -> UniverseCheck:

@@ -78,3 +78,14 @@ def test_skipped_corpus_entities_count_as_missing() -> None:
     smaller = replace(result, corpus=replace(result.corpus, docs=result.corpus.docs[1:]))
     check = check_universe(smaller, ids)
     assert check.missing == (result.corpus.docs[0].entity_id,)
+
+
+def test_read_entity_ids_can_skip_test_rows(tmp_path: Path) -> None:
+    path = tmp_path / "entities.csv"
+    path.write_text("entity_id,is_test\na.f,0\ntests.test_f,1\n", encoding="utf-8")
+    assert read_entity_ids(path) == ["a.f", "tests.test_f"]
+    assert read_entity_ids(path, exclude_tests=True) == ["a.f"]
+    no_flag = tmp_path / "old.csv"
+    no_flag.write_text("entity_id\na.f\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="is_test"):
+        read_entity_ids(no_flag, exclude_tests=True)
