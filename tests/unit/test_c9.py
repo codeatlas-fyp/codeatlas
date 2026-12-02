@@ -428,12 +428,80 @@ def test_v4_known_limitation_a_wrong_top5_match_still_satisfies_c9() -> None:
     assert decide([result]) == "PASS"
 
 
-def test_v4_accepted_match_is_not_called_unverified() -> None:
+def test_v4_accepted_match_is_not_called_unverified_and_keeps_its_evidence() -> None:
     cand = _cand("SBX-4:v1:ac1", "pkg.fees.calc", 1).model_copy(update={"gate": "accept"})
     bundle = _keyed("pkg.fees.calc", "pkg/fees.py", [cand])
     result = C9LabelledSuggestions().check(bundle, [], bundle.policy)
     assert result.outcome == "SATISFIED"
-    assert "unverified" not in result.message and result.evidence_ids == []
+    assert "unverified" not in result.message and "PROVISIONAL" not in result.message
+    assert result.evidence_ids == ["changed:pkg.fees.calc", "git:commit:sha1"]
+
+
+def _two_keys(candidates: list[SemanticCandidate]) -> EvidenceBundle:
+    """One function touched by two keyed commits: sha1 names SBX-4, sha2 names SBX-7."""
+    return _bundle(
+        changed=[_ce("pkg.fees.calc", "pkg/fees.py", ["sha1", "sha2"])],
+        commits=[_commit("sha1", "feat: fees (SBX-4)"), _commit("sha2", "fix: totals (SBX-7)")],
+        work_items=[_ref("SBX-4", "sha1"), _ref("SBX-7", "sha2")],
+        candidates=candidates,
+    )
+
+
+@pytest.mark.parametrize(
+    ("key", "own", "other"), [("SBX-7", "sha2", "sha1"), ("SBX-4", "sha1", "sha2")]
+)
+def test_v4_reports_only_the_commits_of_the_selected_criterions_key(
+    key: str, own: str, other: str
+) -> None:
+    cand = _cand(f"{key}:v1:ac1", "pkg.fees.calc", 2).model_copy(update={"gate": "review"})
+    bundle = _two_keys([cand])
+    result = C9LabelledSuggestions().check(bundle, [], bundle.policy)
+    assert result.outcome == "SATISFIED"
+    assert f"criterion {key}:v1:ac1" in result.message
+    assert f"commit {own};" in result.message and other not in result.message
+    assert result.evidence_ids == ["changed:pkg.fees.calc", f"git:commit:{own}"]
+
+
+def test_v4_multi_key_accepted_match_wins_and_reports_its_own_commit() -> None:
+    accepted = _cand("SBX-7:v1:ac1", "pkg.fees.calc", 4).model_copy(update={"gate": "accept"})
+    review = _cand("SBX-4:v1:ac1", "pkg.fees.calc", 1).model_copy(update={"gate": "review"})
+    bundle = _two_keys([accepted, review])
+    result = C9LabelledSuggestions().check(bundle, [], bundle.policy)
+    assert result.outcome == "SATISFIED" and "PROVISIONAL" not in result.message
+    assert result.evidence_ids == ["changed:pkg.fees.calc", "git:commit:sha2"]
+
+
+def test_v4_end_to_end_provisional_c9_alongside_an_overall_pass() -> None:
+    """Whole pipeline: every governance rule passes, C9@4 is satisfied only by an unverified
+    suggestion, so the verdict is PASS and C9 says PROVISIONAL with its supporting evidence."""
+    from tests.unit.test_rules import KEY, approval, edit, facts
+    from tests.unit.test_rules import bundle as governed_bundle
+    from tests.unit.test_rules import commit as governed_commit
+
+    sha = governed_commit(10).sha
+    base = governed_bundle(
+        lifecycle=[facts(approvals=[approval(5)], edits=[3])],
+        edits=[edit(3)],
+        commits=[10],
+        governance_changes=[],
+        changed=[_ce("pkg.fees.calc", "pkg/fees.py", [sha])],
+    )
+    suggestion = _cand(f"{KEY}:v1:ac1", "pkg.fees.calc", 2).model_copy(update={"gate": "review"})
+    bundle = base.model_copy(
+        update={
+            "work_items": [*base.work_items, _ref(KEY, sha)],
+            "candidates": [suggestion],
+            "semantic_run": SEMANTIC_RUN,
+            "c9_rule_version": "4",
+        }
+    )
+    verdict = evaluate_bundle(bundle, "0" * 64)
+    assert verdict.value == "PASS"
+    assert "C9@4" in verdict.ruleset_version
+    c9 = next(r for r in verdict.results if r.case == "C9")
+    assert c9.outcome == "SATISFIED" and c9.message.startswith("PROVISIONAL:")
+    assert f"criterion {KEY}:v1:ac1" in c9.message and "gate review" in c9.message
+    assert c9.evidence_ids == ["changed:pkg.fees.calc", f"git:commit:{sha}"]
 
 
 def test_v4_keeps_the_unrelated_function_check_and_keyless_check() -> None:
