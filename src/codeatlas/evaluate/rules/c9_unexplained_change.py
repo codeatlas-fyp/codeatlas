@@ -157,7 +157,7 @@ class C9Advisory(C9SemanticRun):
 
 
 class C9LabelledSuggestions(C9Advisory):
-    """C9@4: same decision as C9@3, but uncertainty is visible and test files share one rule.
+    """C9@4: C9@3's decision with the shared test-file rule, and uncertainty made visible.
 
     - A changed function counts as explained only if a commit that touched it carries a Jira
       key AND it is a fused top-5 candidate for a criterion of that key (unchanged logic).
@@ -170,7 +170,10 @@ class C9LabelledSuggestions(C9Advisory):
     - Evidence ids list every semantically explained function and its supporting commits,
       whether its match was accepted or not.
     - Test files are recognised by `schema.test_paths.is_test_path` (adds conftest.py), the
-      same rule `scripts/prepare_case.py` uses for the case packets' is_test column.
+      same rule `scripts/prepare_case.py` uses for the case packets' is_test column. This is
+      the one place C9@4 can decide differently from C9@3: some paths change from test to
+      non-test and back (listed in docs/specs/c9-rule-versions.md and pinned by
+      `test_v4_test_file_rule_differs_from_v1_to_v3` in tests/unit/test_c9.py).
 
     Bundles written with C9@1..3 replay with their own rule, so their verdicts never change.
     """
