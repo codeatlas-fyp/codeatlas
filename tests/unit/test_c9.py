@@ -11,7 +11,11 @@ from pydantic import ValidationError
 from codeatlas.bundle.replay import replay
 from codeatlas.bundle.store import BundleStore
 from codeatlas.evaluate.rules import default_rules, ruleset_version
-from codeatlas.evaluate.rules.c9_unexplained_change import C9Advisory, C9UnexplainedChange
+from codeatlas.evaluate.rules.c9_unexplained_change import (
+    C9Advisory,
+    C9LabelledSuggestions,
+    C9UnexplainedChange,
+)
 from codeatlas.evaluate.verdict import decide
 from codeatlas.pipeline import evaluate_bundle
 from codeatlas.schema import (
@@ -313,13 +317,15 @@ def test_codet5_rank_alone_counts_as_evidence() -> None:
 def test_current_c9_cannot_turn_semantic_uncertainty_into_block(candidate_state: str) -> None:
     candidates = []
     if candidate_state == "unavailable":
-        candidates = [_cand("SBX-4:v1:ac1", "pkg.fees.calc", 1).model_copy(
-            update={"bm25_rank": None, "dense_rank": None}
-        )]
+        candidates = [
+            _cand("SBX-4:v1:ac1", "pkg.fees.calc", 1).model_copy(
+                update={"bm25_rank": None, "dense_rank": None}
+            )
+        ]
     elif candidate_state == "abstained":
-        candidates = [_cand("SBX-4:v1:ac1", "pkg.fees.calc", 1).model_copy(
-            update={"gate": "abstain"}
-        )]
+        candidates = [
+            _cand("SBX-4:v1:ac1", "pkg.fees.calc", 1).model_copy(update={"gate": "abstain"})
+        ]
     bundle = _bundle(
         changed=[_ce("pkg.fees.calc", "pkg/fees.py", ["sha1"])],
         commits=[_commit("sha1", "SBX-4")],
@@ -332,8 +338,12 @@ def test_current_c9_cannot_turn_semantic_uncertainty_into_block(candidate_state:
     assert (result.outcome, result.severity, decide([result])) == ("VIOLATED", "review", "REVIEW")
     assert "advisory" in result.message
     governance = CheckResult(
-        case="C5", outcome="VIOLATED", severity="block", required=True,
-        message="owner did not approve", evidence_ids=[],
+        case="C5",
+        outcome="VIOLATED",
+        severity="block",
+        required=True,
+        message="owner did not approve",
+        evidence_ids=[],
     )
     assert decide([result, governance]) == "FAIL"
 
@@ -346,9 +356,10 @@ def test_blocking_c9_policy_is_rejected_and_legacy_rule_versions_remain_availabl
     assert "C9@1" in ruleset_version(default_rules())
     assert "C9@2" in ruleset_version(default_rules(semantic_run=True))
     assert "C9@3" in ruleset_version(default_rules(advisory_c9=True))
+    assert "C9@4" in ruleset_version(default_rules(labelled_c9=True))
 
 
-@pytest.mark.parametrize("version", [1, 2, 3])
+@pytest.mark.parametrize("version", [1, 2, 3, 4])
 def test_c9_version_is_persisted_and_replays(version: int, tmp_path: Path) -> None:
     bundle = _bundle(
         changed=[_ce("pkg.fees.calc", "pkg/fees.py", ["sha1"])],
@@ -358,11 +369,133 @@ def test_c9_version_is_persisted_and_replays(version: int, tmp_path: Path) -> No
     )
     if version >= 2:
         bundle = bundle.model_copy(update={"semantic_run": SEMANTIC_RUN})
-    if version == 3:
-        bundle = bundle.model_copy(update={"c9_rule_version": "3"})
+    if version >= 3:
+        bundle = bundle.model_copy(update={"c9_rule_version": str(version)})
     store = BundleStore(tmp_path)
     digest = store.save(bundle)
     verdict = evaluate_bundle(bundle, digest)
     assert f"C9@{version}" in verdict.ruleset_version
     store.save_verdict(verdict)
     assert replay(store.folder(digest), evaluate_bundle).match
+
+
+# ---- C9@4: unverified suggestions are named, shared test-file rule ----------------------------
+
+
+def _keyed(entity: str, file: str, candidates: list[SemanticCandidate]) -> EvidenceBundle:
+    return _bundle(
+        changed=[_ce(entity, file, ["sha1"])],
+        commits=[_commit("sha1", "feat: fees (SBX-4)")],
+        work_items=[_ref("SBX-4", "sha1")],
+        candidates=candidates,
+    )
+
+
+@pytest.mark.parametrize("gate", ["review", None])
+def test_v4_names_functions_explained_only_by_an_unverified_suggestion(gate: str | None) -> None:
+    cand = _cand("SBX-4:v1:ac1", "pkg.fees.calc", 2).model_copy(update={"gate": gate})
+    bundle = _keyed("pkg.fees.calc", "pkg/fees.py", [cand])
+    result = C9LabelledSuggestions().check(bundle, [], bundle.policy)
+    assert result.outcome == "SATISFIED"  # same decision as C9@3
+    assert C9Advisory().check(bundle, [], bundle.policy).outcome == "SATISFIED"
+    message = result.message
+    assert message.startswith("PROVISIONAL:")
+    assert "unverified semantic suggestion" in message and "not confirmed traceability" in message
+    assert "AND" in message
+    # function, criterion, rank, gate status and commit are all named
+    assert "pkg.fees.calc" in message and "criterion SBX-4:v1:ac1" in message
+    assert "fused rank 2" in message and "commit sha1" in message
+    assert f"gate {gate or 'not recorded'}" in message
+    assert result.evidence_ids == ["changed:pkg.fees.calc", "git:commit:sha1"]
+
+
+def test_v4_known_limitation_a_wrong_top5_match_still_satisfies_c9() -> None:
+    """Documented limitation (docs/specs/c9-rule-versions.md), kept as a regression test.
+
+    The commit names SBX-4 and the function has nothing to do with it, but a wrong, unverified
+    suggestion puts it in SBX-4's top 5. C9@4 is still SATISFIED, so the overall verdict can
+    be PASS. C9@4 only discloses this (PROVISIONAL, names the suggestion); it does not prevent
+    it. Requiring verified mappings before C9 can be satisfied is FYP-2 work. If this test
+    starts failing, the limitation changed: update the doc and the report with it.
+    """
+    wrong = _cand("SBX-4:v1:ac1", "pkg.other.format_receipt", 3).model_copy(
+        update={"gate": "review"}
+    )
+    bundle = _keyed("pkg.other.format_receipt", "pkg/other.py", [wrong])
+    result = C9LabelledSuggestions().check(bundle, [], bundle.policy)
+    assert result.outcome == "SATISFIED"
+    assert result.message.startswith("PROVISIONAL:")
+    assert decide([result]) == "PASS"
+
+
+def test_v4_accepted_match_is_not_called_unverified() -> None:
+    cand = _cand("SBX-4:v1:ac1", "pkg.fees.calc", 1).model_copy(update={"gate": "accept"})
+    bundle = _keyed("pkg.fees.calc", "pkg/fees.py", [cand])
+    result = C9LabelledSuggestions().check(bundle, [], bundle.policy)
+    assert result.outcome == "SATISFIED"
+    assert "unverified" not in result.message and result.evidence_ids == []
+
+
+def test_v4_keeps_the_unrelated_function_check_and_keyless_check() -> None:
+    other = _cand("SBX-4:v1:ac1", "pkg.fees.calc", 1).model_copy(update={"gate": "review"})
+    unrelated = _keyed("pkg.other.format_receipt", "pkg/other.py", [other])
+    result = C9LabelledSuggestions().check(unrelated, [], unrelated.policy)
+    assert (result.outcome, result.severity) == ("VIOLATED", "review")
+    assert "top-5" in result.message
+    keyless = _bundle(
+        changed=[_ce("pkg.fees.calc", "pkg/fees.py", ["sha1"])],
+        commits=[_commit("sha1", "cleanup")],
+        work_items=[],
+        candidates=[],
+    )
+    assert C9LabelledSuggestions().check(keyless, [], keyless.policy).outcome == "VIOLATED"
+
+
+def test_v4_abstained_criterion_never_explains() -> None:
+    cand = _cand("SBX-4:v1:ac1", "pkg.fees.calc", 1).model_copy(update={"gate": "abstain"})
+    bundle = _keyed("pkg.fees.calc", "pkg/fees.py", [cand])
+    assert C9LabelledSuggestions().check(bundle, [], bundle.policy).outcome == "VIOLATED"
+
+
+def test_v4_treats_conftest_as_a_test_file_and_v3_does_not() -> None:
+    bundle = _bundle(
+        changed=[_ce("pkg.conftest.db", "pkg/conftest.py", ["sha1"])],
+        commits=[_commit("sha1", "cleanup")],
+        work_items=[],
+        candidates=[],
+    )
+    assert C9LabelledSuggestions().check(bundle, [], bundle.policy).outcome == "NOT_APPLICABLE"
+    assert C9Advisory().check(bundle, [], bundle.policy).outcome == "VIOLATED"  # v3 unchanged
+
+
+def test_v4_never_blocks() -> None:
+    bundle = _bundle(
+        changed=[_ce("pkg.fees.calc", "pkg/fees.py", ["sha1"])],
+        commits=[_commit("sha1", "cleanup")],
+        work_items=[],
+        candidates=[],
+    )
+    policy = bundle.policy.model_copy(update={"cases": {"C9": CasePolicy(severity="block")}})
+    result = C9LabelledSuggestions().check(bundle, [], policy)
+    assert (result.outcome, result.severity) == ("VIOLATED", "review")
+
+
+@pytest.mark.parametrize("version", [None, "3"])
+def test_old_bundles_keep_their_own_c9_result(version: str | None) -> None:
+    """C9@1-3 bundles replay with their own rule: C9@4 wording and the conftest fix never apply."""
+    cand = _cand("SBX-4:v1:ac1", "pkg.fees.calc", 1).model_copy(update={"gate": "review"})
+    bundle = _bundle(
+        changed=[
+            _ce("pkg.fees.calc", "pkg/fees.py", ["sha1"]),
+            _ce("pkg.conftest.db", "pkg/conftest.py", ["sha2"]),
+        ],
+        commits=[_commit("sha1", "feat: fees (SBX-4)"), _commit("sha2", "cleanup")],
+        work_items=[_ref("SBX-4", "sha1")],
+        candidates=[cand],
+    ).model_copy(update={"semantic_run": SEMANTIC_RUN, "c9_rule_version": version})
+    verdict = evaluate_bundle(bundle, "0" * 64)
+    c9 = next(r for r in verdict.results if r.case == "C9")
+    expected_rule = C9Advisory() if version == "3" else C9UnexplainedChange()
+    assert c9 == expected_rule.check(bundle, [], bundle.policy)
+    assert c9.outcome == "VIOLATED" and "PROVISIONAL" not in c9.message  # conftest still flagged
+    assert f"C9@{version or 2}" in verdict.ruleset_version
