@@ -333,8 +333,10 @@ def _from_pull_request(
         state = raw.get("state")
         login = _text(raw, "user", "login")
         commit_id = raw.get("commit_id")
-        if state not in REVIEW_STATES or login is None or not isinstance(commit_id, str):
+        if state not in REVIEW_STATES or login is None:
             continue  # PENDING (unsubmitted) reviews and deleted users carry no decision
+        if commit_id is not None and not isinstance(commit_id, str):
+            continue  # a review without a commit is kept (commit unknown); a malformed one is not
         review_id = raw.get("id")
         submitted_at = _timestamp(_text(raw, "submitted_at"), f"review {review_id}")
         if submitted_at > at:
@@ -378,6 +380,14 @@ def _from_pull_request(
         collection_notes=(
             ["Reviews submitted after the evaluation cutoff were excluded."]
             if excluded_future_reviews
+            else []
+        )
+        + (
+            [
+                f"{unknown} review(s) have no recorded commit; "
+                "they never count as approval of the head"
+            ]
+            if (unknown := sum(review.commit_id is None for review in reviews))
             else []
         ),
     )

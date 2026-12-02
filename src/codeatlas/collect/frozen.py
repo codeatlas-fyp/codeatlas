@@ -364,12 +364,14 @@ def load_frozen_case(case_dir: Path, repo_path: Path) -> FrozenCase:
         raise ConfigError("Frozen review evidence is invalid or after the cutoff.")
     for review in reviews:
         if review.get("state") in {"APPROVED", "CHANGES_REQUESTED", "DISMISSED"}:
-            if (
-                not isinstance(review.get("commit_id"), str)
-                or not isinstance(review.get("user"), dict)
-                or not isinstance(review["user"].get("login"), str)
+            if not isinstance(review.get("user"), dict) or not isinstance(
+                review["user"].get("login"), str
             ):
-                raise ConfigError("Frozen decision review is missing its actor or commit.")
+                raise ConfigError("Frozen decision review is missing its actor.")
+            # GitHub returns no commit for some historical reviews. The review is kept with
+            # its commit unknown (never invented); C5 cannot count it as approval of the head.
+            if review.get("commit_id") is not None and not isinstance(review["commit_id"], str):
+                raise ConfigError("Frozen decision review has an invalid commit.")
     if not isinstance(pr.get("base"), dict) or not isinstance(pr.get("head"), dict):
         raise ConfigError("Frozen pull request metadata is incomplete.")
     recorded_commits = [commit.get("sha") for commit in commits if isinstance(commit, dict)]
