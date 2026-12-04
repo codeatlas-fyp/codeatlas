@@ -19,7 +19,8 @@ from codeatlas.collect.cutoff_text import (
     from_v4_snapshot,
     text_fingerprint,
 )
-from tests.frozen_cutoff_builder import CUTOFF, WIKI_TEXT, snapshot
+from codeatlas.collect.frozen import FrozenJira
+from tests.frozen_cutoff_builder import CUTOFF, WIKI_TEXT, snapshot, write_cutoff_evidence
 
 
 def record(**changes: object) -> CutoffRequirementText:
@@ -73,7 +74,36 @@ def test_from_v4_snapshot_wraps_the_real_loader_output(tmp_path: Path) -> None:
     )
     assert r.text_sha256 == text_fingerprint(WIKI_TEXT)  # computed here: a fingerprint
     assert r.validated is True and r.timeline_complete is False
-    assert "source not recorded" in r.provenance
+    assert r.provenance == "freeze_case.py 4; source=synthetic"
+
+
+def test_v4_loader_records_source_and_text_fingerprint(tmp_path: Path) -> None:
+    snap = snapshot(tmp_path, "SBX-7")
+    assert snap["source"] == "synthetic"
+    assert snap["text_sha256"] == text_fingerprint(snap["text"])
+    unavailable = snapshot(tmp_path / "u", "SBX-7", status="unverifiable")
+    assert unavailable["text"] is None and unavailable["text_sha256"] is None
+
+
+def test_v4_loader_does_not_fail_without_a_source_line(tmp_path: Path) -> None:
+    write_cutoff_evidence(tmp_path, "SBX-7")
+    path = tmp_path / "sources" / "jira_SBX-7_at_cutoff.txt"
+    path.write_text(path.read_text("utf-8").replace("source: synthetic\n", ""), "utf-8")
+    listed = {"sources/jira_SBX-7_at_cutoff.txt", "sources/jira_SBX-7_state_at_cutoff.json"}
+    snap = FrozenJira(tmp_path, listed, CUTOFF, contract_v4=True).fetch_cutoff_snapshot("SBX-7")
+    assert snap["source"] is None
+    assert from_v4_snapshot(snap).provenance == "freeze_case.py 4; source=not recorded"
+
+
+def test_snapshot_without_the_new_keys_works_as_before(tmp_path: Path) -> None:
+    snap = snapshot(tmp_path, "SBX-7")
+    old = {k: v for k, v in snap.items() if k not in {"source", "text_sha256"}}
+    r = from_v4_snapshot(old)
+    assert r.validated is True and r.text == WIKI_TEXT
+    assert r.text_sha256 == text_fingerprint(WIKI_TEXT)  # computed here when absent
+    assert r.provenance == "freeze_case.py 4; source=not recorded"
+    new = from_v4_snapshot(snap)
+    assert (r.text, r.text_sha256, r.text_status) == (new.text, new.text_sha256, new.text_status)
 
 
 def test_from_v4_snapshot_ignores_a_later_history_marker(tmp_path: Path) -> None:

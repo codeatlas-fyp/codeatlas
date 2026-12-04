@@ -12,9 +12,10 @@ and `timeline_complete=False`. A record that cannot be used yields no criteria a
 so a missing criterion is never silent.
 
 Verification vs fingerprint: a v4 record is `validated` because the loader read it from
-checksummed manifest files and checked its key, cutoff and status. `text_sha256` is computed
-here, from the text, because the v4 loader records no text hash; it identifies exactly which
-text was split, and it is not a verification against an independently recorded hash.
+checksummed manifest files and checked its key, cutoff and status. `text_sha256` is the SHA-256
+of the stored text: the loader's `text_sha256` when the snapshot has one, otherwise computed
+here. Either way it is a provenance fingerprint of exactly which text was split, computed by
+CodeAtlas; it is NOT an independent verification against a hash recorded by the case's author.
 """
 
 from __future__ import annotations
@@ -36,10 +37,8 @@ CUTOFF_VERSION_NO: Final = 1
 # Open question Q2 (provisional, for Areej): only text reconstructed at the cutoff is used.
 # "created_text_only" is the creation text with later edits unknown, so it is not cutoff text.
 ALLOWED_TEXT_STATUSES: Final = frozenset({"reconstructed"})
-V4_PROVENANCE: Final = (
-    "frozen contract v4 cutoff snapshot (freeze_case.py 4); checksummed files read by the "
-    "frozen loader; snapshot source not recorded by the loader"
-)
+V4_PROVENANCE: Final = "freeze_case.py 4; source={source}"
+NOT_RECORDED: Final = "not recorded"
 
 
 def text_fingerprint(text: str) -> str:
@@ -89,15 +88,21 @@ def from_v4_snapshot(snapshot: Mapping[str, Any]) -> CutoffRequirementText:
     cutoff = datetime.fromisoformat(str(snapshot.get("cutoff")).replace("Z", "+00:00"))
     text = snapshot.get("text")
     status = snapshot.get("text_status")
+    source = snapshot.get("source")
     well_formed = (text is None or isinstance(text, str)) and isinstance(status, str)
     usable_text = text if isinstance(text, str) else None
+    recorded_hash = snapshot.get("text_sha256")  # the loader's fingerprint, when present
     return CutoffRequirementText(
         ticket_key=key,
         cutoff=cutoff,
         text=usable_text,
-        text_sha256=None if usable_text is None else text_fingerprint(usable_text),
+        text_sha256=None
+        if usable_text is None
+        else recorded_hash
+        if isinstance(recorded_hash, str)
+        else text_fingerprint(usable_text),
         text_status=status if isinstance(status, str) else "invalid",
-        provenance=V4_PROVENANCE,
+        provenance=V4_PROVENANCE.format(source=source if isinstance(source, str) else NOT_RECORDED),
         validated=well_formed,
     )
 

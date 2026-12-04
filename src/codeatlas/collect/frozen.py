@@ -203,13 +203,19 @@ class FrozenJira:
                 for change in changes
             ):
                 raise ConfigError("Frozen Jira transitions are invalid or after the cutoff.")
+        text = body.rstrip("\n") if status in {"reconstructed", "created_text_only"} else None
         return {
             "key": key,
             "cutoff": self.cutoff.isoformat(),
-            "text": body.rstrip("\n") if status in {"reconstructed", "created_text_only"} else None,
+            "text": text,
             "text_status": status,
             "text_note": fields.get("reconstruction_note", ""),
             "state": state,
+            # Provenance (frozen fix B3b): the header's `source:` line (None if absent), and the
+            # SHA-256 of `text` as stored here. The hash is a fingerprint of what was read,
+            # computed by CodeAtlas; it is not checked against an independently recorded hash.
+            "source": fields.get("source"),
+            "text_sha256": None if text is None else hashlib.sha256(text.encode()).hexdigest(),
         }
 
     def fetch_cutoff_history(
