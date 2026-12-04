@@ -31,6 +31,7 @@ from codeatlas.analyze import semantic_run as semantic_run_analysis
 from codeatlas.analyze.lifecycle import JiraHistory, LifecycleContext, TextForms, reconstruct
 from codeatlas.bundle.hashing import effective_policy_hash, sha256_hex, verdict_hash
 from codeatlas.bundle.store import BundleStore, load_bundle
+from codeatlas.collect.frozen import FrozenHistoryUnavailable
 from codeatlas.collect.git.repo import DiffHunk, FileDelta
 from codeatlas.collect.jira.adf import adf_to_text, wiki_to_text
 from codeatlas.config import ChangeFile
@@ -41,7 +42,7 @@ from codeatlas.errors import (
     HistoricalCutoffUnavailable,
 )
 from codeatlas.evaluate.links import bundle_links
-from codeatlas.evaluate.rules import default_rules, ruleset_version
+from codeatlas.evaluate.rules import default_rules, has_frozen_history, ruleset_version
 from codeatlas.evaluate.rules.base import NOTE_APPROVERS_UNKNOWN, Rule
 from codeatlas.evaluate.verdict import decide, run_rules
 from codeatlas.logging import EventLog
@@ -137,6 +138,9 @@ class CollectRequest:
     policy_source: str | None = None
     require_unchanged_jira: bool = False
     identity_map_source: str | None = None
+    # TECH-006: rebuild each key's frozen summary/description history so C1/C6 can be decided per
+    # key (frozen6). Off by default: frozen runs without it keep the frozen4 bundles and verdicts.
+    frozen_history: bool = False
 
 
 def evaluate_bundle(
@@ -159,6 +163,7 @@ def evaluate_bundle(
             advisory_c9=bundle.c9_rule_version == "3",
             labelled_c9=bundle.c9_rule_version == "4",
             frozen_cutoff=bundle.frozen_jira_cutoff is not None,
+            frozen_history=has_frozen_history(bundle),
         )
         if rules is None
         else rules
@@ -737,6 +742,58 @@ def _people(
 # ---- collect --------------------------------------------------------------------------------
 
 
+def _frozen_text_history(
+    source: JiraSource,
+    key: str,
+    snapshot: dict[str, Any],
+    at: datetime,
+    request: CollectRequest,
+    log: EventLog,
+) -> list[ChangeEvent] | None:
+    """One key's frozen summary/description edits up to the cutoff, or None; marks the snapshot.
+
+    Only the dated edits are kept, as change events. No requirement version or lifecycle facts
+    are stored: status, approvals, labels and the other fields at the cutoff are unknown, and the
+    frozen-v4 rule that a frozen run never fabricates a historical RequirementVersion still
+    holds. The schema-6 marker records whether the history was rebuilt, from which source,
+    whether the frozen changelog says it is complete and whether every old value matched; the
+    frozen6 C1/C6 rules decide only from it and the events.
+    """
+    read_history = getattr(source, "fetch_cutoff_history", None)
+    state = snapshot.get("state") or {}
+    complete = state.get("changelog_complete") if isinstance(state, dict) else None
+    try:
+        if not callable(read_history):
+            raise FrozenHistoryUnavailable("no frozen history adapter")
+        issue, changelog = read_history(key, snapshot)
+    except FrozenHistoryUnavailable as error:
+        snapshot["history"] = {"schema": 6, "status": "unavailable", "reason": str(error)}
+        return None
+    context = LifecycleContext(
+        policy=request.policy,
+        approvers=frozenset(),
+        authorities=None,
+        new_statuses=frozenset(),
+        retrieved_at=at,
+        extractor_version=__version__,
+    )
+    with log.stage("lifecycle"):
+        rebuilt = reconstruct(JiraHistory(issue=issue, changelog=changelog), context, TEXT_FORMS)
+    snapshot["history"] = {
+        "schema": 6,
+        "status": "rebuilt",
+        "source": issue.get("source"),
+        "changelog_complete": complete if isinstance(complete, bool) else None,
+        "text_edits": sum(len(entry["items"]) for entry in changelog),
+        # Every old value matched the text before it; only then can "no edit" be trusted. An
+        # archive email carries no old value, so for the archive the chain is unknown (None).
+        "chain_resolved": None
+        if issue.get("source") == "apache_mail_archive"
+        else all(version.content_resolved for version in rebuilt.versions),
+    }
+    return rebuilt.events
+
+
 def collect_bundle(
     request: CollectRequest,
     source: JiraSource,
@@ -778,9 +835,24 @@ def collect_bundle(
                 read_cutoff = getattr(source, "fetch_cutoff_snapshot", None)
                 if not callable(read_cutoff):
                     raise ConfigError("Frozen cutoff adapter is unavailable.")
-                frozen_cutoff[key] = read_cutoff(key)
+                snapshot = read_cutoff(key)
+                frozen_cutoff[key] = snapshot
+                if request.frozen_history:
+                    edits = _frozen_text_history(source, key, snapshot, at, request, log)
+                    if edits is not None:
+                        events += edits
+                        notes.append(
+                            f"{key}: {len(edits)} summary/description edit(s) up to the cutoff "
+                            "read from frozen evidence for C1/C6; no requirement version or "
+                            "lifecycle facts are stored"
+                        )
                 notes.append(
                     f"{key}: cutoff text and state are snapshots; lifecycle history is incomplete"
+                    + (
+                        f" ({snapshot['history']['reason']})"
+                        if snapshot.get("history", {}).get("status") == "unavailable"
+                        else ""
+                    )
                 )
                 notes.append(
                     f"{key}: semantic ranking unavailable without a historical version identity"

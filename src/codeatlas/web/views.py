@@ -8,8 +8,9 @@ import difflib
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime
+from typing import Any
 
-from codeatlas.api.cases import Case, ReplayOutcome
+from codeatlas.api.cases import Case, ReplayOutcome, frozen_history
 from codeatlas.schema import (
     CheckResult,
     EvidenceBundle,
@@ -87,6 +88,8 @@ def evidence_index(bundle: EvidenceBundle) -> dict[str, EvidenceChip]:
         add(w.evidence_id, "Key", w.key, f"found in {w.found_in.replace('_', ' ')}", w.source_ref)
     for e in bundle.change_events:
         note = f"{e.field} changed, {fmt_time(e.at)}"
+        if frozen_history(bundle, e.key) is not None:
+            note += " (frozen history, author unknown)"
         add(e.evidence_id, "Jira", f"{e.key} #{e.history_id}", note, e.source_ref)
     for c in bundle.commits:
         first = c.message.splitlines()[0] if c.message else ""
@@ -363,6 +366,16 @@ def _facts(bundle: EvidenceBundle, key: str) -> LifecycleFacts | None:
     return next((f for f in bundle.lifecycle if f.key == key), None)
 
 
+def _frozen_edit_detail(history: dict[str, Any], field: str) -> str:
+    detail = (
+        f"The {field} changed (author unknown; read from frozen "
+        f"{'mail-archive' if history.get('source') == 'apache_mail_archive' else 'Jira'} history)."
+    )
+    if history.get("source") == "apache_mail_archive":
+        detail += " The time is when the notification email was sent, not the exact edit time."
+    return detail
+
+
 def _in_window(at: datetime, version: RequirementVersion) -> bool:
     return at >= version.valid_from and (version.valid_to is None or at < version.valid_to)
 
@@ -401,18 +414,20 @@ def requirement_view(case: Case, key: str) -> RequirementView:
     approval_ids = {a.evidence_id for a in facts.approvals} if facts else set()
     priority_ids = {p.evidence_id for p in facts.priority_changes} if facts else set()
     fields = set(bundle.policy.requirement_fields)
+    frozen = frozen_history(bundle, key)
     for e in bundle.change_events:
         if e.key != key or e.evidence_id in approval_ids | priority_ids:
             continue
         who = _display_name(bundle, e.actor_account_id)
         if e.field in fields:
+            name = e.field.replace("_", " ")
             raw.append(
                 (
                     e.at,
                     1,
                     "edit",
-                    f"{e.field.replace('_', ' ').capitalize()} edited",
-                    f"{who} changed the {e.field.replace('_', ' ')}.",
+                    f"{name.capitalize()} edited" + (" (frozen history)" if frozen else ""),
+                    _frozen_edit_detail(frozen, name) if frozen else f"{who} changed the {name}.",
                     "Edit",
                     e.evidence_id,
                 )
@@ -602,6 +617,17 @@ def requirement_view(case: Case, key: str) -> RequirementView:
         if unresolved
         else None
     )
+    if frozen:
+        note = (
+            "Partial history: only summary and description edits up to the frozen cutoff are "
+            "shown, read from frozen evidence. Their authors are unknown, and status, approvals, "
+            "priority, assignee and labels are not part of this history."
+            + (
+                " Mail-archive times are notification email times."
+                if frozen.get("source") == "apache_mail_archive"
+                else ""
+            )
+        )
     return RequirementView(
         key=key,
         events=events,
