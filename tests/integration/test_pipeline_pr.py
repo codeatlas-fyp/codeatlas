@@ -6,7 +6,9 @@ git repo with pygit2 and points each placeholder at a real commit in it. Jira an
 the recorded SBX issues. The network is blocked.
 """
 
+import dataclasses
 import json
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -23,7 +25,7 @@ from codeatlas.cli import app
 from codeatlas.collect.git.repo import LocalRepo
 from codeatlas.collect.jira.recorder import FixtureJiraSource
 from codeatlas.config import load_policy
-from codeatlas.errors import CollectionError
+from codeatlas.errors import CollectionError, HistoricalCutoffUnavailable
 from codeatlas.evaluate.links import bundle_links
 from codeatlas.logging import EventLog
 from codeatlas.pipeline import (
@@ -174,10 +176,58 @@ def test_pr_bundle_holds_real_github_git_and_analysis_evidence(sandbox: dict[str
     ]
     assert bundle.criteria, "SBX-4's acceptance criteria were not split"
     assert bundle.candidates and bundle.model_ids
+    run = bundle.semantic_run  # CA-02: how the candidates were made is frozen in the bundle
+    assert run is not None and run.pinned_sha == head
+    assert {r.name: (r.state, r.reason) for r in run.rankers} == {
+        "bm25": ("ok", None),
+        "minilm": ("unavailable", "disabled (bm25_only)"),
+        "codet5p": ("unavailable", "disabled (bm25_only)"),
+    }
+    assert bundle.model_ids == ["bm25@rank-bm25-okapi"] and bundle.model_file_hashes == {}
+    assert {g.criterion_id for g in run.gates} == {c.criterion_id for c in bundle.criteria}
+    assert all(c.gate in ("review", "abstain") for c in bundle.candidates)  # BM25 never accepts
     assert {"github", "keys", "governance", "code", "criteria", "semantic"} <= set(
         bundle.extractor_versions
     )
     assert not any("not collected" in note for note in bundle.collection_notes)
+
+
+def test_review_after_cutoff_is_not_used_as_prior_approval(sandbox: dict[str, str]) -> None:
+    class LaterReview(RecordedGitHub):
+        def reviews(self, repo: str, number: int) -> list[dict[str, Any]]:
+            reviews = super().reviews(repo, number)
+            return [{**review, "submitted_at": "2026-10-13T12:00:00Z"} for review in reviews]
+
+    sources = ChangeSources(github=LaterReview(sandbox), git=LocalRepo(Path(sandbox["path"])))
+    bundle = collect_bundle(_request(1), FixtureJiraSource(JIRA), EventLog("t"), sources)
+    assert bundle.reviews == []
+    assert "Reviews submitted after the evaluation cutoff were excluded." in bundle.collection_notes
+    verdict = evaluate_bundle(bundle, "0" * 64)
+    assert next(result for result in verdict.results if result.case == "C5").outcome != "SATISFIED"
+
+
+@pytest.mark.parametrize("changed", ["updated", "missing_updated", "history"])
+def test_changed_jira_issue_fails_closed_when_snapshot_is_required(
+    sandbox: dict[str, str], changed: str
+) -> None:
+    class ChangedJira(FixtureJiraSource):
+        def fetch_issue(self, key: str) -> dict[str, Any]:
+            issue = super().fetch_issue(key)
+            if changed == "updated":
+                issue["fields"]["updated"] = "2026-10-13T12:00:00Z"
+            elif changed == "missing_updated":
+                issue["fields"].pop("updated", None)
+            return issue
+
+        def fetch_changelog(self, key: str) -> list[dict[str, Any]]:
+            entries = super().fetch_changelog(key)
+            if changed == "history":
+                entries.append({"id": "99999", "created": "2026-10-13T12:00:00Z", "items": []})
+            return entries
+
+    request = replace(_request(1), require_unchanged_jira=True)
+    with pytest.raises(HistoricalCutoffUnavailable):
+        collect_bundle(request, ChangedJira(JIRA), EventLog("t"), _sources(sandbox))
 
 
 def test_pr_verdict_uses_the_new_evidence(sandbox: dict[str, str]) -> None:
@@ -330,3 +380,22 @@ def test_collect_evaluates_the_stored_bundle_not_the_in_memory_one(
         _request(1), FixtureJiraSource(JIRA), store, EventLog("t"), _sources(sandbox)
     )
     assert seen == [load_bundle(store.folder(bundle_hash))]
+
+
+def test_collect_passes_the_embedding_cache_to_the_semantic_run(
+    sandbox: dict[str, str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A live collect reuses vectors between runs instead of embedding the repository again."""
+    real = pipeline.semantic_run_analysis.run_semantic
+    seen: list[Any] = []
+
+    def spy(**kwargs: Any) -> Any:
+        seen.append(kwargs.get("cache_root"))
+        return real(**kwargs)
+
+    monkeypatch.setattr(pipeline.semantic_run_analysis, "run_semantic", spy)
+    cache = tmp_path / "cache"
+    request = dataclasses.replace(_request(1), embedding_cache_dir=cache)
+    collect_bundle(request, FixtureJiraSource(JIRA), EventLog("t"), _sources(sandbox))
+    collect_bundle(_request(1), FixtureJiraSource(JIRA), EventLog("t"), _sources(sandbox))
+    assert seen == [cache, None]

@@ -65,6 +65,8 @@ def tampered(tmp_path: Path) -> tuple[Path, str]:
         "/cases/{h}/replay",
         "/api/cases/{h}",
         "/api/cases/{h}/links",
+        "/api/cases/{h}/graph",
+        "/api/cases/{h}/semantic-runs",
         "/api/cases/{h}/replay",
     ],
 )
@@ -109,6 +111,47 @@ def test_api_list_has_spec_fields(client: TestClient) -> None:
             assert name in case
         verdict = load_verdict(FIXTURES / case["bundle_hash"])
         assert case["findings"] == findings(verdict.results).model_dump()
+
+
+def test_legacy_integration_views_expose_limitations(client: TestClient) -> None:
+    bundle_hash = FIXTURE_HASHES[0]
+    graph = client.get(f"/api/cases/{bundle_hash}/graph").json()
+    assert graph["schema_version"] == "graph-view-v1"
+    assert graph["status"] in {"incomplete", "unavailable"}
+    assert "Static edges do not prove execution." in graph["limitations"]
+    runs = client.get(f"/api/cases/{bundle_hash}/semantic-runs").json()
+    assert all(run["status"] == "unavailable" for run in runs)
+    assert all(candidate["accepted"] is None for run in runs for candidate in run["candidates"])
+
+
+def test_links_page_discloses_legacy_graph_and_semantic_limitations(client: TestClient) -> None:
+    response = client.get(f"/cases/{FIXTURE_HASHES[0]}/links")
+    assert response.status_code == 200
+    assert "Static edges do not prove execution." in response.text
+    assert "Legacy rankings lack a recorded gate decision" in response.text
+
+
+def test_new_bundle_does_not_infer_missing_pr_author(tmp_path: Path) -> None:
+    bundle = BUNDLE.model_copy(update={"pr_author_login": None})
+    bundle_hash = _store_bundle(tmp_path, bundle)
+    with _client(tmp_path) as client:
+        assert client.get(f"/api/cases/{bundle_hash}").json()["summary"]["author_login"] is None
+
+
+def test_react_application_reports_missing_build_and_serves_built_index(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from codeatlas.web import pages
+
+    monkeypatch.setattr(pages, "STATIC_DIR", tmp_path)
+    with _client(tmp_path) as client:
+        assert client.get("/app").status_code == 503
+        app_dir = tmp_path / "application"
+        app_dir.mkdir()
+        (app_dir / "index.html").write_text("<!doctype html><title>Built application</title>")
+        response = client.get("/app")
+        assert response.status_code == 200
+        assert "Built application" in response.text
 
 
 @pytest.mark.parametrize("bundle_hash", FIXTURE_HASHES)
