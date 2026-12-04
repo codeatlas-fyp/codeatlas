@@ -3,7 +3,8 @@
 from typing import Any
 
 from codeatlas.api.cases import Case
-from codeatlas.bundle.hashing import effective_policy_hash
+from codeatlas.bundle.canonical import canonical_bytes
+from codeatlas.bundle.hashing import effective_policy_hash, sha256_hex
 from codeatlas.schema import CheckResult
 
 
@@ -27,6 +28,11 @@ def _finding_change(left: CheckResult | None, right: CheckResult | None) -> str:
     ):
         return "unchanged"
     return "changed"
+
+
+def identity_hash(case: Case) -> str:
+    """Hash of the identity map the evaluation used (who is who across Jira, git and GitHub)."""
+    return sha256_hex(canonical_bytes(case.bundle.identity_map))
 
 
 def compare_cases(left: Case, right: Case, left_id: str, right_id: str) -> dict[str, Any]:
@@ -65,6 +71,15 @@ def compare_cases(left: Case, right: Case, left_id: str, right_id: str) -> dict[
         reasons.append("Different policy sources.")
     if left.verdict.ruleset_version != right.verdict.ruleset_version:
         reasons.append("Different rule versions.")
+    # Rules such as C4 and C8 read the identity map, so two evaluations that resolved people
+    # differently are not directly comparable even when everything else matches (TECH-015).
+    same_identity = identity_hash(left) == identity_hash(right)
+    if not same_identity:
+        reasons.append("Different identity map content.")
+    if not a.identity_map_source or not b.identity_map_source:
+        reasons.append("Identity map source is missing for at least one evaluation.")
+    elif a.identity_map_source != b.identity_map_source:
+        reasons.append("Different identity map sources.")
     if a.collected_at != b.collected_at:
         reasons.append("Different collection cutoffs; external source states may differ.")
     first = {result.case: result for result in left.verdict.results}
@@ -83,6 +98,7 @@ def compare_cases(left: Case, right: Case, left_id: str, right_id: str) -> dict[
                         and left_mode is not None
                         and left_mode == right_mode
                         and left.verdict.ruleset_version == right.verdict.ruleset_version
+                        and same_identity
                     )
                     else "not_comparable"
                 ),
@@ -106,6 +122,8 @@ def compare_cases(left: Case, right: Case, left_id: str, right_id: str) -> dict[
             "verdict": case.verdict.value,
             "policy_source": bundle.policy_source,
             "policy_hash": effective_policy_hash(bundle.policy),
+            "identity_map_source": bundle.identity_map_source,
+            "identity_hash": identity_hash(case),
             "ruleset_version": case.verdict.ruleset_version,
             "graph": {"entities": len(bundle.entities), "edges": len(bundle.edges)},
             "semantic": {"criteria": len(bundle.criteria), "candidates": len(bundle.candidates)},
