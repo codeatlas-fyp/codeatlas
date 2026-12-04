@@ -110,12 +110,13 @@ until 1a lands, any branch without a `CA-<n>` name fails the old check.
 | K2 | forbidden | `codeatlas.api` must not import `codeatlas.collect` | §4 boundary 2 |
 | K3 | forbidden | `codeatlas.schema`, `codeatlas.analyze`, `codeatlas.bundle`, `codeatlas.evaluate`, `codeatlas.api` must not import `httpx`, `githubkit`, `pygit2` | §8 rule 2 |
 | K4 | forbidden | `codeatlas.schema` must not import any other `codeatlas` package | §4 layer 1 |
-| K5 | forbidden, direct imports only | `codeatlas.api` must not itself import `codeatlas.collect`, `httpx`, `githubkit`, `pygit2`; it reaches them through `codeatlas.integrations` or `codeatlas.jobs` | amendment, Dec 2026 |
+| K5 | forbidden, direct imports only | `codeatlas.api` must not directly import `codeatlas.collect`, `httpx`, `githubkit`, `pygit2`. Indirect dependencies are permitted, and K5 does not restrict which intermediate modules they pass through (today they go through `codeatlas.integrations` and `codeatlas.jobs`, by convention, not by contract) | amendment, Dec 2026 |
 
 **Amendment (4 Dec 2026).** Since the application integration the API starts evaluations and
 checks connections, so it can no longer be collector-free. `codeatlas.api` therefore moved out of
 K2 and K3 (which still check `web` and `graph`, including indirect imports) into K5, which
-forbids direct imports only. The routes take the provider clients from
+forbids direct imports only. K5 does not guarantee that every indirect dependency passes through
+`codeatlas.integrations` or `codeatlas.jobs`; that is a convention reviewers check. The routes take the provider clients from
 `codeatlas.integrations.clients`. Before this change K2 and K3 were broken on
 `integration/fyp1-verified` (aefd533), so `lint-imports` failed in CI.
 

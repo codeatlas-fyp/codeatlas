@@ -68,10 +68,11 @@ forbidden_modules =
 
 ; Since the application integration (PRs #43-#45, Nov 2026) the API starts evaluations and
 ; checks connections, so it reaches the collectors through codeatlas.integrations and
-; codeatlas.jobs. K5 keeps the boundary that still matters: no route module imports a
-; collector or a network library itself. Indirect imports through integrations/jobs are allowed.
+; codeatlas.jobs. K5 keeps one boundary: no api module imports a collector or a listed network
+; library itself. It checks direct imports only. Indirect dependencies are permitted and this
+; contract does not restrict which intermediate modules they pass through.
 [importlinter:contract:api-through-integrations]
-name = K5: api imports collect and network libraries only through integrations or jobs
+name = K5: api does not directly import collect or httpx, githubkit, pygit2 (indirect imports not restricted)
 type = forbidden
 source_modules =
     codeatlas.api

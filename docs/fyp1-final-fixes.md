@@ -38,7 +38,7 @@ commit.
 | TECH-015 comparison ignores identity context | Fixed | Identity map content and source are compared (`1fe0b4b`). | Different maps or sources are not directly comparable; identical contexts remain comparable (`tests/unit/test_comparison.py`). |
 | TECH-016 challenge scorer accepts another revision | Fixed in `codeatlas-eval` | See the eval pull request. | — |
 | TECH-017 Jira wiki criteria collapse | Disclosed only | Not changed; the limitation is stated in `codeatlas-eval/eval/challenge/README.md`. | A versioned wiki extractor is FYP-2 work. |
-| TECH-018 import contracts and mypy | Fixed, contract change needs sign-off | API takes provider clients from `codeatlas.integrations.clients`; `codeatlas.api` removed from K2/K3, which relaxes them for the API, and K5 added so the API still may not import collectors or network libraries itself (`518e53c`, see `docs/specs/step-1-repo-hygiene.md`); mypy clean on 96 files. | `lint-imports` (5 kept), `mypy src`, `pre-commit`. The audit accepts an updated contract only when it is documented and authorized: the K2/K3 change needs the API owner's approval. |
+| TECH-018 import contracts and mypy | Fixed, contract change needs sign-off | API takes provider clients from `codeatlas.integrations.clients`; `codeatlas.api` removed from K2/K3, which relaxes them for the API, and K5 added so the API still may not directly import collectors or the listed network libraries; K5 does not restrict indirect dependencies or which modules they pass through (`518e53c`, see `docs/specs/step-1-repo-hygiene.md`); mypy clean on 96 files. | `lint-imports` (5 kept), `mypy src`, `pre-commit`. The audit accepts an updated contract only when it is documented and authorized: Areej accepted the direction on 4 Dec subject to this K5 wording; formal sign-off on the PR is pending. |
 | TECH-019 GitHub 429 fixed delay | Fixed | Valid `Retry-After` honoured (capped at 60 s), otherwise 1, 2, 4 s (`ea24ea5`); exhausted paged 429/502/503/504 errors are reported as retryable like single requests (`a98ff12`). | Metadata and paged paths, server delay respected, no partial list, retryable classification (`tests/unit/test_github_client.py`). |
 
 Also fixed: every second evaluation of a cached repository failed because pygit2's `Remote.url` cannot be
@@ -55,6 +55,20 @@ grandfathers only the commits reachable from `aefd533` and still checks every ot
 every commit on this branch after the merge. The tests show the old subjects are accepted, a new non-conforming
 commit still fails, a later commit on the old branch is checked, and a missing `aefd533` exempts nothing
 (`tests/unit/test_check_commit_msgs.py`, T9 to T13).
+
+## Verification record
+
+| Check | Where | Revision | Result |
+|---|---|---|---|
+| PR CI (pre-commit, lint-imports, mypy, pytest, frontend, docker smoke and e2e in fixture mode) | GitHub Actions on PR #61 | `693c79a` | green (reviewed by Areej, 4 Dec) |
+| PR CI after the K5 wording change | GitHub Actions on PR #61 | the PR head after `693c79a` | must be green before merge |
+| Local gates (1060 tests, mypy, 5 contracts, commit check) | Yusra's PC | `693c79a` | pass |
+| Clean-clone check (tests, frontend, CLI) | fresh clone | merge commit on `develop` | pending, after merge |
+| Deployed image digest linked to the merge commit | CD | merge commit on `develop` | pending, after merge |
+| Live Jira/GitHub evaluation | deployed service | merge commit on `develop` | not done; CI runs in fixture mode only |
+
+PR CI checks the PR head before merge. The release counts as verified only after the post-merge rows pass on the
+merge commit, and the demo revision moves off `aefd533` only then.
 
 ## Validity of earlier bundles and evaluations
 
