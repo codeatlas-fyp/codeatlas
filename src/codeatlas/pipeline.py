@@ -32,6 +32,7 @@ from codeatlas.analyze.lifecycle import JiraHistory, LifecycleContext, TextForms
 from codeatlas.bundle.hashing import effective_policy_hash, sha256_hex, verdict_hash
 from codeatlas.bundle.store import BundleStore, load_bundle
 from codeatlas.collect.frozen import FrozenHistoryUnavailable
+from codeatlas.collect import cutoff_text
 from codeatlas.collect.git.repo import DiffHunk, FileDelta
 from codeatlas.collect.jira.adf import adf_to_text, wiki_to_text
 from codeatlas.config import ChangeFile
@@ -135,6 +136,9 @@ class CollectRequest:
     target: PullRequestTarget | None = None
     embedding_model: str | None = None  # ignored since CA-02: models come from model_registry
     bm25_only: bool = False  # skip the embedding model (offline runs and tests)
+    # Frozen runs: split the verified cutoff text into criteria (no RequirementVersion is made).
+    # Off by default and set by no command: turning it on changes C9 on frozen cases (pending).
+    cutoff_criteria: bool = False
     policy_source: str | None = None
     require_unchanged_jira: bool = False
     identity_map_source: str | None = None
@@ -712,6 +716,36 @@ def _criteria(versions: list[RequirementVersion]) -> list[Criterion]:
     return out
 
 
+def _cutoff_criteria(
+    source: JiraSource, snapshots: dict[str, dict[str, Any]] | None, notes: list[str]
+) -> list[Criterion]:
+    """Criteria from each key's verified frozen cutoff text, with provenance.
+
+    Reads the snapshots the frozen skip stored; builds no RequirementVersion and no lifecycle.
+    A loader that implements `CutoffTextSource` is asked directly; otherwise the stored v4
+    snapshot is wrapped. Every key either gets criteria or a note saying why not.
+    """
+    if not snapshots:
+        return []
+    read = getattr(source, "cutoff_requirement_text", None)
+    records = [
+        read(key) if callable(read) else cutoff_text.from_v4_snapshot(snapshot)
+        for key, snapshot in sorted(snapshots.items())
+    ]
+    result = cutoff_text.cutoff_criteria(records)
+    for key, reason in sorted(result.skipped.items()):
+        notes.append(f"{key}: no criteria from the cutoff snapshot: {reason}")
+    for key, record in sorted(result.used.items()):
+        count = sum(1 for c in result.criteria if c.key == key)
+        notes.append(
+            f"{key}: {count} criteria split from the verified cutoff snapshot (cutoff "
+            f"{record.cutoff.isoformat()}, text sha256 {(record.text_sha256 or '')[:12]}); no "
+            "requirement version was built and the Jira edit timeline is incomplete; semantic "
+            "candidates for them are ranking suggestions, not proof of implementation"
+        )
+    return result.criteria
+
+
 def _people(
     commits: list[Commit], reviews: list[Review], identity: IdentityMap
 ) -> list[ResolvedPerson]:
@@ -955,6 +989,8 @@ def collect_bundle(
             notes += _attribution_notes(changed, change.commits)
         with log.stage("criteria"):
             criteria = _criteria(versions)
+            if request.cutoff_criteria:
+                criteria += _cutoff_criteria(source, frozen_cutoff, notes)
             if keys and not criteria:
                 notes.append("no acceptance criteria found in the linked requirements")
         with log.stage("semantic"):
@@ -971,6 +1007,14 @@ def collect_bundle(
             model_ids = run.model_ids
             model_file_hashes = run.model_file_hashes
             semantic_run = run.summary if criteria else None
+            if semantic_run is not None and any(c.source for c in criteria):
+                semantic_run = semantic_run.model_copy(
+                    update={
+                        "criteria_source": "frozen_cutoff_snapshot"
+                        if all(c.source for c in criteria)
+                        else "mixed"
+                    }
+                )
             notes += [
                 f"semantic ranker {ranker.name} {ranker.state}: {ranker.reason}"
                 for ranker in run.summary.rankers

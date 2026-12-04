@@ -1,0 +1,247 @@
+"""Frozen runs with criteria split from the verified cutoff text (frozen fix, B4).
+
+Synthetic only: the recorded sandbox PR, its throwaway git repository, and v4 cutoff evidence
+written by tests/frozen_cutoff_builder.py. The collect switch `cutoff_criteria` is off by
+default; these tests turn it on explicitly.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import json
+from copy import deepcopy
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from codeatlas.bundle.replay import replay
+from codeatlas.bundle.store import BundleStore, load_bundle, load_verdict
+from codeatlas.collect.cutoff_text import CUTOFF_SOURCE, text_fingerprint
+from codeatlas.collect.frozen import load_frozen_case
+from codeatlas.collect.git.repo import LocalRepo
+from codeatlas.errors import CollectionError, ConfigError
+from codeatlas.logging import EventLog
+from codeatlas.pipeline import (
+    ChangeSources,
+    CollectRequest,
+    PullRequestTarget,
+    collect_and_evaluate,
+    collect_bundle,
+    evaluate_bundle,
+)
+from codeatlas.schema import EvidenceBundle
+from tests.frozen_cutoff_builder import WIKI_TEXT, snapshot
+from tests.integration.test_frozen_case import _make_v4
+from tests.integration.test_frozen_case import frozen_case as frozen_case  # noqa: F401
+from tests.integration.test_pipeline_pr import RecordedGitHub, _request
+from tests.integration.test_pipeline_pr import sandbox as sandbox  # noqa: F401
+from tests.integration.test_pipeline_pr import sandbox as sandbox_fixture  # noqa: F401
+
+# `sandbox_fixture` is the name the imported frozen_case fixture asks for.
+LIFECYCLE_RULES = ("C1", "C3", "C4", "C6", "C8")
+NO_CRITERIA_NOTE = "no acceptance criteria found in the linked requirements"
+
+
+class KeyedGitHub(RecordedGitHub):
+    """The recorded sandbox PR with its Jira key text replaced (to make multi- and no-key PRs)."""
+
+    def __init__(self, shas: dict[str, str], key_text: str) -> None:
+        super().__init__(shas)
+        self._key_text = key_text
+
+    def _load(self, number: int, name: str) -> Any:
+        data = json.dumps(super()._load(number, name))
+        return json.loads(data.replace("SBX-4", self._key_text))
+
+
+class V4Jira:
+    """A contract-v4 Jira source over synthetic cutoff snapshots; never reads current Jira."""
+
+    contract_v4 = True
+
+    def __init__(self, snapshots: dict[str, dict[str, Any]]) -> None:
+        self._snapshots = snapshots
+
+    def fetch_cutoff_snapshot(self, key: str) -> dict[str, Any]:
+        if key not in self._snapshots:
+            raise ConfigError(f"Frozen case lacks required evidence: {key}")
+        return deepcopy(self._snapshots[key])
+
+    def group_members(self, group: str) -> set[str]:
+        raise CollectionError("jira", status=403, retryable=False, detail="membership unavailable")
+
+    def fetch_issue(self, key: str) -> dict[str, Any]:
+        raise AssertionError("a frozen v4 run must not read the as-fetched issue")
+
+    fetch_changelog = fetch_status_categories = fetch_issue
+
+
+def _collect(
+    shas: dict[str, str],
+    snapshots: dict[str, dict[str, Any]],
+    *,
+    key_text: str = "SBX-4",
+    on: bool = True,
+) -> EvidenceBundle:
+    request = dataclasses.replace(_request(1), cutoff_criteria=on)
+    sources = ChangeSources(github=KeyedGitHub(shas, key_text), git=LocalRepo(Path(shas["path"])))
+    return collect_bundle(request, V4Jira(snapshots), EventLog("t"), sources)
+
+
+def _assert_no_requirement_history(bundle: EvidenceBundle) -> None:
+    assert bundle.versions == [] and bundle.lifecycle == [] and bundle.change_events == []
+
+
+def test_keyed_run_splits_the_cutoff_text_with_provenance(
+    sandbox: dict[str, str], tmp_path: Path
+) -> None:
+    bundle = _collect(sandbox, {"SBX-4": snapshot(tmp_path, "SBX-4")})
+
+    assert bundle.criteria
+    assert all(c.criterion_id.startswith("SBX-4:v1:ac") for c in bundle.criteria)
+    for c in bundle.criteria:
+        assert c.source == CUTOFF_SOURCE and c.timeline_complete is False
+        assert c.text_sha256 == text_fingerprint(WIKI_TEXT)
+    _assert_no_requirement_history(bundle)
+    criterion_ids = {c.criterion_id for c in bundle.criteria}
+    assert bundle.candidates and {c.criterion_id for c in bundle.candidates} <= criterion_ids
+    assert bundle.semantic_run is not None
+    assert bundle.semantic_run.criteria_source == "frozen_cutoff_snapshot"
+    notes = "\n".join(bundle.collection_notes)
+    assert "SBX-4: 1 criteria split from the verified cutoff snapshot" in notes
+    assert "not proof of implementation" in notes
+    assert NO_CRITERIA_NOTE not in notes
+    # The skip and its notes are unchanged.
+    assert "SBX-4: cutoff text and state are snapshots; lifecycle history is incomplete" in notes
+    assert bundle.frozen_jira_cutoff is not None and "SBX-4" in bundle.frozen_jira_cutoff
+
+
+def test_switch_off_is_the_old_frozen_run(sandbox: dict[str, str], tmp_path: Path) -> None:
+    bundle = _collect(sandbox, {"SBX-4": snapshot(tmp_path, "SBX-4")}, on=False)
+    assert bundle.criteria == [] and bundle.candidates == [] and bundle.semantic_run is None
+    assert NO_CRITERIA_NOTE in bundle.collection_notes
+    assert not any("cutoff snapshot" in n for n in bundle.collection_notes)
+    _assert_no_requirement_history(bundle)
+
+
+def test_multi_key_run_handles_each_key_on_its_own(sandbox: dict[str, str], tmp_path: Path) -> None:
+    snapshots = {
+        "SBX-4": snapshot(tmp_path / "a", "SBX-4"),
+        "SBX-7": snapshot(tmp_path / "b", "SBX-7", text="First rule. Second rule."),
+        "SBX-8": snapshot(tmp_path / "c", "SBX-8", status="created_text_only"),
+    }
+    bundle = _collect(sandbox, snapshots, key_text="SBX-4 SBX-7 SBX-8")
+
+    assert {w.key for w in bundle.work_items} == {"SBX-4", "SBX-7", "SBX-8"}
+    assert {c.key for c in bundle.criteria} == {"SBX-4", "SBX-7"}
+    assert [c.text for c in bundle.criteria if c.key == "SBX-7"] == ["First rule.", "Second rule."]
+    assert (
+        "SBX-8: no criteria from the cutoff snapshot: cutoff text status is created_text_only "
+        "(criteria need: reconstructed)" in bundle.collection_notes
+    )
+    _assert_no_requirement_history(bundle)
+
+
+def test_no_key_run_has_no_criteria_and_no_cutoff_notes(
+    sandbox: dict[str, str], tmp_path: Path
+) -> None:
+    bundle = _collect(sandbox, {}, key_text="no key")
+    assert bundle.work_items == [] and bundle.criteria == []
+    assert bundle.frozen_jira_cutoff == {}
+    assert not any("cutoff snapshot" in n for n in bundle.collection_notes)
+
+
+def _unvalidated(tmp_path: Path) -> dict[str, Any]:
+    return snapshot(tmp_path, "SBX-4") | {"text": 42}
+
+
+@pytest.mark.parametrize(
+    ("make", "reason"),
+    [
+        (_unvalidated, "cutoff text was not validated by the frozen loader"),
+        (lambda p: snapshot(p, "SBX-4", text=""), "cutoff text is empty"),
+        (
+            lambda p: snapshot(p, "SBX-4", status="created_text_only"),
+            "cutoff text status is created_text_only",
+        ),
+        (
+            lambda p: snapshot(p, "SBX-4", status="unverifiable"),
+            "cutoff text status is unverifiable",
+        ),
+    ],
+    ids=["unvalidated", "empty", "created_text_only", "unverifiable"],
+)
+def test_incomplete_evidence_gives_no_criteria_and_says_why(
+    sandbox: dict[str, str], tmp_path: Path, make: Any, reason: str
+) -> None:
+    bundle = _collect(sandbox, {"SBX-4": make(tmp_path)})
+    assert bundle.criteria == [] and bundle.candidates == []
+    assert any(
+        n.startswith(f"SBX-4: no criteria from the cutoff snapshot: {reason}")
+        for n in (bundle.collection_notes)
+    )
+    assert NO_CRITERIA_NOTE in bundle.collection_notes
+    _assert_no_requirement_history(bundle)
+
+
+def test_lifecycle_rules_stay_insufficient_and_the_bundle_replays(
+    sandbox: dict[str, str], tmp_path: Path
+) -> None:
+    request = dataclasses.replace(_request(1), cutoff_criteria=True)
+    sources = ChangeSources(
+        github=KeyedGitHub(sandbox, "SBX-4"), git=LocalRepo(Path(sandbox["path"]))
+    )
+    store = tmp_path / "store"
+    bundle_hash, verdict = collect_and_evaluate(
+        request,
+        V4Jira({"SBX-4": snapshot(tmp_path / "ev", "SBX-4")}),
+        BundleStore(store),
+        EventLog("t"),
+        sources,
+    )
+    checks = {r.case: r for r in verdict.results}
+    for case in LIFECYCLE_RULES:
+        assert checks[case].outcome == "INSUFFICIENT_EVIDENCE", case
+        assert f"{case}@1-frozen4" in verdict.ruleset_version
+    assert load_bundle(store / bundle_hash).criteria
+    assert replay(store / bundle_hash, evaluate_bundle).match
+
+
+def test_real_v4_loader_end_to_end(frozen_case: tuple[Path, Path], tmp_path: Path) -> None:
+    """The checksummed frozen case of the existing fixtures, read by the real loader."""
+    case, repo = frozen_case
+    _make_v4(case, available=True)
+    frozen = load_frozen_case(case, repo)
+    request = CollectRequest(
+        change=None,
+        change_label=f"frozen:{case.name}",
+        policy=frozen.policy,
+        identity_map=frozen.identity_map,
+        policy_source=frozen.policy_source,
+        identity_map_source=frozen.identity_map_source,
+        run_id="t",
+        collected_at=frozen.cutoff,
+        notes=[],
+        target=PullRequestTarget(repo=frozen.repo, number=frozen.number),
+        bm25_only=True,
+        require_unchanged_jira=True,
+        cutoff_criteria=True,
+    )
+    store = tmp_path / "store"
+    bundle_hash, verdict = collect_and_evaluate(
+        request,
+        frozen.jira,
+        BundleStore(store),
+        EventLog("t"),
+        ChangeSources(github=frozen.github, git=frozen.git),
+    )
+    bundle = load_bundle(store / bundle_hash)
+    text = "Historical title\n\nHistorical description"  # what _make_v4 writes
+    assert [c.text for c in bundle.criteria] == ["Historical title\n\nHistorical description."]
+    assert all(c.text_sha256 == text_fingerprint(text) for c in bundle.criteria)
+    _assert_no_requirement_history(bundle)
+    checks = {r.case: r.outcome for r in load_verdict(store / bundle_hash).results}
+    assert all(checks[case] == "INSUFFICIENT_EVIDENCE" for case in LIFECYCLE_RULES)
+    assert {r.case: r.outcome for r in verdict.results} == checks
+    assert replay(store / bundle_hash, evaluate_bundle).match
