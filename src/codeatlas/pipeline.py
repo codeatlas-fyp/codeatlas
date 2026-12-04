@@ -139,6 +139,8 @@ class CollectRequest:
     # Frozen runs: split the verified cutoff text into criteria (no RequirementVersion is made).
     # Off by default and set by no command: turning it on changes C9 on frozen cases (pending).
     cutoff_criteria: bool = False
+    # Splitter for those cutoff criteria; the bundle records the version actually used.
+    criteria_extractor: str = criteria_analysis.EXTRACTOR_VERSION
     policy_source: str | None = None
     require_unchanged_jira: bool = False
     identity_map_source: str | None = None
@@ -717,7 +719,10 @@ def _criteria(versions: list[RequirementVersion]) -> list[Criterion]:
 
 
 def _cutoff_criteria(
-    source: JiraSource, snapshots: dict[str, dict[str, Any]] | None, notes: list[str]
+    source: JiraSource,
+    snapshots: dict[str, dict[str, Any]] | None,
+    notes: list[str],
+    extractor_version: str = criteria_analysis.EXTRACTOR_VERSION,
 ) -> list[Criterion]:
     """Criteria from each key's verified frozen cutoff text, with provenance.
 
@@ -737,7 +742,7 @@ def _cutoff_criteria(
             records.append(record)
         except ValueError as error:
             malformed[key] = f"malformed snapshot ({error})"
-    result = cutoff_text.cutoff_criteria(records)
+    result = cutoff_text.cutoff_criteria(records, extractor_version=extractor_version)
     for key, reason in sorted((result.skipped | malformed).items()):
         notes.append(f"{key}: no criteria from the cutoff snapshot: {reason}")
     for key, record in sorted(result.used.items()):
@@ -995,7 +1000,14 @@ def collect_bundle(
         with log.stage("criteria"):
             criteria = _criteria(versions)
             if request.cutoff_criteria:
-                criteria += _cutoff_criteria(source, frozen_cutoff, notes)
+                if request.criteria_extractor not in criteria_analysis.EXTRACTOR_VERSIONS:
+                    raise ConfigError(f"Unknown criteria extractor: {request.criteria_extractor}")
+                found = _cutoff_criteria(source, frozen_cutoff, notes, request.criteria_extractor)
+                if found:  # record the splitter(s) the bundle's criteria really came from
+                    used = {request.criteria_extractor}
+                    used |= {criteria_analysis.EXTRACTOR_VERSION} if criteria else set()
+                    extractor_versions["criteria"] = ",".join(sorted(used))
+                criteria += found
             if keys and not criteria:
                 notes.append("no acceptance criteria found in the linked requirements")
         with log.stage("semantic"):

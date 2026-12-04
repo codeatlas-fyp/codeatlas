@@ -108,6 +108,7 @@ _SPLITTERS: dict[str, Callable[[str, int, str], list[Criterion]]] = {
     EXTRACTOR_VERSION: _split_0_1_0,
     WIKI_EXTRACTOR_VERSION: _split_0_2_0,
 }
+EXTRACTOR_VERSIONS = frozenset(_SPLITTERS)  # every version split_criteria accepts
 
 
 def _wiki_segments(description: str) -> list[tuple[bool, str]]:

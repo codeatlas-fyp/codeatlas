@@ -12,6 +12,8 @@ from typing import Annotated
 import typer
 
 from codeatlas import __version__
+from codeatlas.analyze.criteria import EXTRACTOR_VERSION as CRITERIA_EXTRACTOR
+from codeatlas.analyze.criteria import EXTRACTOR_VERSIONS as CRITERIA_EXTRACTORS
 from codeatlas.bundle.replay import replay as replay_bundle
 from codeatlas.bundle.store import BundleStore, bundle_folder, load_bundle, load_verdict
 from codeatlas.collect.frozen import load_frozen_case
@@ -165,8 +167,17 @@ def collect_frozen(
             "Off: the frozen4 bundle and verdict, unchanged.",
         ),
     ] = False,
+    # Experimental, hidden, not for official runs (pending Areej): criteria from cutoff text.
+    cutoff_criteria: Annotated[bool, typer.Option(hidden=True)] = False,
+    criteria_extractor: Annotated[str, typer.Option(hidden=True)] = CRITERIA_EXTRACTOR,
 ) -> None:
     """Evaluate verified historical evidence without live Jira or GitHub calls."""
+    if criteria_extractor not in CRITERIA_EXTRACTORS:
+        known = ", ".join(sorted(CRITERIA_EXTRACTORS))
+        raise typer.BadParameter(
+            f"unknown criteria extractor {criteria_extractor!r} (known: {known})",
+            param_hint="--criteria-extractor",
+        )
     log = EventLog(uuid.uuid4().hex)
     try:
         frozen = load_frozen_case(case, repo_path)
@@ -187,6 +198,8 @@ def collect_frozen(
             bm25_only=True,
             require_unchanged_jira=True,
             frozen_history=frozen_history,
+            cutoff_criteria=cutoff_criteria,
+            criteria_extractor=criteria_extractor,
         )
         bundle_hash, verdict = collect_and_evaluate(
             request,

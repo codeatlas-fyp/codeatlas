@@ -14,13 +14,15 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from typer.testing import CliRunner
 
 from codeatlas.bundle.replay import replay
 from codeatlas.bundle.store import BundleStore, load_bundle, load_verdict
+from codeatlas.cli import app
 from codeatlas.collect.cutoff_text import CUTOFF_SOURCE, text_fingerprint
 from codeatlas.collect.frozen import load_frozen_case
 from codeatlas.collect.git.repo import LocalRepo
-from codeatlas.errors import CollectionError, ConfigError
+from codeatlas.errors import CodeAtlasError, CollectionError, ConfigError
 from codeatlas.logging import EventLog
 from codeatlas.pipeline import (
     ChangeSources,
@@ -281,3 +283,119 @@ def test_malformed_snapshot_costs_only_its_key(
     assert {c.key for c in bundle.criteria} == {"SBX-7"}
     assert f"SBX-4: no criteria from the cutoff snapshot: {reason}" in bundle.collection_notes
     _assert_no_requirement_history(bundle)
+
+
+FIXED_RUN = "0" * 32
+
+
+class _FixedUuid:
+    hex = FIXED_RUN
+
+
+def _cli(case: Path, repo: Path, store: Path, *extra: str) -> tuple[int, str, Path | None]:
+    args = ["collect-frozen", "--case", str(case), "--repo-path", str(repo), "--store", str(store)]
+    result = CliRunner().invoke(app, [*args, *extra])
+    folders = [p for p in store.iterdir() if p.is_dir()] if store.is_dir() else []
+    return result.exit_code, result.output, folders[0] if folders else None
+
+
+def _legacy_request(case: Path, repo: Path) -> CollectRequest:
+    """Exactly the request collect-frozen built before the hidden options existed."""
+    frozen = load_frozen_case(case, repo)
+    return CollectRequest(
+        change=None,
+        change_label=f"frozen:{case.name}",
+        policy=frozen.policy,
+        identity_map=frozen.identity_map,
+        policy_source=frozen.policy_source,
+        identity_map_source=frozen.identity_map_source,
+        run_id=FIXED_RUN,
+        collected_at=frozen.cutoff,
+        notes=["Offline frozen evidence; status and membership depend on recorded sources."],
+        target=PullRequestTarget(repo=frozen.repo, number=frozen.number),
+        bm25_only=True,
+        require_unchanged_jira=True,
+    )
+
+
+def test_default_cli_run_is_unchanged(
+    frozen_case: tuple[Path, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    case, repo = frozen_case
+    _make_v4(case, available=True)
+    monkeypatch.setattr("codeatlas.cli.uuid.uuid4", lambda: _FixedUuid())
+    code, output, folder = _cli(case, repo, tmp_path / "cli")
+    assert folder is not None, output
+    frozen = load_frozen_case(case, repo)
+    legacy_hash, legacy_verdict = collect_and_evaluate(
+        _legacy_request(case, repo),
+        frozen.jira,
+        BundleStore(tmp_path / "legacy"),
+        EventLog(FIXED_RUN),
+        ChangeSources(github=frozen.github, git=frozen.git),
+    )
+    assert folder.name == legacy_hash
+    assert load_verdict(folder).model_dump() == legacy_verdict.model_dump()
+    bundle = load_bundle(folder)
+    assert bundle.criteria == [] and bundle.extractor_versions["criteria"] == "criteria@0.1.0"
+
+
+@pytest.mark.parametrize("extractor", [None, "criteria@0.1.0", "criteria@0.2.0"])
+def test_hidden_cli_options_turn_cutoff_criteria_on(
+    frozen_case: tuple[Path, Path], tmp_path: Path, extractor: str | None
+) -> None:
+    case, repo = frozen_case
+    _make_v4(case, available=True)
+    extra = ["--cutoff-criteria"] + (["--criteria-extractor", extractor] if extractor else [])
+    code, output, folder = _cli(case, repo, tmp_path / "store", *extra)
+    assert code in {0, 1, 2} and folder is not None, output
+    bundle = load_bundle(folder)
+    assert bundle.criteria and all(c.source == CUTOFF_SOURCE for c in bundle.criteria)
+    assert bundle.extractor_versions["criteria"] == (extractor or "criteria@0.1.0")
+    assert replay(folder, evaluate_bundle).match
+
+
+def test_unknown_extractor_fails_clearly(frozen_case: tuple[Path, Path], tmp_path: Path) -> None:
+    case, repo = frozen_case
+    code, output, folder = _cli(
+        case, repo, tmp_path / "store", "--cutoff-criteria", "--criteria-extractor", "criteria@9"
+    )
+    assert code == 2 and folder is None
+    assert "unknown criteria extractor" in output and "criteria@9" in output  # wrapped in a box
+
+
+def test_pipeline_refuses_an_unknown_extractor(sandbox: dict[str, str], tmp_path: Path) -> None:
+    request = dataclasses.replace(
+        _request(1), cutoff_criteria=True, criteria_extractor="criteria@9"
+    )
+    sources = ChangeSources(
+        github=KeyedGitHub(sandbox, "SBX-4"), git=LocalRepo(Path(sandbox["path"]))
+    )
+    jira = V4Jira({"SBX-4": snapshot(tmp_path, "SBX-4")})
+    with pytest.raises(CodeAtlasError, match="Unknown criteria extractor: criteria@9"):
+        collect_bundle(request, jira, EventLog("t"), sources)
+
+
+def test_bundle_records_the_extractor_actually_used(
+    sandbox: dict[str, str], tmp_path: Path
+) -> None:
+    request = dataclasses.replace(
+        _request(1), cutoff_criteria=True, criteria_extractor="criteria@0.2.0"
+    )
+    sources = ChangeSources(
+        github=KeyedGitHub(sandbox, "SBX-4"), git=LocalRepo(Path(sandbox["path"]))
+    )
+    bundle = collect_bundle(
+        request, V4Jira({"SBX-4": snapshot(tmp_path, "SBX-4")}), EventLog("t"), sources
+    )
+    assert [c.text for c in bundle.criteria][-3:] == [
+        "pkg.mod.alpha",
+        "pkg.mod.beta",
+        "pkg.mod.gamma",
+    ]
+    assert bundle.extractor_versions["criteria"] == "criteria@0.2.0"
+
+
+def test_hidden_options_are_not_in_the_help() -> None:
+    output = CliRunner().invoke(app, ["collect-frozen", "--help"]).output
+    assert "--cutoff-criteria" not in output and "--criteria-extractor" not in output
