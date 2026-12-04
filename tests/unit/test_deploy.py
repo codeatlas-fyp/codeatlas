@@ -5,6 +5,7 @@ uses on the live site is proven to pass on a good build and to fail on a bad one
 """
 
 import importlib.util
+import json
 import shutil
 import socket
 import threading
@@ -135,3 +136,54 @@ def test_excludes_cli_prints_uv_flags(capsys: pytest.CaptureFixture[str]) -> Non
     out = capsys.readouterr().out
     assert "--no-install-package torch" in out
     assert "jinja2" not in out
+
+
+class _FakeEvaluationClient:
+    """Stands in for the HTTP client: records requests and answers like the API and worker."""
+
+    def __init__(self, final: str = "succeeded", match: bool = True) -> None:
+        self.final = final
+        self.match = match
+        self.sent: list[tuple[str, str]] = []
+        self.polls = 0
+
+    def send(self, method: str, path: str, body: object = None, auth: bool = True) -> object:
+        self.sent.append((method, path))
+        if path == "/api/project-config":
+            return smoke.Response(200, {}, b"{}")
+        return smoke.Response(202, {}, b'{"id": "job-1", "status": "queued"}')
+
+    def get(self, path: str, auth: bool = True) -> object:
+        self.sent.append(("GET", path))
+        if path.endswith("/replay"):
+            body = {"match": self.match, "refused": False, "message": "differs"}
+            return smoke.Response(200, {}, json.dumps(body).encode())
+        self.polls += 1
+        status = "running" if self.polls < 2 else self.final
+        body = {
+            "status": status,
+            "stage": "evaluate",
+            "verdict": "UNKNOWN",
+            "bundle_hash": "ab" * 32,
+        }
+        return smoke.Response(200, {}, json.dumps(body).encode())
+
+
+def test_smoke_evaluation_waits_for_the_worker_and_replays_the_new_bundle() -> None:
+    client = _FakeEvaluationClient()
+    passed = smoke.evaluate(client, 1, fixture_project=True, timeout=5, poll=0)
+    assert client.sent[:2] == [("PUT", "/api/project-config"), ("POST", "/api/evaluations")]
+    assert ("GET", "/api/evaluations/job-1/replay") in client.sent
+    assert client.polls == 2
+    assert any("worker completed job-1" in line for line in passed)
+    assert any("reproduces verdict UNKNOWN" in line for line in passed)
+
+
+def test_smoke_evaluation_fails_when_the_worker_fails() -> None:
+    with pytest.raises(smoke.SmokeError, match="worker running"):
+        smoke.evaluate(_FakeEvaluationClient(final="failed"), 1, timeout=5, poll=0)
+
+
+def test_smoke_evaluation_fails_when_the_new_bundle_does_not_replay() -> None:
+    with pytest.raises(smoke.SmokeError, match="did not match"):
+        smoke.evaluate(_FakeEvaluationClient(match=False), 1, timeout=5, poll=0)

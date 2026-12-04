@@ -74,8 +74,24 @@ jobs:
           docker run -d --name codeatlas -p 8000:8000 codeatlas:ci
           python3 scripts/smoke_test.py http://127.0.0.1:8000 --commit "${{ github.sha }}"
 
+      # A new evaluation through the API and a separate worker container that share one database
+      # and bundle store (fixture mode, so no provider tokens), then a replay of the new bundle.
+      # The stored-case smoke test above does not exercise the worker (TECH-005).
+      - name: End-to-end evaluation through the API and worker (fixture mode)
+        run: |
+          docker volume create codeatlas-e2e
+          set -- -e CODEATLAS_SOURCE_MODE=fixtures \
+            -e CODEATLAS_DATABASE_URL=sqlite:////data/app.db -v codeatlas-e2e:/data
+          docker run --rm "$@" codeatlas:ci alembic upgrade head
+          docker run -d --name codeatlas-e2e-api -p 8002:8000 "$@" codeatlas:ci
+          docker run -d --name codeatlas-e2e-worker "$@" codeatlas:ci python -m codeatlas.jobs.worker
+          python3 scripts/smoke_test.py http://127.0.0.1:8002 --commit "${{ github.sha }}" \
+            --evaluate 1 --fixture-project --job-timeout 300
+
       - name: Container logs and size
         if: always()
         run: |
           docker logs codeatlas || true
+          docker logs codeatlas-e2e-api || true
+          docker logs codeatlas-e2e-worker || true
           docker image ls codeatlas:ci

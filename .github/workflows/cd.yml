@@ -175,6 +175,21 @@ jobs:
           --commit "${{ github.sha }}"
           --attempts 60 --delay 10
 
+      # Optional hosted end-to-end check (TECH-005): set the repository variable SMOKE_EVALUATE_PR
+      # (for example 1 on a fixture-mode deployment) when the hosted service runs a worker. It
+      # submits a new evaluation on the live site, waits for the worker and replays the bundle.
+      - name: New evaluation on the live site
+        if: steps.cfg.outputs.ready == 'true' && vars.SMOKE_EVALUATE_PR != ''
+        env:
+          SMOKE_USER: ${{ secrets.DEMO_USER }}
+          SMOKE_PASSWORD: ${{ secrets.DEMO_PASSWORD }}
+        run: >
+          python3 scripts/smoke_test.py "${{ vars.APP_URL }}"
+          --commit "${{ github.sha }}"
+          --evaluate "${{ vars.SMOKE_EVALUATE_PR }}"
+          ${{ vars.SMOKE_FIXTURE_PROJECT == 'true' && '--fixture-project' || '' }}
+          --job-timeout 600
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: [build, deploy]
