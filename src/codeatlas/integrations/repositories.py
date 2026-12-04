@@ -6,6 +6,7 @@ import shutil
 import time
 from contextlib import suppress
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 
 from filelock import FileLock, Timeout
 
@@ -13,7 +14,23 @@ from codeatlas.api.settings import WebSettings
 from codeatlas.collect.git.repo import LocalRepo
 from codeatlas.integrations.connections import ConnectionValidationError, validate_repo
 
+if TYPE_CHECKING:
+    import pygit2
+
 _BRANCH = re.compile(r"[A-Za-z0-9._/-]+\Z")
+
+
+def set_origin(repo: "pygit2.Repository", url: str) -> "pygit2.Remote":
+    """Point the snapshot's "origin" remote at `url`, creating it on first use.
+
+    A cached snapshot already has "origin". `Remote.url` is read-only in pygit2, so the earlier
+    `remote.url = url` raised AttributeError and every second evaluation of a cached repository
+    failed with "repo_fetch".
+    """
+    if any(existing.name == "origin" for existing in repo.remotes):
+        repo.remotes.set_url("origin", url)
+        return repo.remotes["origin"]
+    return repo.remotes.create("origin", url)
 
 
 class RepositoryPreparationError(RuntimeError):
@@ -105,7 +122,7 @@ class RepositoryManager:
                 "repo_fetch", "The repository could not be prepared. Check access and retry."
             ) from error
 
-    def _open_or_initialize(self, path: Path):
+    def _open_or_initialize(self, path: Path) -> "pygit2.Repository":
         import pygit2
 
         if path.exists():
@@ -116,25 +133,25 @@ class RepositoryManager:
         path.mkdir(parents=True, exist_ok=True)
         return pygit2.init_repository(str(path), bare=True)
 
-    def _fetch(self, repo, repository: str, pr_number: int, base_ref: str, token: str) -> None:
+    def _fetch(
+        self, repo: "pygit2.Repository", repository: str, pr_number: int, base_ref: str, token: str
+    ) -> None:
         import pygit2
 
         url = f"https://github.com/{repository}.git"
-        try:
-            remote = repo.remotes["origin"]
-            remote.url = url
-        except (KeyError, IndexError):
-            remote = repo.remotes.create("origin", url)
+        remote = set_origin(repo, url)
         deadline = time.monotonic() + self.settings.repo_fetch_timeout_seconds
 
         class Callbacks(pygit2.RemoteCallbacks):
             def __init__(self) -> None:
                 super().__init__()
 
-            def credentials(self, _url, username_from_url, _allowed_types):
+            def credentials(
+                self, _url: str, username_from_url: str | None, _allowed_types: Any
+            ) -> "pygit2.UserPass":
                 return pygit2.UserPass(username_from_url or "x-access-token", token)
 
-            def transfer_progress(self, stats) -> None:
+            def transfer_progress(self, stats: Any) -> None:
                 if time.monotonic() > deadline:
                     raise TimeoutError("fetch deadline exceeded")
                 received = getattr(stats, "received_bytes", 0)
