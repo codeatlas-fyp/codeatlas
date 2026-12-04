@@ -73,7 +73,10 @@ def _execute(
     def persist_stage(stage: str, status: str) -> None:
         jobs.stage(job.id, stage, status, worker_id=lease_token)
 
-    log = EventLog(uuid.uuid4().hex, stream=io.StringIO(), stage_callback=persist_stage)
+    # The run id is derived from the job, not random, so every attempt of the same frozen
+    # submission builds the same bundle and a retry cannot publish a second, different case.
+    log = EventLog(f"evaluation-{job.id}", stream=io.StringIO(), stage_callback=persist_stage)
+    stored: str | None = None
     try:
         if not job.submission_contract:
             raise ValueError("legacy job has no frozen submission contract")
@@ -104,6 +107,7 @@ def _execute(
                 log,
                 sources,
             )
+            stored = bundle_hash
         jobs.complete(
             job.id,
             bundle_hash,
@@ -116,9 +120,26 @@ def _execute(
         # Persist only a safe classification; provider payloads and stack traces stay private.
         jobs.fail(job.id, code, "Evaluation failed", lease_token)
         LOGGER.warning("evaluation %s failed (%s, %s)", job.id, code, type(error).__name__)
+        _discard_unpublished(stored, settings, jobs)
     finally:
         stop_heartbeat.set()
         heartbeat_thread.join(timeout=2)
+
+
+def _discard_unpublished(bundle_hash: str | None, settings: WebSettings, jobs: JobService) -> None:
+    """Remove a bundle this attempt stored but could not publish (TECH-008).
+
+    Without this, a worker that lost its lease after storing the bundle left an orphan folder
+    that the case list showed as a case with no evaluation, and the retry added a second one.
+    A bundle another evaluation already links to is kept.
+    """
+    if bundle_hash is None:
+        return
+    try:
+        if not jobs.bundle_is_published(bundle_hash):
+            BundleStore(settings.bundle_dir).discard(bundle_hash)
+    except Exception:
+        LOGGER.warning("could not clean up unpublished bundle %s", bundle_hash[:12])
 
 
 def _failure_code(error: Exception) -> str:
