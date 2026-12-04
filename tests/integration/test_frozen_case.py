@@ -374,3 +374,51 @@ def test_v4_rejects_inconsistent_historical_evidence(frozen_case, tmp_path, prob
         ],
     )
     assert result.exit_code == 4
+
+
+def _rewrite_reviews(case: Path, change) -> None:
+    path = case / "sources/reviews.json"
+    reviews = json.loads(path.read_text(encoding="utf-8"))
+    decisions = [
+        r for r in reviews if r.get("state") in {"APPROVED", "CHANGES_REQUESTED", "DISMISSED"}
+    ]
+    assert decisions, "the sandbox fixture needs a decision review for this test"
+    for review in decisions:
+        change(review)
+    path.write_text(json.dumps(reviews), encoding="utf-8")
+    manifest_path = case / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["files"]["sources/reviews.json"] = hashlib.sha256(path.read_bytes()).hexdigest()
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+
+def test_frozen_loader_keeps_a_decision_review_with_no_recorded_commit(
+    frozen_case, tmp_path: Path
+) -> None:
+    """c044b46 (TECH-014): GitHub recorded no commit for the review; the case is not refused."""
+    case, repo = frozen_case
+    _rewrite_reviews(case, lambda review: review.update({"commit_id": None}))
+    store = tmp_path / "out"
+    result = _collect_frozen(case, repo, store)
+    assert result.exit_code in {0, 1, 2}, result.output
+    (folder,) = [path for path in store.iterdir() if path.is_dir()]
+    bundle = load_bundle(folder)
+    assert bundle.reviews and all(review.commit_id is None for review in bundle.reviews)
+    assert replay(folder, evaluate_bundle).match
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda review: review.pop("user"),  # no actor: still refused
+        lambda review: review.update({"commit_id": 42}),  # not a commit id: refused
+    ],
+    ids=["missing_actor", "invalid_commit"],
+)
+def test_frozen_loader_still_refuses_bad_decision_reviews(
+    frozen_case, tmp_path: Path, change
+) -> None:
+    case, repo = frozen_case
+    _rewrite_reviews(case, change)
+    result = _collect_frozen(case, repo, tmp_path / "out")
+    assert result.exit_code == 4

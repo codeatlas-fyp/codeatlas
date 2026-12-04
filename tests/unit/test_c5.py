@@ -489,3 +489,58 @@ def test_insufficient_without_a_deciding_review_cites_only_codeowners() -> None:
     result = rule.check(bundle, [], bundle.policy)
     assert result.outcome == "INSUFFICIENT_EVIDENCE"
     assert result.evidence_ids == [bundle.governance.evidence_id]
+
+
+def _complete(bundle: EvidenceBundle, *paths: str) -> EvidenceBundle:
+    from codeatlas.schema import ChangedFile
+
+    files = [
+        ChangedFile(
+            old_path=p,
+            new_path=p,
+            change_type="modified",
+            old_mode=0o100644,
+            new_mode=0o100644,
+            old_oid="1" * 40,
+            new_oid="2" * 40,
+        )
+        for p in paths
+    ]
+    return bundle.model_copy(update={"changed_files": files})
+
+
+def test_complete_inventory_c5_null_commit_acceptance_and_controls() -> None:
+    """FINAL_AUDIT TECH-014 acceptance, on the real C5 v3 rule with a complete inventory."""
+    from codeatlas.evaluate.rules.c5_owner_did_not_approve import C5CompleteFileInventory
+
+    rule = C5CompleteFileInventory()
+    unknown = _review("areej", "APPROVED", None).model_copy(
+        update={"evidence_id": "review:areej:unknown-commit"}
+    )
+
+    def run(*reviews: Review, owners: str = "/payments/ @areej\n") -> object:
+        bundle = _bundle(
+            governance=_governance(owners),
+            reviews=list(reviews),
+            commits=[_commit("head", "yusra")],
+            changed=[_changed("payments/fees.py")],
+        )
+        return rule.check(_complete(bundle, "payments/fees.py"), [], bundle.policy)
+
+    decisive = run(unknown)
+    assert decisive.outcome == "INSUFFICIENT_EVIDENCE"
+    assert "no recorded commit" in decisive.message
+    assert "review:areej:unknown-commit" in decisive.evidence_ids
+    assert decisive.evidence_ids == sorted(set(decisive.evidence_ids))  # ordered, no duplicates
+    # Known matching head passes; known stale is violated.
+    assert run(_review("areej", "APPROVED", "head")).outcome == "SATISFIED"
+    assert run(_review("areej", "APPROVED", "older")).outcome == "VIOLATED"
+    # A different independent owner with a confirmed head approval still wins.
+    both = "/payments/ @areej @saleha\n"
+    assert run(unknown, _review("saleha", "APPROVED", "head"), owners=both).outcome == "SATISFIED"
+    # A later change request or dismissal revokes the unknown-commit approval.
+    for state in ("CHANGES_REQUESTED", "DISMISSED"):
+        later = _review("areej", state, "head").model_copy(
+            update={"submitted_at": NOW + timedelta(hours=1)}
+        )
+        assert run(unknown, later).outcome == "VIOLATED"

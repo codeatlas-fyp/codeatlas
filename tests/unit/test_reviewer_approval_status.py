@@ -38,3 +38,13 @@ def test_authorized_approval_is_still_shown_as_approved() -> None:
     assert view.bands[0].label.endswith("approved")
     assert any(row.approved_by for row in view.rows)
     assert [e.title for e in view.events if e.kind == "approval"] == ["Approved"]
+
+
+def test_case_summary_latest_approved_follows_authority() -> None:
+    """REP-011: the case summary said latest approved=True for an unauthorized-only move."""
+    from codeatlas.web.views import case_detail
+
+    unauthorized = {key: ok for key, _, ok in case_detail(_case(False)).requirements}
+    authorized = {key: ok for key, _, ok in case_detail(_case(True)).requirements}
+    assert unauthorized["SBX-2"] is False
+    assert authorized["SBX-2"] is True
