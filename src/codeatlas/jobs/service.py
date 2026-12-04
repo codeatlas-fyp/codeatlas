@@ -1,6 +1,7 @@
 """Transactional job creation, claiming, progress, recovery, and result indexing."""
 
 import json
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Literal
@@ -443,7 +444,9 @@ def _safe_failure_message(code: str) -> str:
 
 
 def _job_public(
-    job: EvaluationJob, events: list[EvaluationStageEvent], bundle: EvaluationBundle | None
+    job: EvaluationJob,
+    events: Sequence[EvaluationStageEvent],
+    bundle: EvaluationBundle | None,
 ) -> dict[str, object]:
     return {
         "id": job.id,

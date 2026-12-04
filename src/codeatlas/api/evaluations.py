@@ -2,18 +2,18 @@
 
 import math
 import re
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Header, HTTPException, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 
-from codeatlas.api.cases import CaseStore
+from codeatlas.api.cases import CaseStore, ReplayOutcome
 from codeatlas.api.comparison import compare_cases
 from codeatlas.api.connections import ServiceDep, SessionDep
 from codeatlas.api.settings import WebSettings
 from codeatlas.db_models import Connection, EvaluationBundle, EvaluationJob, ProjectConfig
-from codeatlas.integrations.clients import GitHubClient, GitHubClientConfig
+from codeatlas.integrations.clients import GitHubClient, GitHubClientConfig, ref_of
 from codeatlas.integrations.fixtures import fixture_pr
 from codeatlas.jobs.service import JobService, SubmissionConflict
 
@@ -122,8 +122,7 @@ def submit_evaluation(
             ) from error
         finally:
             client.close()
-    base = pr.get("base") if isinstance(pr.get("base"), dict) else {}
-    head = pr.get("head") if isinstance(pr.get("head"), dict) else {}
+    base, head = ref_of(pr, "base"), ref_of(pr, "head")
     base_sha = base.get("sha") if isinstance(base.get("sha"), str) else None
     head_sha = head.get("sha") if isinstance(head.get("sha"), str) else None
     if not base_sha or not head_sha or not _SHA.fullmatch(base_sha) or not _SHA.fullmatch(head_sha):
@@ -180,7 +179,8 @@ def submit_evaluation(
 
 @router.get("/evaluations")
 def evaluation_history(request: Request) -> list[dict[str, object]]:
-    return request.app.state.jobs.history()
+    history: list[dict[str, object]] = request.app.state.jobs.history()
+    return history
 
 
 @router.get("/evaluations/compare")
@@ -208,11 +208,12 @@ def evaluation_status(evaluation_id: str, request: Request) -> dict[str, object]
         raise HTTPException(
             404, detail={"code": "evaluation_not_found", "message": "Evaluation was not found."}
         )
-    return result
+    status_view: dict[str, object] = result
+    return status_view
 
 
 @router.get("/evaluations/{evaluation_id}/case")
-def evaluation_case(evaluation_id: str, request: Request):
+def evaluation_case(evaluation_id: str, request: Request) -> dict[str, Any]:
     session_factory = request.app.state.session_factory
     with session_factory() as session:
         job = session.get(EvaluationJob, evaluation_id)
@@ -252,7 +253,7 @@ def evaluation_case(evaluation_id: str, request: Request):
 
 
 @router.get("/evaluations/{evaluation_id}/replay")
-def evaluation_replay(evaluation_id: str, request: Request):
+def evaluation_replay(evaluation_id: str, request: Request) -> ReplayOutcome:
     session_factory = request.app.state.session_factory
     with session_factory() as session:
         bundle_ref = session.scalar(
