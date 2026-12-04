@@ -40,6 +40,7 @@ from codeatlas.errors import (
     CollectionError,
     ConfigError,
     EvidenceValidationError,
+    GitEvidenceIncomplete,
     HistoricalCutoffUnavailable,
 )
 from codeatlas.evaluate.links import bundle_links
@@ -147,6 +148,10 @@ class CollectRequest:
     # TECH-006: rebuild each key's frozen summary/description history so C1/C6 can be decided per
     # key (frozen6). Off by default: frozen runs without it keep the frozen4 bundles and verdicts.
     frozen_history: bool = False
+    # CF2: check before any analysis that the clone holds every git object the analysis reads,
+    # and fail (GitEvidenceIncomplete, exit 3) instead of dropping a commit whose diff cannot be
+    # read. collect-frozen sets it; the live default stays tolerant (pending Areej, Q6).
+    strict_git_evidence: bool = False
 
 
 def evaluate_bundle(
@@ -463,20 +468,66 @@ def _governance(
     return snapshot, changes, notes
 
 
-def _commits_by_file(commits: list[Commit], git: GitSource) -> dict[str, list[str]]:
-    """File path -> SHAs of the PR commits that touched it (diff against each first parent)."""
+def _git_preflight(change: _Change, git: GitSource) -> None:
+    """Fail before any analysis if the clone lacks a git object the analysis reads (CF2)."""
+    check = getattr(git, "check_git_evidence", None)
+    if not callable(check):
+        raise ConfigError("strict git evidence needs a local clone that can check its objects")
+    result = check(
+        commits=[c.sha for c in change.commits],
+        base_sha=change.ref.base_sha,
+        merge_base_sha=change.ref.merge_base_sha,
+        head_sha=change.ref.head_sha,
+        codeowners_paths=CODEOWNERS_PATHS,
+        adr_folder=ADR_FOLDER,
+        policy_path=POLICY_PATH,
+    )
+    if result.missing:
+        raise GitEvidenceIncomplete(result.missing)
+
+
+def _strict_unreadable(sha: str, git: GitSource, error: Exception, *, root_ok: bool) -> None:
+    """Strict git evidence: raise for a PR commit whose own diff or file could not be read.
+
+    The commit's objects are checked without reading a blob; a root commit (no first parent to
+    diff against) is not missing evidence and returns when `root_ok`.
+    """
+    check = getattr(git, "check_commit_diff", None)
+    if callable(check):
+        result = check(sha)
+        if result.missing:
+            raise GitEvidenceIncomplete(result.missing) from error
+        if root_ok and sha in result.root_commits:
+            return
+    raise GitEvidenceIncomplete(
+        [], detail=f"the first-parent diff of PR commit {sha[:12]} could not be read"
+    ) from error
+
+
+def _commits_by_file(
+    commits: list[Commit], git: GitSource, *, strict: bool = False
+) -> dict[str, list[str]]:
+    """File path -> SHAs of the PR commits that touched it (diff against each first parent).
+
+    With `strict`, a commit whose diff cannot be read raises GitEvidenceIncomplete instead of
+    being skipped (a root commit is still skipped).
+    """
     touched: dict[str, list[str]] = {}
     for commit in sorted(commits, key=lambda c: (c.committed_at, c.sha)):
         try:
             hunks = git.diff_hunks(f"{commit.sha}^", commit.sha)
-        except (KeyError, ValueError):
+        except (KeyError, ValueError) as error:
+            if strict:
+                _strict_unreadable(commit.sha, git, error, root_ok=True)
             continue  # root commit, or a commit missing from the clone
         for path in sorted({h.file_path for h in hunks}):
             touched.setdefault(path, []).append(commit.sha)
     return touched
 
 
-def _commits_by_entity(commits: list[Commit], git: GitSource) -> dict[tuple[str, str], list[str]]:
+def _commits_by_entity(
+    commits: list[Commit], git: GitSource, *, strict: bool = False
+) -> dict[tuple[str, str], list[str]]:
     """(file, entity id) -> SHAs of the PR commits whose own diff changed that entity.
 
     Each commit is diffed against its first parent with no context lines, and every hunk is
@@ -484,6 +535,10 @@ def _commits_by_entity(commits: list[Commit], git: GitSource) -> dict[tuple[str,
     side (lines added). Before this, every commit that touched a file was attributed to every
     changed function in it, so a keyed commit to one function could "explain" an unkeyed
     change to another function in the same file and hide a C9 finding (TECH-001, CA-21).
+
+    With `strict`, a commit whose diff cannot be read raises GitEvidenceIncomplete instead of
+    being skipped (a root commit is still skipped), and so does a file of it whose objects are
+    missing.
     """
     touched: dict[tuple[str, str], list[str]] = {}
     parsed: dict[tuple[str, str], tuple[list[CodeEntity], list[str]] | None] = {}
@@ -505,7 +560,9 @@ def _commits_by_entity(commits: list[Commit], git: GitSource) -> dict[tuple[str,
         parent = f"{commit.sha}^"
         try:
             hunks = git.diff_hunks(parent, commit.sha, context_lines=0)
-        except (KeyError, ValueError):
+        except (KeyError, ValueError) as error:
+            if strict:
+                _strict_unreadable(commit.sha, git, error, root_ok=True)
             continue  # root commit, or a commit missing from the clone
         hit: set[tuple[str, str]] = set()
         for hunk in hunks:
@@ -521,7 +578,9 @@ def _commits_by_entity(commits: list[Commit], git: GitSource) -> dict[tuple[str,
             for sha, start, count in sides:
                 try:
                     found = entities_at(sha, hunk.file_path)
-                except (KeyError, ValueError):
+                except (KeyError, ValueError) as error:
+                    if strict:
+                        _strict_unreadable(commit.sha, git, error, root_ok=False)
                     found = None
                 if found is None:
                     continue
@@ -611,7 +670,13 @@ def _split_by_entity(span: tuple[int, int], entities: list[CodeEntity]) -> list[
 
 
 def _code(
-    change: ChangeRef, hunks: list[DiffHunk], commits: list[Commit], git: GitSource, at: datetime
+    change: ChangeRef,
+    hunks: list[DiffHunk],
+    commits: list[Commit],
+    git: GitSource,
+    at: datetime,
+    *,
+    strict: bool = False,
 ) -> tuple[list[CodeEntity], list[ChangedEntity], list[CodeEdge], dict[str, bytes]]:
     """Entities of every Python file at head, the entity each hunk falls in, imports and calls.
 
@@ -626,8 +691,8 @@ def _code(
     for hunk in hunks:
         if hunk.file_path.endswith(".py"):
             by_file.setdefault(hunk.file_path, []).append(hunk)
-    touched = _commits_by_file(commits, git)
-    touched_entities = _commits_by_entity(commits, git)
+    touched = _commits_by_file(commits, git, strict=strict)
+    touched_entities = _commits_by_entity(commits, git, strict=strict)
     all_shas = [c.sha for c in commits]
 
     entities: list[CodeEntity] = []
@@ -861,6 +926,9 @@ def collect_bundle(
         else:
             raise ConfigError("give either a change file or a pull request to collect")
         notes.extend(change.collection_notes)
+    if request.strict_git_evidence and request.target is not None and sources is not None:
+        with log.stage("git_preflight"):
+            _git_preflight(change, sources.git)
 
     events: list[ChangeEvent] = []
     versions: list[RequirementVersion] = []
@@ -997,7 +1065,12 @@ def collect_bundle(
             notes += governance_notes
         with log.stage("code"):
             entities, changed, edges, head_sources = _code(
-                change.ref, hunks, change.commits, sources.git, at
+                change.ref,
+                hunks,
+                change.commits,
+                sources.git,
+                at,
+                strict=request.strict_git_evidence,
             )
             notes += _attribution_notes(changed, change.commits)
         with log.stage("criteria"):

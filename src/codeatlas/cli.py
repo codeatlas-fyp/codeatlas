@@ -205,6 +205,7 @@ def collect_frozen(
             frozen_history=frozen_history,
             cutoff_criteria=cutoff_criteria,
             criteria_extractor=criteria_extractor,
+            strict_git_evidence=True,
         )
         bundle_hash, verdict = collect_and_evaluate(
             request,
