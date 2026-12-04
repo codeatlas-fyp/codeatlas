@@ -76,7 +76,7 @@ jobs:
 
       # A new evaluation through the API and a separate worker container that share one database
       # and bundle store (fixture mode, so no provider tokens), then a replay of the new bundle.
-      # The stored-case smoke test above does not exercise the worker (TECH-005).
+      # The stored-case smoke test above does not exercise the worker (TECH-004).
       - name: End-to-end evaluation through the API and worker (fixture mode)
         run: |
           docker volume create codeatlas-e2e

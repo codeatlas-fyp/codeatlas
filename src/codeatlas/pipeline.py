@@ -472,7 +472,7 @@ def _commits_by_entity(commits: list[Commit], git: GitSource) -> dict[tuple[str,
     mapped to the entity it falls in, on the parent side (lines removed) and on the commit
     side (lines added). Before this, every commit that touched a file was attributed to every
     changed function in it, so a keyed commit to one function could "explain" an unkeyed
-    change to another function in the same file and hide a C9 finding (TECH-003, CA-21).
+    change to another function in the same file and hide a C9 finding (TECH-001, CA-21).
     """
     touched: dict[tuple[str, str], list[str]] = {}
     parsed: dict[tuple[str, str], tuple[list[CodeEntity], list[str]] | None] = {}

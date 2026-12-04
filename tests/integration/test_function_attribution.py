@@ -1,4 +1,4 @@
-"""Changed functions are attributed only to the commits that changed them (TECH-003, CA-21).
+"""Changed functions are attributed only to the commits that changed them (TECH-001, CA-21).
 
 Before the fix, every commit that touched a file was listed on every changed function in that
 file, so a keyed commit to one function made an unkeyed change to its neighbour look explained

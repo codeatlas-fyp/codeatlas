@@ -8,7 +8,7 @@ live Render URL after a deploy. Standard library only, so it runs without instal
 Basic-auth credentials come from SMOKE_USER / SMOKE_PASSWORD (never from arguments, so they
 do not appear in logs). Exit code 0 = every check passed, 1 = a check failed.
 
-`--evaluate N` also runs a fresh evaluation end to end through the running service (TECH-005):
+`--evaluate N` also runs a fresh evaluation end to end through the running service (TECH-004):
 it submits PR N, waits for the worker to finish the job, and checks that the saved bundle
 replays to the same verdict. This needs a worker process sharing the API's database and bundle
 store. `--fixture-project` first selects the recorded SBX project and sandbox repository, which

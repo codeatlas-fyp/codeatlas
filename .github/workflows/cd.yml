@@ -175,7 +175,7 @@ jobs:
           --commit "${{ github.sha }}"
           --attempts 60 --delay 10
 
-      # Optional hosted end-to-end check (TECH-005): set the repository variable SMOKE_EVALUATE_PR
+      # Optional hosted end-to-end check (TECH-004): set the repository variable SMOKE_EVALUATE_PR
       # (for example 1 on a fixture-mode deployment) when the hosted service runs a worker. It
       # submits a new evaluation on the live site, waits for the worker and replays the bundle.
       - name: New evaluation on the live site
