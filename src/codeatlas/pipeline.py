@@ -455,6 +455,78 @@ def _commits_by_file(commits: list[Commit], git: GitSource) -> dict[str, list[st
     return touched
 
 
+def _commits_by_entity(commits: list[Commit], git: GitSource) -> dict[tuple[str, str], list[str]]:
+    """(file, entity id) -> SHAs of the PR commits whose own diff changed that entity.
+
+    Each commit is diffed against its first parent with no context lines, and every hunk is
+    mapped to the entity it falls in, on the parent side (lines removed) and on the commit
+    side (lines added). Before this, every commit that touched a file was attributed to every
+    changed function in it, so a keyed commit to one function could "explain" an unkeyed
+    change to another function in the same file and hide a C9 finding (TECH-003, CA-21).
+    """
+    touched: dict[tuple[str, str], list[str]] = {}
+    parsed: dict[tuple[str, str], tuple[list[CodeEntity], list[str]] | None] = {}
+
+    def entities_at(sha: str, path: str) -> tuple[list[CodeEntity], list[str]] | None:
+        if (sha, path) not in parsed:
+            source = git.file_bytes(sha, path)
+            if source is None:
+                parsed[(sha, path)] = None
+            else:
+                lines = source.decode("utf-8", errors="replace").splitlines()
+                parsed[(sha, path)] = (
+                    code_analysis.extract_entities(file_path=path, source=source),
+                    lines,
+                )
+        return parsed[(sha, path)]
+
+    for commit in sorted(commits, key=lambda c: (c.committed_at, c.sha)):
+        parent = f"{commit.sha}^"
+        try:
+            hunks = git.diff_hunks(parent, commit.sha, context_lines=0)
+        except (KeyError, ValueError):
+            continue  # root commit, or a commit missing from the clone
+        hit: set[tuple[str, str]] = set()
+        for hunk in hunks:
+            if not hunk.file_path.endswith(".py"):
+                continue
+            sides = []
+            if hunk.old_lines > 0 or hunk.change_type == "deleted":
+                sides.append((parent, hunk.old_start, hunk.old_lines))
+            if hunk.new_lines > 0 and hunk.change_type != "deleted":
+                sides.append((commit.sha, hunk.new_start, hunk.new_lines))
+            if not sides:  # a pure deletion: map the point where the text was, on the new side
+                sides.append((commit.sha, hunk.new_start, 0))
+            for sha, start, count in sides:
+                try:
+                    found = entities_at(sha, hunk.file_path)
+                except (KeyError, ValueError):
+                    found = None
+                if found is None:
+                    continue
+                file_entities, lines = found
+                first = max(start, 1)
+                last = first + max(count, 1) - 1
+                while first < last and first <= len(lines) and not lines[first - 1].strip():
+                    first += 1
+                while last > first and last <= len(lines) and not lines[last - 1].strip():
+                    last -= 1
+                for part in _split_by_entity((first, last), file_entities):
+                    for mapped in code_analysis.map_hunks_to_entities(
+                        file_path=hunk.file_path,
+                        entities=file_entities,
+                        hunk_lines=[part],
+                        change_type="modified",
+                        commit_shas=[],
+                        retrieved_at=commit.committed_at,
+                    ):
+                        if mapped.entity_id is not None:
+                            hit.add((hunk.file_path, mapped.entity_id))
+        for key in sorted(hit):
+            touched.setdefault(key, []).append(commit.sha)
+    return touched
+
+
 def _hunk_range(hunk: DiffHunk, lines: list[str]) -> tuple[int, int]:
     """Lines the hunk covers: base side for a deleted file, head side otherwise.
 
@@ -516,6 +588,7 @@ def _code(
         if hunk.file_path.endswith(".py"):
             by_file.setdefault(hunk.file_path, []).append(hunk)
     touched = _commits_by_file(commits, git)
+    touched_entities = _commits_by_entity(commits, git)
     all_shas = [c.sha for c in commits]
 
     entities: list[CodeEntity] = []
@@ -535,8 +608,9 @@ def _code(
         text_lines = source.decode("utf-8", errors="replace").splitlines()
         file_entities = code_analysis.extract_entities(file_path=path, source=source)
         entities += file_entities
+        file_shas = touched.get(path, all_shas)
         for change_type in sorted({h.change_type for h in file_hunks}):
-            changed += code_analysis.map_hunks_to_entities(
+            mapped = code_analysis.map_hunks_to_entities(
                 file_path=path,
                 entities=file_entities,
                 hunk_lines=[
@@ -546,9 +620,20 @@ def _code(
                     for part in _split_by_entity(_hunk_range(h, text_lines), file_entities)
                 ],
                 change_type=change_type,
-                commit_shas=touched.get(path, all_shas),
+                commit_shas=file_shas,
                 retrieved_at=at,
             )
+            # Attribute each changed function only to the commits that changed that function.
+            # Fall back to the file's commits only when no commit's own diff could be mapped to
+            # it (for example a function renamed between commits) or for unresolved hunks.
+            changed += [
+                item.model_copy(
+                    update={"commit_shas": list(touched_entities[(path, item.entity_id)])}
+                )
+                if item.entity_id is not None and (path, item.entity_id) in touched_entities
+                else item
+                for item in mapped
+            ]
     for path in git.list_files(change.head_sha):
         if not path.endswith(".py") or path in sources:
             continue
