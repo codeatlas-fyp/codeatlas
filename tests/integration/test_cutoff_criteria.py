@@ -113,6 +113,11 @@ def test_keyed_run_splits_the_cutoff_text_with_provenance(
     notes = "\n".join(bundle.collection_notes)
     assert "SBX-4: 1 criteria split from the verified cutoff snapshot" in notes
     assert "not proof of implementation" in notes
+    assert (
+        "ranking for this key uses the cutoff-text criteria with BM25 only; the earlier note "
+        "'semantic ranking unavailable without a historical version identity' concerns "
+        "requirement versions, which are not built"
+    ) in notes
     assert NO_CRITERIA_NOTE not in notes
     # The skip and its notes are unchanged.
     assert "SBX-4: cutoff text and state are snapshots; lifecycle history is incomplete" in notes

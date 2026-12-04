@@ -751,7 +751,10 @@ def _cutoff_criteria(
             f"{key}: {count} criteria split from the verified cutoff snapshot (cutoff "
             f"{record.cutoff.isoformat()}, text sha256 {(record.text_sha256 or '')[:12]}); no "
             "requirement version was built and the Jira edit timeline is incomplete; semantic "
-            "candidates for them are ranking suggestions, not proof of implementation"
+            "candidates for them are ranking suggestions, not proof of implementation; ranking "
+            "for this key uses the cutoff-text criteria with BM25 only; the earlier note "
+            "'semantic ranking unavailable without a historical version identity' concerns "
+            "requirement versions, which are not built"
         )
     return result.criteria
 
