@@ -169,3 +169,7 @@ display:
 ```powershell
 uv run codeatlas --help
 ```
+
+`codeatlas collect-frozen` evaluates a checksummed frozen case offline. By default C1/C6 use the conservative
+frozen4 rules. `--frozen-history` (proposed, TECH-006) rebuilds each key's text history and decides C1/C6 per key
+(`-frozen6`). See `docs/specs/frozen-c1-c6-history.md`.
