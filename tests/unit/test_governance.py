@@ -204,7 +204,9 @@ try:
     _slug = st.text(alphabet="abcdefghij", min_size=1, max_size=4)
     _owner = st.builds(lambda s: f"@user-{s}", _slug)
 
-    @settings(max_examples=200)
+    # No per-example deadline: on a slow or busy machine the first examples (imports, regex
+    # compilation) can pass 200 ms and fail the test without any wrong result.
+    @settings(max_examples=200, deadline=None)
     @given(
         rules=st.lists(
             st.tuples(
