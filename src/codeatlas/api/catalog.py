@@ -5,9 +5,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from codeatlas.api.connections import ServiceDep, SessionDep
-from codeatlas.collect.github.client import GitHubClient, GitHubClientConfig
-from codeatlas.collect.jira.client import JiraClient
 from codeatlas.db_models import ProjectConfig
+from codeatlas.integrations.clients import GitHubClient, GitHubClientConfig, JiraClient
 from codeatlas.integrations.connections import ConnectionService, ConnectionValidationError
 from codeatlas.integrations.fixtures import FIXTURE_REPO, fixture_pull_requests
 
