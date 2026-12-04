@@ -441,3 +441,51 @@ def test_null_commit_approval_superseded_by_later_head_approval() -> None:
         changed=[_changed("payments/fees.py")],
     )
     assert rule.check(bundle, [], bundle.policy).outcome == "SATISFIED"
+
+
+def test_null_commit_insufficient_cites_the_deciding_review() -> None:
+    """TECH-014 provenance: the unknown-commit approval that decides the result is evidence."""
+    rule = C5OwnerDidNotApprove()
+    deciding = _review("areej", "APPROVED", None)
+    bystander = _review("someone", "APPROVED", None)  # not an owner: decides nothing
+    bundle = _bundle(
+        governance=_governance("/payments/ @areej\n"),
+        reviews=[deciding, bystander],
+        commits=[_commit("head", "yusra")],
+        changed=[_changed("payments/fees.py")],
+    )
+    result = rule.check(bundle, [], bundle.policy)
+    assert result.outcome == "INSUFFICIENT_EVIDENCE"
+    assert result.evidence_ids == sorted([bundle.governance.evidence_id, deciding.evidence_id])
+    assert bystander.evidence_id not in result.evidence_ids
+
+
+def test_null_commit_insufficient_cites_each_deciding_review_once_across_paths() -> None:
+    rule = C5OwnerDidNotApprove()
+    areej, saleha = _review("areej", "APPROVED", None), _review("saleha", "APPROVED", None)
+    bundle = _bundle(
+        governance=_governance("/payments/ @areej\n/loans/ @saleha\n/fees/ @areej\n"),
+        reviews=[areej, saleha],
+        commits=[_commit("head", "yusra")],
+        changed=[_changed("payments/a.py"), _changed("loans/b.py"), _changed("fees/c.py")],
+    )
+    result = rule.check(bundle, [], bundle.policy)
+    assert result.outcome == "INSUFFICIENT_EVIDENCE"
+    assert result.evidence_ids == sorted(
+        [bundle.governance.evidence_id, areej.evidence_id, saleha.evidence_id]
+    )
+
+
+def test_insufficient_without_a_deciding_review_cites_only_codeowners() -> None:
+    """Other INSUFFICIENT_EVIDENCE reasons (author is the only owner) keep their evidence."""
+    rule = C5OwnerDidNotApprove()
+    bundle = _bundle(
+        governance=_governance("/payments/ @yusra\n"),
+        reviews=[_review("areej", "APPROVED", None)],
+        commits=[_commit("head", "yusra")],
+        changed=[_changed("payments/fees.py")],
+        pr_author_login="yusra",
+    )
+    result = rule.check(bundle, [], bundle.policy)
+    assert result.outcome == "INSUFFICIENT_EVIDENCE"
+    assert result.evidence_ids == [bundle.governance.evidence_id]

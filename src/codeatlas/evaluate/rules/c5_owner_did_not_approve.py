@@ -17,6 +17,8 @@ Edge cases (spec §13 "edge cases"):
                                            drops to INSUFFICIENT)
     - Owner is an email address          → INSUFFICIENT_EVIDENCE (no GitHub login
                                            to match reviews against)
+    - Owner's latest approval has no     → INSUFFICIENT_EVIDENCE, citing that review
+      recorded commit (TECH-014)           next to CODEOWNERS
 
 Pure. Reads only the bundle.
 """
@@ -79,6 +81,8 @@ class C5OwnerDidNotApprove:
         changed_paths = self.changed_paths(bundle)
         missing: list[tuple[str, list[str]]] = []
         insufficient_reasons: list[str] = []
+        # Reviews that decide an INSUFFICIENT_EVIDENCE outcome, cited next to the CODEOWNERS file.
+        deciding_review_ids: set[str] = set()
         owned_paths = 0
 
         for path in changed_paths:
@@ -123,6 +127,7 @@ class C5OwnerDidNotApprove:
             # An owner's latest decision is an approval of an unknown commit: decisive, unknown.
             unknown = sorted((owner_logins & approvers_commit_unknown) - {pr_author})
             if unknown:
+                deciding_review_ids.update(latest_reviews[login].evidence_id for login in unknown)
                 insufficient_reasons.append(
                     f"{path}: approval by {unknown} has no recorded commit, so approval of the "
                     "head is unknown"
@@ -158,7 +163,7 @@ class C5OwnerDidNotApprove:
                 severity="none",
                 required=True,
                 message="; ".join(insufficient_reasons[:3]),
-                evidence_ids=[bundle.governance.evidence_id],
+                evidence_ids=sorted({bundle.governance.evidence_id, *deciding_review_ids}),
             )
 
         if not owned_paths:
