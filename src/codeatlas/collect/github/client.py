@@ -9,9 +9,11 @@ Also pulls the base-commit `CODEOWNERS` as raw text — the governance snapshot
 in Branch 3 parses it. No other side effects: GET only, no writes.
 
 Rate-limit handling: on `X-RateLimit-Remaining: 0`, sleep until
-`X-RateLimit-Reset`. On 429, honour `Retry-After` once; if it happens twice in
-one call, raise `CollectionError`. On 5xx, retry with exponential backoff
-(1s, 2s, 4s), then raise.
+`X-RateLimit-Reset`. On 429, honour a valid `Retry-After` (seconds or an HTTP
+date, capped at 60 s); without one, back off exponentially (1 s, 2 s, 4 s). On
+5xx, retry with the same exponential backoff. After `MAX_5XX_RETRIES` retries
+the call raises `CollectionError`; a paginated call never returns the pages it
+had already read, so partial evidence is never stored.
 
 Pagination: GitHub returns up to 100 items per page; we page until the `Link`
 header has no `rel="next"`.
@@ -23,6 +25,8 @@ import os
 import re
 import time
 from dataclasses import dataclass
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
 from typing import Any, cast
 from urllib.parse import urlencode, urlsplit
 
@@ -35,6 +39,9 @@ DEFAULT_TIMEOUT_S = 30.0
 PER_PAGE = 100
 MAX_PAGES = 100  # 10,000 items; nothing in our sandbox will approach this
 MAX_5XX_RETRIES = 3
+BACKOFF_BASE_S = 1.0
+MAX_WAIT_S = 60.0
+_sleep = time.sleep  # replaced in tests
 
 
 @dataclass(frozen=True)
@@ -155,16 +162,16 @@ class GitHubClient:
             if remaining == "0" and resp.status_code != 200:
                 reset = int(resp.headers.get("X-RateLimit-Reset", "0"))
                 wait = max(0, reset - int(time.time())) + 1
-                time.sleep(min(wait, 60))
+                _sleep(min(wait, MAX_WAIT_S))
 
             if resp.status_code == 429:
                 if attempt == MAX_5XX_RETRIES:
                     break
-                time.sleep(_retry_seconds(resp.headers.get("Retry-After"), 5))
+                _sleep(_retry_wait(resp.headers.get("Retry-After"), attempt))
                 continue
 
             if 500 <= resp.status_code < 600 and attempt < MAX_5XX_RETRIES:
-                time.sleep(2**attempt)
+                _sleep(BACKOFF_BASE_S * 2**attempt)
                 continue
 
             if resp.status_code >= 400:
@@ -232,15 +239,15 @@ class GitHubClient:
                     raise CollectionError(
                         "github", status=None, retryable=True, detail="request transport failed"
                     ) from error
-                time.sleep(2**attempt)
+                _sleep(BACKOFF_BASE_S * 2**attempt)
                 continue
             if response.status_code == 429:
                 if attempt == MAX_5XX_RETRIES:
                     return response
-                time.sleep(_retry_seconds(response.headers.get("Retry-After"), 5))
+                _sleep(_retry_wait(response.headers.get("Retry-After"), attempt))
                 continue
             if 500 <= response.status_code < 600 and attempt < MAX_5XX_RETRIES:
-                time.sleep(2**attempt)
+                _sleep(BACKOFF_BASE_S * 2**attempt)
                 continue
             return response
         raise CollectionError(
@@ -297,9 +304,30 @@ def _checked_repo(repo: str) -> str:
     return repo
 
 
-def _retry_seconds(value: str | None, default: int) -> float:
-    try:
-        seconds = float(value) if value is not None else float(default)
-    except ValueError:
-        seconds = float(default)
-    return min(max(seconds, 0.0), 60.0)
+def _retry_wait(retry_after: str | None, attempt: int) -> float:
+    """Seconds to wait before retrying a 429 (TECH-019).
+
+    A valid `Retry-After` (non-negative seconds, or an HTTP date) is honoured, capped at
+    `MAX_WAIT_S`. Without one (absent, malformed or negative) the wait grows exponentially
+    with the attempt: 1 s, 2 s, 4 s, instead of a fixed 5 s.
+    """
+    seconds: float | None = None
+    if retry_after is not None:
+        value = retry_after.strip()
+        try:
+            seconds = float(value)
+        except ValueError:
+            try:
+                when = parsedate_to_datetime(value)
+            except (TypeError, ValueError):
+                when = None
+            if when is not None:
+                if when.tzinfo is None:
+                    when = when.replace(tzinfo=UTC)
+                seconds = (when - datetime.now(UTC)).total_seconds()
+                seconds = max(seconds, 0.0)
+        if seconds is not None and (seconds != seconds or seconds < 0):  # NaN or negative
+            seconds = None
+    if seconds is None:
+        seconds = BACKOFF_BASE_S * 2**attempt
+    return min(seconds, MAX_WAIT_S)

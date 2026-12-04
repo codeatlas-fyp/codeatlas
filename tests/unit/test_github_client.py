@@ -139,3 +139,50 @@ def test_500_retries_then_raises() -> None:
         client.pull_request("x/y", 1)
     assert exc.value.status == 503
     assert exc.value.retryable is True
+
+
+# --- TECH-019: 429 backoff --------------------------------------------------------------------
+
+
+def test_retry_wait_honours_valid_retry_after_and_backs_off_without_it() -> None:
+    from codeatlas.collect.github.client import _retry_wait
+
+    assert _retry_wait("7", 0) == 7.0
+    assert _retry_wait("600", 0) == 60.0  # capped
+    assert [_retry_wait(None, attempt) for attempt in range(3)] == [1.0, 2.0, 4.0]
+    assert _retry_wait("soon", 2) == 4.0  # malformed: exponential, not a fixed 5 s
+    assert _retry_wait("-3", 1) == 2.0  # negative: exponential
+    assert _retry_wait("Wed, 21 Oct 2015 07:28:00 GMT", 1) == 0.0  # a date in the past
+
+
+@respx.mock
+def test_429_without_retry_after_backs_off_exponentially_then_succeeds(monkeypatch) -> None:
+    from codeatlas.collect.github import client as client_module
+
+    waits: list[float] = []
+    monkeypatch.setattr(client_module, "_sleep", waits.append)
+    respx.get("https://api.github.com/repos/x/y/pulls/1").mock(
+        side_effect=[Response(429), Response(429), Response(200, json={"number": 1})]
+    )
+    with _client() as client:
+        assert client.pull_request("x/y", 1)["number"] == 1
+    assert waits == [1.0, 2.0]
+
+
+@respx.mock
+def test_429_retry_exhaustion_on_a_later_page_returns_no_partial_list(monkeypatch) -> None:
+    from codeatlas.collect.github import client as client_module
+
+    waits: list[float] = []
+    monkeypatch.setattr(client_module, "_sleep", waits.append)
+    next_link = '<https://api.github.com/repos/x/y/pulls/1/commits?page=2>; rel="next"'
+    respx.get("https://api.github.com/repos/x/y/pulls/1/commits", params={"page": "2"}).mock(
+        return_value=Response(429)
+    )
+    respx.get("https://api.github.com/repos/x/y/pulls/1/commits").mock(
+        return_value=Response(200, json=[{"sha": "a"}], headers={"Link": next_link})
+    )
+    with _client() as client, pytest.raises(CollectionError) as exc:
+        client.commits("x/y", 1)
+    assert exc.value.status == 429
+    assert waits == [1.0, 2.0, 4.0]
