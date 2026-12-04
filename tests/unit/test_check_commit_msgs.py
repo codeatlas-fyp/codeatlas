@@ -154,3 +154,81 @@ def test_main_without_branch_skips_branch_check(
 
     assert checker.main([base, "HEAD"]) == 0
     assert capsys.readouterr().out == ""
+
+
+# --- Grandfathered history (team decision of 4 Dec 2026, PR #61) --------------------------------
+
+
+def _history_with_old_subjects(repo: Path) -> tuple[str, str]:
+    """develop, then a long-lived branch whose old commits break the rule, ending in a tip."""
+    base = git(repo, "rev-parse", "HEAD")
+    git(repo, "switch", "-q", "-c", "integration/old")
+    old = commit(repo, "Fix CODEOWNERS file precedence")
+    commit(repo, "Improve worker reliability")
+    tip = git(repo, "rev-parse", "HEAD")
+    git(repo, "switch", "-q", "-c", "feature/release", base)
+    git(repo, "merge", "-q", "--no-ff", "-m", "chore(release): merge old history", tip)
+    assert old
+    return base, tip
+
+
+def test_grandfathered_history_is_accepted(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    base, tip = _history_with_old_subjects(repo)
+    commit(repo, "fix(jobs): a new conforming fix")
+    monkeypatch.chdir(repo)
+
+    assert checker.main([base, "HEAD", "feature/release"], grandfathered=(tip,)) == 0
+    out = capsys.readouterr().out
+    assert "::error::" not in out
+    assert "grandfathered" in out
+
+
+def test_new_nonconforming_commit_after_grandfathered_history_fails(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    base, tip = _history_with_old_subjects(repo)
+    bad = commit(repo, "Add a quick fix")
+    monkeypatch.chdir(repo)
+
+    code = checker.main([base, "HEAD", "feature/release"], grandfathered=(tip,))
+
+    errors = [line for line in capsys.readouterr().out.splitlines() if "::error::" in line]
+    assert code == 1
+    assert len(errors) == 1 and bad in errors[0]
+
+
+def test_nonconforming_commit_on_top_of_grandfathered_branch_fails(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A commit added later to the old branch is not reachable from the grandfathered commit."""
+    base, tip = _history_with_old_subjects(repo)
+    git(repo, "switch", "-q", "integration/old")
+    late = commit(repo, "Late change on the old branch")
+    git(repo, "switch", "-q", "feature/release")
+    git(repo, "merge", "-q", "--no-ff", "-m", "chore(release): merge again", "integration/old")
+    monkeypatch.chdir(repo)
+
+    code = checker.main([base, "HEAD", "feature/release"], grandfathered=(tip,))
+
+    out = capsys.readouterr().out
+    assert code == 1
+    assert late in out
+
+
+def test_grandfathered_commit_missing_from_clone_exempts_nothing(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    base, _ = _history_with_old_subjects(repo)
+    monkeypatch.chdir(repo)
+
+    code = checker.main([base, "HEAD", "feature/release"], grandfathered=("0" * 40,))
+
+    errors = [line for line in capsys.readouterr().out.splitlines() if "::error::" in line]
+    assert code == 1
+    assert len(errors) == 2  # both old subjects are checked
+
+
+def test_only_the_demo_tree_is_grandfathered() -> None:
+    assert checker.GRANDFATHERED == ("aefd533ab3f4b5881516304301ba85ac2a6716f2",)
