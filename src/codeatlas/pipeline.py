@@ -693,7 +693,6 @@ def _code(
             by_file.setdefault(hunk.file_path, []).append(hunk)
     touched = _commits_by_file(commits, git, strict=strict)
     touched_entities = _commits_by_entity(commits, git, strict=strict)
-    all_shas = [c.sha for c in commits]
 
     entities: list[CodeEntity] = []
     changed: list[ChangedEntity] = []
@@ -712,7 +711,10 @@ def _code(
         text_lines = source.decode("utf-8", errors="replace").splitlines()
         file_entities = code_analysis.extract_entities(file_path=path, source=source)
         entities += file_entities
-        file_shas = touched.get(path, all_shas)
+        # Only the commits whose own first-parent diff touched this file (CF1): a file that no
+        # listed commit touched gets none, never every PR commit, so its unkeyed change stays
+        # unexplained instead of borrowing a keyed commit.
+        file_shas = touched.get(path, [])
         for change_type in sorted({h.change_type for h in file_hunks}):
             mapped = code_analysis.map_hunks_to_entities(
                 file_path=path,
@@ -731,7 +733,7 @@ def _code(
             # When no commit's own diff maps to it (a commit missing from the clone, a function
             # renamed between commits), its attribution is unresolved: it carries no commits,
             # never the file's commits, so a keyed neighbour cannot explain it (TECH-001).
-            # Hunks outside any function keep the file's commits.
+            # Hunks outside any function keep the file's commits (possibly none, see above).
             changed += [
                 item.model_copy(
                     update={"commit_shas": list(touched_entities.get((path, item.entity_id), []))}

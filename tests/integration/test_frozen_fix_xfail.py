@@ -209,13 +209,8 @@ def test_attribution_with_complete_commits_lists_only_the_touching_commit(tmp_pa
     assert by_file[("pkg/other.py", "pkg.other.gamma")] == [touches_other]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="CF1: when no listed commit's own diff touches a file, _code falls back to every "
-    "PR commit (`touched.get(path, all_shas)`, pipeline.py:639), so a commit that never "
-    "touched mod.py is attributed to its module-level change",
-)
 def test_cf1_no_silent_fallback_to_all_commits_for_an_untouched_file(tmp_path) -> None:
+    """Fixed in Phase C (CF1): a file no listed commit touched gets no commits."""
     repo, base, touches_mod, touches_other = _attribution_repo(tmp_path)
     git = LocalRepo(repo)
     change = ChangeRef(
