@@ -364,6 +364,33 @@ def test_unknown_extractor_fails_clearly(frozen_case: tuple[Path, Path], tmp_pat
     assert "unknown criteria extractor" in output and "criteria@9" in output  # wrapped in a box
 
 
+def test_non_default_extractor_without_the_switch_fails(
+    frozen_case: tuple[Path, Path], tmp_path: Path
+) -> None:
+    case, repo = frozen_case
+    _make_v4(case, available=True)
+    code, output, folder = _cli(
+        case, repo, tmp_path / "store", "--criteria-extractor", "criteria@0.2.0"
+    )
+    assert code == 2 and folder is None
+    flat = " ".join(output.replace(chr(0x2502), " ").split())  # the message is wrapped in a box
+    assert "--criteria-extractor has no effect without --cutoff-criteria" in flat
+
+
+def test_default_extractor_without_the_switch_is_unchanged(
+    frozen_case: tuple[Path, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    case, repo = frozen_case
+    _make_v4(case, available=True)
+    monkeypatch.setattr("codeatlas.cli.uuid.uuid4", lambda: _FixedUuid())
+    plain = _cli(case, repo, tmp_path / "plain")
+    explicit = _cli(case, repo, tmp_path / "explicit", "--criteria-extractor", "criteria@0.1.0")
+    assert plain[2] is not None and explicit[2] is not None, explicit[1]
+    assert (plain[0], plain[2].name) == (explicit[0], explicit[2].name)
+    bundle = load_bundle(explicit[2])
+    assert bundle.criteria == [] and bundle.extractor_versions["criteria"] == "criteria@0.1.0"
+
+
 def test_pipeline_refuses_an_unknown_extractor(sandbox: dict[str, str], tmp_path: Path) -> None:
     request = dataclasses.replace(
         _request(1), cutoff_criteria=True, criteria_extractor="criteria@9"

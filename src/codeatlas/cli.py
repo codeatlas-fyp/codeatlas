@@ -178,6 +178,11 @@ def collect_frozen(
             f"unknown criteria extractor {criteria_extractor!r} (known: {known})",
             param_hint="--criteria-extractor",
         )
+    if criteria_extractor != CRITERIA_EXTRACTOR and not cutoff_criteria:
+        raise typer.BadParameter(
+            "--criteria-extractor has no effect without --cutoff-criteria",
+            param_hint="--criteria-extractor",
+        )
     log = EventLog(uuid.uuid4().hex)
     try:
         frozen = load_frozen_case(case, repo_path)
