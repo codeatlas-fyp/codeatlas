@@ -84,7 +84,8 @@ def _plain(value: Any) -> Any:
     if isinstance(value, BaseModel):
         omit = _OMIT_WHEN_NONE.get(type(value), frozenset())
         fields = {
-            name: field for name, field in type(value).model_fields.items()
+            name: field
+            for name, field in type(value).model_fields.items()
             if not (name in omit and getattr(value, name) is None)
         }
         if isinstance(value, EvidenceBundle) and "changed_files" not in value.model_fields_set:
