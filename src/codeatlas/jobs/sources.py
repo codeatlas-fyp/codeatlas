@@ -1,21 +1,24 @@
 """Construct fresh live or explicit fixture adapters for one durable evaluation job."""
 
 import json
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from typing import Any
 
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from codeatlas.api.settings import WebSettings
 from codeatlas.collect.github.client import GitHubClient, GitHubClientConfig
 from codeatlas.collect.jira.client import JiraClient
 from codeatlas.db_models import Connection, EvaluationJob, ProjectConfig
 from codeatlas.errors import CollectionError
+from codeatlas.integrations.clients import ref_of
 from codeatlas.integrations.connections import ConnectionService
 from codeatlas.integrations.fixtures import fixture_sources
 from codeatlas.integrations.repositories import RepositoryManager
 from codeatlas.jobs.contract import SubmissionContract, connection_hash
-from codeatlas.pipeline import ChangeSources
+from codeatlas.pipeline import ChangeSources, JiraSource
 
 
 class PinnedGitHubSource:
@@ -30,25 +33,24 @@ class PinnedGitHubSource:
         self.base_sha = base_sha
         self.head_sha = head_sha
 
-    def pull_request(self, repository: str, number: int) -> dict:
+    def pull_request(self, repository: str, number: int) -> dict[str, Any]:
         data = self.client.pull_request(repository, number)
         self._check(data)
         return data
 
-    def commits(self, repository: str, number: int) -> list[dict]:
+    def commits(self, repository: str, number: int) -> list[dict[str, Any]]:
         self._assert_current()
         return self.client.commits(repository, number)
 
-    def reviews(self, repository: str, number: int) -> list[dict]:
+    def reviews(self, repository: str, number: int) -> list[dict[str, Any]]:
         self._assert_current()
         return self.client.reviews(repository, number)
 
     def _assert_current(self) -> None:
         self._check(self.client.pull_request(self.repository, self.number))
 
-    def _check(self, pr: dict) -> None:
-        base = pr.get("base") if isinstance(pr.get("base"), dict) else {}
-        head = pr.get("head") if isinstance(pr.get("head"), dict) else {}
+    def _check(self, pr: dict[str, Any]) -> None:
+        base, head = ref_of(pr, "base"), ref_of(pr, "head")
         if base.get("sha") != self.base_sha or head.get("sha") != self.head_sha:
             raise CollectionError(
                 "github",
@@ -60,11 +62,14 @@ class PinnedGitHubSource:
 
 @contextmanager
 def job_sources(
-    job: EvaluationJob, settings: WebSettings, factory, contract: SubmissionContract
-) -> Iterator[tuple[object, ChangeSources]]:
+    job: EvaluationJob,
+    settings: WebSettings,
+    factory: Callable[[], Session],
+    contract: SubmissionContract,
+) -> Iterator[tuple[JiraSource, ChangeSources]]:
     if contract.source_mode == "fixtures":
-        jira, sources = fixture_sources(settings, job.pr_number)
-        yield jira, sources
+        fixture_jira, fixture_change_sources = fixture_sources(settings, job.pr_number)
+        yield fixture_jira, fixture_change_sources
         return
 
     with factory() as session:
@@ -99,8 +104,7 @@ def job_sources(
     github = GitHubClient(GitHubClientConfig(token=github_credential))
     try:
         pr = github.pull_request(repository, job.pr_number)
-        base = pr.get("base") if isinstance(pr.get("base"), dict) else {}
-        head = pr.get("head") if isinstance(pr.get("head"), dict) else {}
+        base, head = ref_of(pr, "base"), ref_of(pr, "head")
         base_sha, head_sha = base.get("sha"), head.get("sha")
         if not isinstance(base_sha, str) or not isinstance(head_sha, str):
             raise CollectionError(

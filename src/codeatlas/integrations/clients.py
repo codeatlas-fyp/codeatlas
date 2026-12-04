@@ -6,7 +6,15 @@ contracts can check that `codeatlas.api` never imports a collector or a network 
 directly (contract K5 in `.importlinter`).
 """
 
+from typing import Any
+
 from codeatlas.collect.github.client import GitHubClient, GitHubClientConfig
 from codeatlas.collect.jira.client import JiraClient
 
-__all__ = ["GitHubClient", "GitHubClientConfig", "JiraClient"]
+__all__ = ["GitHubClient", "GitHubClientConfig", "JiraClient", "ref_of"]
+
+
+def ref_of(payload: dict[str, Any], key: str) -> dict[str, Any]:
+    """Return a nested GitHub object such as a PR's `base`, `head` or `user`, or {} if absent."""
+    value = payload.get(key)
+    return value if isinstance(value, dict) else {}

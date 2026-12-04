@@ -5,12 +5,15 @@ import logging
 import threading
 import time
 import uuid
+from collections.abc import Callable
 
 from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
 
 from codeatlas.api.settings import WebSettings
 from codeatlas.bundle.store import BundleStore
 from codeatlas.db import make_session_factory
+from codeatlas.db_models import EvaluationJob
 from codeatlas.errors import CollectionError
 from codeatlas.jobs.contract import SubmissionContract
 from codeatlas.jobs.service import JobService
@@ -45,7 +48,13 @@ def run_worker(settings: WebSettings | None = None, *, once: bool = False) -> No
         engine.dispose()
 
 
-def _execute(job, settings: WebSettings, factory, jobs: JobService, lease_token: str) -> None:
+def _execute(
+    job: EvaluationJob,
+    settings: WebSettings,
+    factory: Callable[[], Session],
+    jobs: JobService,
+    lease_token: str,
+) -> None:
     stop_heartbeat = threading.Event()
 
     def heartbeat() -> None:

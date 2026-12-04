@@ -1,12 +1,14 @@
 """Provider catalogs used by project selection; fixture responses are explicit mode only."""
 
+from typing import Any
+
 from fastapi import APIRouter, HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from codeatlas.api.connections import ServiceDep, SessionDep
 from codeatlas.db_models import ProjectConfig
-from codeatlas.integrations.clients import GitHubClient, GitHubClientConfig, JiraClient
+from codeatlas.integrations.clients import GitHubClient, GitHubClientConfig, JiraClient, ref_of
 from codeatlas.integrations.connections import ConnectionService, ConnectionValidationError
 from codeatlas.integrations.fixtures import FIXTURE_REPO, fixture_pull_requests
 
@@ -105,10 +107,8 @@ def _github_client(session: Session, service: ConnectionService) -> GitHubClient
         raise HTTPException(409, detail={"code": error.code, "message": error.message}) from error
 
 
-def _pr_public(item: dict) -> dict[str, object]:
-    user = item.get("user") if isinstance(item.get("user"), dict) else {}
-    base = item.get("base") if isinstance(item.get("base"), dict) else {}
-    head = item.get("head") if isinstance(item.get("head"), dict) else {}
+def _pr_public(item: dict[str, Any]) -> dict[str, object]:
+    user, base, head = ref_of(item, "user"), ref_of(item, "base"), ref_of(item, "head")
     return {
         "number": int(item.get("number", 0)),
         "title": str(item.get("title", "")),

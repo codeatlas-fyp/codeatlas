@@ -3,12 +3,17 @@
 import json
 import shutil
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
 from codeatlas.api.settings import WebSettings
 from codeatlas.collect.git.repo import LocalRepo
 from codeatlas.collect.github.recorder import FixtureSource
 from codeatlas.collect.jira.recorder import FixtureJiraSource
+
+if TYPE_CHECKING:
+    import pygit2
+
+    from codeatlas.pipeline import ChangeSources
 
 FIXTURE_REPO = "codeatlas-fyp/codeatlas-sandbox"
 
@@ -30,13 +35,13 @@ class MappedFixtureGitHub:
         return data
 
     def pull_request(self, repo: str, number: int) -> dict[str, Any]:
-        return self._map(self.source.pull_request(repo, number))
+        return cast(dict[str, Any], self._map(self.source.pull_request(repo, number)))
 
     def commits(self, repo: str, number: int) -> list[dict[str, Any]]:
-        return self._map(self.source.commits(repo, number))
+        return cast(list[dict[str, Any]], self._map(self.source.commits(repo, number)))
 
     def reviews(self, repo: str, number: int) -> list[dict[str, Any]]:
-        return self._map(self.source.reviews(repo, number))
+        return cast(list[dict[str, Any]], self._map(self.source.reviews(repo, number)))
 
 
 def fixture_pr(settings: WebSettings, number: int) -> dict[str, Any]:
@@ -45,7 +50,7 @@ def fixture_pr(settings: WebSettings, number: int) -> dict[str, Any]:
     )
     if not path.is_file():
         raise FileNotFoundError("no recorded pull request with that number")
-    return json.loads(path.read_text(encoding="utf-8"))
+    return cast(dict[str, Any], json.loads(path.read_text(encoding="utf-8")))
 
 
 def fixture_pull_requests(settings: WebSettings) -> list[dict[str, Any]]:
@@ -82,7 +87,7 @@ def fixture_repository(settings: WebSettings, number: int) -> tuple[LocalRepo, d
     return LocalRepo(path), mapping
 
 
-def _build_fixture_commits(repo, settings: WebSettings) -> dict[str, str]:
+def _build_fixture_commits(repo: "pygit2.Repository", settings: WebSettings) -> dict[str, str]:
     github_root = settings.github_fixture_dir / FIXTURE_REPO.replace("/", "__")
     mini = Path(__file__).parents[3] / "tests" / "fixtures" / "repos" / "mini_sandbox"
     fees = (mini / "payments" / "fees.py").read_text(encoding="utf-8")
@@ -133,19 +138,23 @@ def _mapping(base: str, head1: str, head2: str) -> dict[str, str]:
     }
 
 
-def _commit(repo, files: dict[str, str], parents: list, message: str):
+def _commit(
+    repo: "pygit2.Repository", files: dict[str, str], parents: list[Any], message: str
+) -> "pygit2.Oid":
     import pygit2
 
     index = pygit2.Index()
     for name, text in sorted(files.items()):
         blob = repo.create_blob(text.encode("utf-8"))
-        index.add(pygit2.IndexEntry(name, blob, pygit2.GIT_FILEMODE_BLOB))
+        index.add(pygit2.IndexEntry(name, blob, pygit2.enums.FileMode.BLOB))
     tree = index.write_tree(repo)
     signature = pygit2.Signature("Fixture User", "fixture@example.test", 1_760_000_000, 0)
     return repo.create_commit(None, signature, signature, message, tree, parents)
 
 
-def fixture_sources(settings: WebSettings, number: int):
+def fixture_sources(
+    settings: WebSettings, number: int
+) -> tuple[FixtureJiraSource, "ChangeSources"]:
     from codeatlas.pipeline import ChangeSources
 
     git, mapping = fixture_repository(settings, number)
