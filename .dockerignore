@@ -4,7 +4,9 @@
 docs
 web
 demo
-config
+# Only the example profiles, policy and identity map (no secrets) go into the image.
+config/*
+!config/*.example.*
 tools
 **/__pycache__
 .pytest_cache
