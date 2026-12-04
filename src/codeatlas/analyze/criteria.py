@@ -23,6 +23,10 @@ criteria@0.2.0 (`WIKI_EXTRACTOR_VERSION`, TECH-017, opt-in):
   because none sits under an AC heading.
 - Text with fewer than `MIN_LIST_ITEMS` list items gives exactly the 0.1.0 result.
 - Jira `#` is a numbered-list marker, so a markdown heading line `# Title` is read as an item.
+- Jira wiki blocks `{code}`, `{noformat}` and `{quote}` (with or without `:parameters`): a line
+  inside one, or a line that starts with a block token, is never a list item; it is prose.
+  An unclosed block runs to the end of the text. (Syntax rule added after the first B1b run.)
+  Mail-archive `was:` blocks and `>` quoting get no rule (open question Q4).
 
 0.2.0 changes the criteria of some existing case packets (built with 0.1.0), so it is not the
 default anywhere; switching any run or protocol to it is Areej's decision.
@@ -48,6 +52,8 @@ _BULLET_RE = re.compile(r"^\s*(?:[-*+•]|\d+[.)])\s+(.*?)\s*$", re.MULTILINE)
 _SENTENCE_RE = re.compile(r"(?<=[.!?])\s+(?=[A-Z])")
 # 0.2.0 list item: Jira `*`/`**`/`#`/`##`, markdown `-`/`+`/`•`, or `1.`/`1)`; then a space.
 _WIKI_ITEM_RE = re.compile(r"^\s*(?:\*+|#+|[-+•]|\d+[.)])\s+(\S.*?)\s*$")
+# 0.2.0 Jira wiki block token: `{code}`, `{code:java}`, `{noformat}`, `{quote}`, ...
+_WIKI_BLOCK_RE = re.compile(r"\{(code|noformat|quote)(?::[^}]*)?\}")
 
 
 def split_criteria(
@@ -129,9 +135,19 @@ def _wiki_segments(description: str) -> list[tuple[bool, str]]:
             segments.append((True, "\n".join(item)))
         item = None
 
+    block: str | None = None  # the Jira wiki block open at the start of the line
     for line in description.splitlines():
-        match = _WIKI_ITEM_RE.match(line)
-        if match:
+        in_block = block is not None or _WIKI_BLOCK_RE.match(line.lstrip()) is not None
+        for token in _WIKI_BLOCK_RE.finditer(line):
+            if block is None:
+                block = token.group(1)
+            elif block == token.group(1):
+                block = None
+        match = None if in_block else _WIKI_ITEM_RE.match(line)
+        if in_block:
+            flush_item()  # block lines are never items, nor item continuations
+            prose.append(line)
+        elif match:
             flush_prose()
             flush_item()
             item = [match.group(1)]

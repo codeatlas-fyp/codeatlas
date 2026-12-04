@@ -136,3 +136,43 @@ def test_all_0_2_0_list_criteria_are_marked_derived_from_description() -> None:
         extractor_version=WIKI_EXTRACTOR_VERSION,
     )
     assert all(c.derived_from_description for c in criteria)
+
+
+def texts(text: str) -> list[str]:
+    return [t for _, t in v2(text)]
+
+
+@pytest.mark.parametrize("open_token", ["{code}", "{code:java}", "{noformat}", "{quote}"])
+def test_lines_inside_a_jira_block_are_never_items(open_token: str) -> None:
+    close = "{" + open_token[1:].split(":")[0].rstrip("}") + "}"
+    text = f"Steps\n* alpha\n* beta\n\n{open_token}\n* not an item\n- also not\n{close}\n"
+    got = texts(text)
+    assert "alpha" in got and "beta" in got
+    assert "not an item" not in got and "also not" not in got
+
+
+def test_an_unclosed_block_runs_to_the_end() -> None:
+    got = texts("* alpha\n* beta\n{noformat}\n* gamma\n* delta")
+    assert got[:2] == ["alpha", "beta"]
+    assert "gamma" not in got and "delta" not in got
+
+
+def test_a_list_only_inside_a_block_gives_the_0_1_0_result() -> None:
+    text = "Intro text.\n{quote}\n* one\n* two\n{quote}"
+    assert v2(text) == v1(text)
+
+
+def test_an_item_with_an_inline_closed_block_stays_an_item() -> None:
+    assert texts("* run {code}make{code} first\n* then test") == [
+        "run {code}make{code} first",
+        "then test",
+    ]
+
+
+def test_only_the_matching_token_closes_a_block() -> None:
+    got = texts("{code}\n{quote}\n* x\n{code}\n* a\n* b")
+    assert got[-2:] == ["a", "b"] and "x" not in got
+
+
+def test_was_and_quote_lines_get_no_rule() -> None:  # mail-archive quoting is Q4
+    assert texts("* a\n* b\nwas:\n* c")[-1] == "c"
