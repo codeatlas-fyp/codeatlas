@@ -6,6 +6,7 @@ import threading
 import time
 import uuid
 from collections.abc import Callable
+from pathlib import Path
 
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
@@ -20,6 +21,7 @@ from codeatlas.jobs.service import JobService
 from codeatlas.jobs.sources import job_sources
 from codeatlas.logging import EventLog
 from codeatlas.pipeline import CollectRequest, PullRequestTarget, collect_and_evaluate
+from codeatlas.schema import EvidenceBundle
 
 LOGGER = logging.getLogger("codeatlas.worker")
 
@@ -76,7 +78,9 @@ def _execute(
     # The run id is derived from the job, not random, so every attempt of the same frozen
     # submission builds the same bundle and a retry cannot publish a second, different case.
     log = EventLog(f"evaluation-{job.id}", stream=io.StringIO(), stage_callback=persist_stage)
-    stored: str | None = None
+    # Records every bundle this attempt saves, so a failure after the bundle was written but
+    # before its verdict or the job was published (TECH-008, REP-010) leaves no orphan case.
+    store = _AttemptStore(settings.bundle_dir)
     try:
         if not job.submission_contract:
             raise ValueError("legacy job has no frozen submission contract")
@@ -103,11 +107,10 @@ def _execute(
             bundle_hash, verdict = collect_and_evaluate(
                 request,
                 jira,
-                BundleStore(settings.bundle_dir),
+                store,
                 log,
                 sources,
             )
-            stored = bundle_hash
         jobs.complete(
             job.id,
             bundle_hash,
@@ -120,10 +123,24 @@ def _execute(
         # Persist only a safe classification; provider payloads and stack traces stay private.
         jobs.fail(job.id, code, "Evaluation failed", lease_token)
         LOGGER.warning("evaluation %s failed (%s, %s)", job.id, code, type(error).__name__)
-        _discard_unpublished(stored, settings, jobs)
+        for saved in store.saved:
+            _discard_unpublished(saved, settings, jobs)
     finally:
         stop_heartbeat.set()
         heartbeat_thread.join(timeout=2)
+
+
+class _AttemptStore(BundleStore):
+    """A bundle store that remembers which bundles one evaluation attempt saved."""
+
+    def __init__(self, root: Path) -> None:
+        super().__init__(root)
+        self.saved: list[str] = []
+
+    def save(self, bundle: EvidenceBundle) -> str:
+        bundle_hash = super().save(bundle)
+        self.saved.append(bundle_hash)
+        return bundle_hash
 
 
 def _discard_unpublished(bundle_hash: str | None, settings: WebSettings, jobs: JobService) -> None:
