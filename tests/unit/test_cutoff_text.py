@@ -79,7 +79,7 @@ def test_from_v4_snapshot_wraps_the_real_loader_output(tmp_path: Path) -> None:
 
 def test_v4_loader_records_source_and_text_fingerprint(tmp_path: Path) -> None:
     snap = snapshot(tmp_path, "SBX-7")
-    assert snap["source"] == "synthetic"
+    assert snap["text_source"] == "synthetic"
     assert snap["text_sha256"] == text_fingerprint(snap["text"])
     unavailable = snapshot(tmp_path / "u", "SBX-7", status="unverifiable")
     assert unavailable["text"] is None and unavailable["text_sha256"] is None
@@ -91,13 +91,30 @@ def test_v4_loader_does_not_fail_without_a_source_line(tmp_path: Path) -> None:
     path.write_text(path.read_text("utf-8").replace("source: synthetic\n", ""), "utf-8")
     listed = {"sources/jira_SBX-7_at_cutoff.txt", "sources/jira_SBX-7_state_at_cutoff.json"}
     snap = FrozenJira(tmp_path, listed, CUTOFF, contract_v4=True).fetch_cutoff_snapshot("SBX-7")
-    assert snap["source"] is None
+    assert snap["text_source"] is None
     assert from_v4_snapshot(snap).provenance == "freeze_case.py 4; source=not recorded"
+
+
+def test_v4_loader_treats_an_empty_source_line_as_not_recorded(tmp_path: Path) -> None:
+    write_cutoff_evidence(tmp_path, "SBX-7")
+    path = tmp_path / "sources" / "jira_SBX-7_at_cutoff.txt"
+    path.write_text(path.read_text("utf-8").replace("source: synthetic\n", "source:\n"), "utf-8")
+    listed = {"sources/jira_SBX-7_at_cutoff.txt", "sources/jira_SBX-7_state_at_cutoff.json"}
+    snap = FrozenJira(tmp_path, listed, CUTOFF, contract_v4=True).fetch_cutoff_snapshot("SBX-7")
+    assert snap["text_source"] is None and "source" not in snap
+    assert from_v4_snapshot(snap).provenance == "freeze_case.py 4; source=not recorded"
+
+
+def test_adapter_reads_text_source_only(tmp_path: Path) -> None:
+    snap = snapshot(tmp_path, "SBX-7")
+    renamed = {k: v for k, v in snap.items() if k != "text_source"} | {"source": "synthetic"}
+    assert from_v4_snapshot(renamed).provenance == "freeze_case.py 4; source=not recorded"
+    assert from_v4_snapshot(snap | {"text_source": ""}).provenance.endswith("not recorded")
 
 
 def test_snapshot_without_the_new_keys_works_as_before(tmp_path: Path) -> None:
     snap = snapshot(tmp_path, "SBX-7")
-    old = {k: v for k, v in snap.items() if k not in {"source", "text_sha256"}}
+    old = {k: v for k, v in snap.items() if k not in {"text_source", "text_sha256"}}
     r = from_v4_snapshot(old)
     assert r.validated is True and r.text == WIKI_TEXT
     assert r.text_sha256 == text_fingerprint(WIKI_TEXT)  # computed here when absent

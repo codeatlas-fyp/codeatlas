@@ -96,9 +96,11 @@ def from_v4_snapshot(snapshot: Mapping[str, Any]) -> CutoffRequirementText:
     cutoff = _cutoff(snapshot.get("cutoff"))
     text = snapshot.get("text")
     status = snapshot.get("text_status")
-    source = snapshot.get("source")
+    source = snapshot.get("text_source")  # the header's `source:` line, when recorded
     recorded_hash = snapshot.get("text_sha256")  # the loader's fingerprint, when present
-    provenance = V4_PROVENANCE.format(source=source if isinstance(source, str) else NOT_RECORDED)
+    provenance = V4_PROVENANCE.format(
+        source=source if isinstance(source, str) and source else NOT_RECORDED
+    )
     problem = None
     if text is not None and not isinstance(text, str):
         problem = "text is not a string"

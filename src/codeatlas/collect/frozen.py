@@ -211,10 +211,11 @@ class FrozenJira:
             "text_status": status,
             "text_note": fields.get("reconstruction_note", ""),
             "state": state,
-            # Provenance (frozen fix B3b): the header's `source:` line (None if absent), and the
-            # SHA-256 of `text` as stored here. The hash is a fingerprint of what was read,
-            # computed by CodeAtlas; it is not checked against an independently recorded hash.
-            "source": fields.get("source"),
+            # Provenance (frozen fix B3b): `text_source` is the header's `source:` line (None if
+            # absent or empty), and `text_sha256` the SHA-256 of `text` as stored here. The hash
+            # is a fingerprint of what was read, computed by CodeAtlas; it is not checked
+            # against an independently recorded hash.
+            "text_source": fields.get("source") or None,
             "text_sha256": None if text is None else hashlib.sha256(text.encode()).hexdigest(),
         }
 
