@@ -30,6 +30,7 @@ def marker(
     complete: bool | None = True,
     edits: int = 0,
     status: str = "rebuilt",
+    chain: bool = True,
 ) -> dict[str, Any]:
     if status != "rebuilt":
         return {"schema": 6, "status": status, "reason": "cutoff text is unverifiable"}
@@ -39,6 +40,7 @@ def marker(
         "source": source,
         "changelog_complete": complete,
         "text_edits": edits,
+        "chain_resolved": chain,
     }
 
 
@@ -47,8 +49,8 @@ def frozen(
     histories: dict[str, dict[str, Any] | None],
     *,
     commits: list[int] | None = None,
-    resolved: bool = True,
 ) -> EvidenceBundle:
+    """A frozen bundle as collected with --frozen-history: edits and markers, no versions/facts."""
     keys = tuple(sorted(histories))
     b = bundle(keys=keys, edits=edits, commits=[10, 20] if commits is None else commits)
     snapshots: dict[str, dict[str, Any]] = {}
@@ -59,8 +61,8 @@ def frozen(
     return b.model_copy(
         update={
             "frozen_jira_cutoff": snapshots,
-            "versions": [version(k, resolved=resolved) for k in keys],
-            "lifecycle": [facts(k) for k in keys],
+            "versions": [],
+            "lifecycle": [],
         }
     )
 
@@ -178,7 +180,7 @@ def test_pr60_unrebuilt_key_edit_never_makes_violated(case: str) -> None:
         (marker(complete=None), "does not record its length"),
         (marker(complete=False), "changelog is incomplete"),
         (marker(source=ARCHIVE_SOURCE, complete=None), "mail archive cannot show"),
-        (marker(source="test"), "does not record completeness"),
+        (marker(source="test"), "unknown history source"),
     ],
 )
 def test_found_nothing_is_satisfied_only_with_a_complete_changelog(
@@ -207,6 +209,11 @@ def test_archived_edit_beyond_the_margin_is_violated() -> None:
     assert run("C6", b).outcome == "VIOLATED"
 
 
+def test_archived_edit_exactly_at_the_margin_is_unknown() -> None:
+    b = frozen([edit(30, key=A)], {A: marker(source=ARCHIVE_SOURCE, complete=None, edits=1)})
+    assert run("C6", b).outcome == "INSUFFICIENT_EVIDENCE"  # 10 minutes: not more than the margin
+
+
 def test_rest_edit_inside_the_margin_is_still_violated() -> None:
     """REST changelog times are Jira's own record of the edit, not an email time."""
     b = frozen([edit(25, key=A)], {A: marker(edits=1)})
@@ -226,17 +233,38 @@ def test_non_text_event_in_a_text_only_history_is_conflicting() -> None:
     assert "other than summary/description" in result.message
 
 
-def test_broken_version_chain_is_unknown() -> None:
-    result = run("C1", frozen([], {A: marker()}, resolved=False))
+def test_broken_old_value_chain_blocks_satisfied() -> None:
+    result = run("C1", frozen([], {A: marker(chain=False)}))
     assert result.outcome == "INSUFFICIENT_EVIDENCE"
-    assert "unlogged change" in result.message
+    assert "old value" in result.message
 
 
-def test_missing_lifecycle_facts_are_unknown() -> None:
-    b = frozen([], {A: marker()}).model_copy(update={"lifecycle": []})
-    result = run("C1", b)
+def test_broken_chain_does_not_hide_a_dated_violation() -> None:
+    result = run("C1", frozen([edit(15, key=A)], {A: marker(edits=1, chain=False)}))
+    assert result.outcome == "VIOLATED"
+
+
+@pytest.mark.parametrize("stored", ["versions", "lifecycle"])
+def test_stored_versions_or_facts_for_a_frozen_key_are_refused(stored: str) -> None:
+    """frozen-v4 safeguard: a frozen key never carries a fabricated RequirementVersion/facts."""
+    extra = {"versions": [version(A)]} if stored == "versions" else {"lifecycle": [facts(A)]}
+    result = run("C1", frozen([], {A: marker()}).model_copy(update=extra))
     assert result.outcome == "INSUFFICIENT_EVIDENCE"
-    assert "no lifecycle facts" in result.message
+    assert "must not carry stored" in result.message
+
+
+@pytest.mark.parametrize("source", ["jira_web", None])
+def test_unknown_history_source_is_unknown_even_with_a_late_edit(source: str | None) -> None:
+    b = frozen([edit(30, key=A)], {A: {**marker(edits=1), "source": source}})
+    result = run("C6", b)
+    assert result.outcome == "INSUFFICIENT_EVIDENCE"
+    assert "unknown history source" in result.message
+
+
+def test_in_memory_facts_are_not_stored() -> None:
+    b = frozen([edit(30, key=A)], {A: marker(edits=1)})
+    run("C6", b)
+    assert b.versions == [] and b.lifecycle == []
 
 
 def test_invalid_cutoff_is_unknown() -> None:

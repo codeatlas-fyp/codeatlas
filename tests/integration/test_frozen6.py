@@ -63,6 +63,7 @@ def _history(
     state_path = sources / "jira_SBX-4_state_at_cutoff.json"
     state = json.loads(state_path.read_text(encoding="utf-8"))
     state["changelog_complete"] = complete if source == REST else None
+    state["source"] = source
     state_path.write_text(json.dumps(state), encoding="utf-8")
     if source == ARCHIVE:
         fields: dict[str, Any] = {
@@ -137,12 +138,12 @@ def test_complete_rest_history_without_late_edits_satisfies_c1_and_c6(frozen_cas
         "source": REST,
         "changelog_complete": True,
         "text_edits": 1,
+        "chain_resolved": True,
     }
-    assert [v.version_no for v in bundle.versions] == [1, 2]
-    assert (bundle.versions[-1].summary, bundle.versions[-1].description) == (
-        "Historical title",
-        DESCRIPTION,
-    )
+    # No fabricated history: only the dated edit is stored, no RequirementVersion or facts.
+    assert not bundle.versions and not bundle.lifecycle
+    [event] = bundle.change_events
+    assert (event.from_value, event.to_value) == ("Draft", DESCRIPTION)
     text = (folder / "bundle.json").read_text(encoding="utf-8")
     assert "CURRENT TITLE" not in text and "CURRENT STATUS MUST NOT BE USED" not in text
     assert {event.field for event in bundle.change_events} == {"description"}
@@ -160,10 +161,31 @@ def test_complete_rest_history_without_late_edits_satisfies_c1_and_c6(frozen_cas
 def test_edit_after_the_commits_violates_c1_and_c6(frozen_case, tmp_path, source):
     case, repo = frozen_case
     _history(case, source=source, edit_at=AFTER_COMMITS)
-    _, folder, checks = _run(case, repo, tmp_path / "out")
+    bundle, folder, checks = _run(case, repo, tmp_path / "out")
     assert checks["C1"].outcome == "VIOLATED" and checks["C6"].outcome == "VIOLATED"
     assert any(i.startswith("jira:SBX-4:history:") for i in checks["C6"].evidence_ids)
+    assert not bundle.versions and not bundle.lifecycle
+    if source == ARCHIVE:  # the email has the new text only; the old one is never filled in
+        assert [event.from_value for event in bundle.change_events] == [None]
     assert replay(folder, evaluate_bundle).match
+
+
+@pytest.mark.parametrize("issue_source", ["jira_web", None, ARCHIVE])
+def test_unknown_or_mismatched_history_source_is_unavailable(frozen_case, tmp_path, issue_source):
+    """The frozen issue's source must be a known one and match the cutoff state's source."""
+    case, repo = frozen_case
+    _history(case, source=REST, edit_at=AFTER_COMMITS)
+    path = case / "sources/jira_SBX-4.json"
+    issue = json.loads(path.read_text(encoding="utf-8"))
+    issue["source"] = issue_source
+    path.write_text(json.dumps(issue), encoding="utf-8")
+    _refresh_manifest(case)
+    bundle, _, checks = _run(case, repo, tmp_path / "out")
+    history = bundle.frozen_jira_cutoff["SBX-4"]["history"]  # type: ignore[index]
+    assert history["status"] == "unavailable"
+    assert not bundle.change_events
+    for name in ("C1", "C6"):
+        assert checks[name].outcome == "INSUFFICIENT_EVIDENCE"
 
 
 def test_archive_history_never_proves_no_edit(frozen_case, tmp_path):
