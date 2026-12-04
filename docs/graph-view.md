@@ -118,5 +118,5 @@ Then remove the imports this leaves unused (`sha256_hex`, `GraphEdge`, `GraphNod
 | `uv run pytest -q` | 685 passed |
 | `uv run ruff format --check src tests`, `uv run ruff check src tests` | clean |
 | `uv run mypy src` | no errors in `src/codeatlas/graph/`; 43 errors already on `feature/application-integration` in other files |
-| `uv run lint-imports` | `codeatlas.graph` added to K2 and K3 in `.importlinter`; it breaks neither. K2 and K3 are already broken on `feature/application-integration` (`api/catalog.py`, `api/connections.py`, `api/evaluations.py` import `collect`) |
+| `uv run lint-imports` | `codeatlas.graph` added to K2 and K3 in `.importlinter`; it breaks neither. K2 and K3 were broken on `feature/application-integration` (`api/catalog.py`, `api/connections.py`, `api/evaluations.py` imported `collect`); fixed on 4 Dec 2026 by moving `api` to contract K5 (see `docs/specs/step-1-repo-hygiene.md`) |
 | `pre-commit` (all hooks except gitleaks, which could not install offline) | passed |

@@ -12,8 +12,8 @@ from codeatlas.api.cases import CaseStore
 from codeatlas.api.comparison import compare_cases
 from codeatlas.api.connections import ServiceDep, SessionDep
 from codeatlas.api.settings import WebSettings
-from codeatlas.collect.github.client import GitHubClient, GitHubClientConfig
 from codeatlas.db_models import Connection, EvaluationBundle, EvaluationJob, ProjectConfig
+from codeatlas.integrations.clients import GitHubClient, GitHubClientConfig
 from codeatlas.integrations.fixtures import fixture_pr
 from codeatlas.jobs.service import JobService, SubmissionConflict
 

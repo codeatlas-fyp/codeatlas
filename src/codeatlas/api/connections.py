@@ -7,9 +7,8 @@ from pydantic import BaseModel, ConfigDict, SecretStr, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from codeatlas.collect.github.client import GitHubClient, GitHubClientConfig
-from codeatlas.collect.jira.client import JiraClient
 from codeatlas.db_models import Connection, ProjectConfig
+from codeatlas.integrations.clients import GitHubClient, GitHubClientConfig, JiraClient
 from codeatlas.integrations.connections import (
     ConnectionService,
     ConnectionValidationError,
