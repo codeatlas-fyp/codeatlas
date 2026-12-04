@@ -1,5 +1,6 @@
 """Credential validation and single-user project configuration endpoints."""
 
+from collections.abc import Iterator
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -49,7 +50,7 @@ class ProjectSelection(Input):
         return validate_repo(value)
 
 
-def get_session(request: Request):
+def get_session(request: Request) -> Iterator[Session]:
     with request.app.state.session_factory() as session:
         yield session
 
