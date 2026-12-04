@@ -58,7 +58,7 @@ Nodes are sorted by kind (change, requirement, criterion, code) then id; edges b
 | `status` | When |
 |---|---|
 | `unavailable` | the bundle has no code entities |
-| `incomplete` | the bundle has no CALLS extraction (collected before PR #53), or a changed hunk maps to no entity, or an edge was dropped |
+| `incomplete` | the bundle has no CALLS extraction (collected before PR #53), or a changed hunk maps to no entity, or an edge was dropped, or a file was renamed without a content change (the graph has no rename representation; the limitation lists the renames) |
 | `available` | none of the above |
 
 Every reason is a line in `limitations`. These two lines are always present:
