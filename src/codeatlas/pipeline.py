@@ -537,6 +537,24 @@ def _commits_by_entity(commits: list[Commit], git: GitSource) -> dict[tuple[str,
     return touched
 
 
+def _attribution_notes(changed: list[ChangedEntity], commits: list[Commit]) -> list[str]:
+    """Say which changed functions have no commit attributed (TECH-001: unresolved, not guessed)."""
+    if not commits:
+        return []
+    unresolved = sorted(
+        {ce.entity_id for ce in changed if ce.entity_id is not None and not ce.commit_shas}
+    )
+    if not unresolved:
+        return []
+    shown = ", ".join(unresolved[:5]) + (
+        f" (+{len(unresolved) - 5} more)" if len(unresolved) > 5 else ""
+    )
+    return [
+        f"commit attribution unresolved for {len(unresolved)} changed function(s): no PR "
+        f"commit's own diff maps to them, so no commit explains them: {shown}"
+    ]
+
+
 def _hunk_range(hunk: DiffHunk, lines: list[str]) -> tuple[int, int]:
     """Lines the hunk covers: base side for a deleted file, head side otherwise.
 
@@ -634,13 +652,15 @@ def _code(
                 retrieved_at=at,
             )
             # Attribute each changed function only to the commits that changed that function.
-            # Fall back to the file's commits only when no commit's own diff could be mapped to
-            # it (for example a function renamed between commits) or for unresolved hunks.
+            # When no commit's own diff maps to it (a commit missing from the clone, a function
+            # renamed between commits), its attribution is unresolved: it carries no commits,
+            # never the file's commits, so a keyed neighbour cannot explain it (TECH-001).
+            # Hunks outside any function keep the file's commits.
             changed += [
                 item.model_copy(
-                    update={"commit_shas": list(touched_entities[(path, item.entity_id)])}
+                    update={"commit_shas": list(touched_entities.get((path, item.entity_id), []))}
                 )
-                if item.entity_id is not None and (path, item.entity_id) in touched_entities
+                if item.entity_id is not None
                 else item
                 for item in mapped
             ]
@@ -860,6 +880,7 @@ def collect_bundle(
             entities, changed, edges, head_sources = _code(
                 change.ref, hunks, change.commits, sources.git, at
             )
+            notes += _attribution_notes(changed, change.commits)
         with log.stage("criteria"):
             criteria = _criteria(versions)
             if keys and not criteria:
