@@ -28,9 +28,16 @@ from codeatlas.analyze import criteria as criteria_analysis
 from codeatlas.analyze import governance as governance_analysis
 from codeatlas.analyze import keys as keys_analysis
 from codeatlas.analyze import semantic_run as semantic_run_analysis
-from codeatlas.analyze.lifecycle import JiraHistory, LifecycleContext, TextForms, reconstruct
+from codeatlas.analyze.lifecycle import (
+    JiraHistory,
+    Lifecycle,
+    LifecycleContext,
+    TextForms,
+    reconstruct,
+)
 from codeatlas.bundle.hashing import effective_policy_hash, sha256_hex, verdict_hash
 from codeatlas.bundle.store import BundleStore, load_bundle
+from codeatlas.collect.frozen import FrozenHistoryUnavailable
 from codeatlas.collect.git.repo import DiffHunk, FileDelta
 from codeatlas.collect.jira.adf import adf_to_text, wiki_to_text
 from codeatlas.config import ChangeFile
@@ -137,6 +144,9 @@ class CollectRequest:
     policy_source: str | None = None
     require_unchanged_jira: bool = False
     identity_map_source: str | None = None
+    # TECH-006: rebuild each key's frozen summary/description history so C1/C6 can be decided per
+    # key (frozen6). Off by default: frozen runs without it keep the frozen4 bundles and verdicts.
+    frozen_history: bool = False
 
 
 def evaluate_bundle(
@@ -738,6 +748,48 @@ def _people(
 # ---- collect --------------------------------------------------------------------------------
 
 
+def _frozen_text_history(
+    source: JiraSource,
+    key: str,
+    snapshot: dict[str, Any],
+    at: datetime,
+    request: CollectRequest,
+    log: EventLog,
+) -> Lifecycle | None:
+    """Rebuild one key's frozen text history and mark the snapshot (schema 6), or None.
+
+    The marker records whether the history was rebuilt, from which source, and whether the
+    frozen changelog says it is complete. The frozen6 C1/C6 rules decide only from it.
+    """
+    read_history = getattr(source, "fetch_cutoff_history", None)
+    state = snapshot.get("state") or {}
+    complete = state.get("changelog_complete") if isinstance(state, dict) else None
+    try:
+        if not callable(read_history):
+            raise FrozenHistoryUnavailable("no frozen history adapter")
+        issue, changelog = read_history(key, snapshot)
+    except FrozenHistoryUnavailable as error:
+        snapshot["history"] = {"schema": 6, "status": "unavailable", "reason": str(error)}
+        return None
+    snapshot["history"] = {
+        "schema": 6,
+        "status": "rebuilt",
+        "source": issue.get("source"),
+        "changelog_complete": complete if isinstance(complete, bool) else None,
+        "text_edits": sum(len(entry["items"]) for entry in changelog),
+    }
+    context = LifecycleContext(
+        policy=request.policy,
+        approvers=frozenset(),
+        authorities=None,
+        new_statuses=frozenset(),
+        retrieved_at=at,
+        extractor_version=__version__,
+    )
+    with log.stage("lifecycle"):
+        return reconstruct(JiraHistory(issue=issue, changelog=changelog), context, TEXT_FORMS)
+
+
 def collect_bundle(
     request: CollectRequest,
     source: JiraSource,
@@ -765,6 +817,7 @@ def collect_bundle(
     frozen_cutoff: dict[str, dict[str, Any]] | None = (
         {} if getattr(source, "contract_v4", False) else None
     )
+    history_keys: set[str] = set()  # frozen keys whose text history was rebuilt (C1/C6 only)
     keys = sorted({item.key for item in change.work_items})
     if request.target is not None and not keys:
         notes.append("no work-item key found in the branch, PR title, PR body or commits")
@@ -779,9 +832,27 @@ def collect_bundle(
                 read_cutoff = getattr(source, "fetch_cutoff_snapshot", None)
                 if not callable(read_cutoff):
                     raise ConfigError("Frozen cutoff adapter is unavailable.")
-                frozen_cutoff[key] = read_cutoff(key)
+                snapshot = read_cutoff(key)
+                frozen_cutoff[key] = snapshot
+                if request.frozen_history:
+                    rebuilt = _frozen_text_history(source, key, snapshot, at, request, log)
+                    if rebuilt is not None:
+                        events += rebuilt.events
+                        versions += rebuilt.versions
+                        lifecycle.append(rebuilt.facts)
+                        history_keys.add(key)
+                        notes.append(
+                            f"{key}: requirement text history rebuilt from frozen evidence up to "
+                            "the cutoff; status, priority, assignee and labels are unavailable"
+                        )
+                        notes.append(
+                            f"{key}: semantic ranking unavailable: rebuilt history is used for "
+                            "C1/C6 only"
+                        )
+                        continue
                 notes.append(
                     f"{key}: cutoff text and state are snapshots; lifecycle history is incomplete"
+                    + (f" ({snapshot['history']['reason']})" if "history" in snapshot else "")
                 )
                 notes.append(
                     f"{key}: semantic ranking unavailable without a historical version identity"
@@ -883,7 +954,9 @@ def collect_bundle(
             )
             notes += _attribution_notes(changed, change.commits)
         with log.stage("criteria"):
-            criteria = _criteria(versions)
+            # Rebuilt frozen history decides C1/C6 only: criteria, semantic ranking and C9 stay
+            # exactly as in a frozen4 run.
+            criteria = _criteria([v for v in versions if v.key not in history_keys])
             if keys and not criteria:
                 notes.append("no acceptance criteria found in the linked requirements")
         with log.stage("semantic"):
