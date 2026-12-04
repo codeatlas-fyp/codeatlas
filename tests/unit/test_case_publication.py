@@ -66,3 +66,49 @@ def test_completing_twice_with_the_same_bundle_is_harmless(tmp_path) -> None:
     published = jobs.get(job_id)["bundle_hash"]
     jobs.complete(job_id, published, "PASS", "ignored", "another-worker")  # no error
     assert jobs.bundle_is_published(published)
+
+
+def test_failed_verdict_write_leaves_no_corrupt_case_and_retry_publishes_one(
+    tmp_path, monkeypatch
+) -> None:
+    """REP-010: the bundle is written, then writing its verdict fails.
+
+    Before, bundle.json stayed without verdict.json: the case list showed a corrupt case and
+    its detail was not found. Now the attempt's bundle is removed, the catalog and the job
+    agree that nothing was published, and a retry publishes exactly one case.
+    """
+    from codeatlas.bundle.store import BundleStore
+
+    settings = _settings(tmp_path)
+    app = _app(tmp_path, database_url=settings.database_url)
+    job_id = _submit(app)
+
+    real_save_verdict = BundleStore.save_verdict
+
+    def disk_full(self, verdict):
+        raise OSError("no space left on device")
+
+    monkeypatch.setattr(BundleStore, "save_verdict", disk_full)
+    run_worker(settings, once=True)
+    assert _bundle_folders(settings) == []
+    with TestClient(app) as client:
+        status = client.get(f"/api/evaluations/{job_id}").json()
+        assert status["status"] == "failed" and status["bundle_hash"] is None
+        cases = client.get("/api/cases").json()
+        assert all(case.get("verdict") is not None for case in cases)  # none corrupt
+
+    # Retry the same job once storage works again: one authoritative, replayable case.
+    monkeypatch.setattr(BundleStore, "save_verdict", real_save_verdict)
+    with app.state.session_factory() as session, session.begin():
+        from codeatlas.db_models import EvaluationJob
+
+        job = session.get(EvaluationJob, job_id)
+        job.status = "queued"
+        job.stage = "queued"
+    run_worker(settings, once=True)
+    with TestClient(app) as client:
+        status = client.get(f"/api/evaluations/{job_id}").json()
+        assert status["status"] == "succeeded"
+        assert _bundle_folders(settings) == [status["bundle_hash"]]
+        replay = client.get(f"/api/evaluations/{job_id}/replay").json()
+        assert replay["match"] is True
