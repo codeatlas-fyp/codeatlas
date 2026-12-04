@@ -79,12 +79,23 @@ The fixture dashboard identifies itself as fixture mode. The same worker and pip
 including creation of an actual bundle, but external source calls use committed recordings. Set
 `CODEATLAS_SOURCE_MODE=live` for real Jira and GitHub accounts.
 
+## Policy and identity profiles
+
+By default an evaluation uses the built-in policy and an empty identity map. To let the browser
+choose a named policy and identity map, point `CODEATLAS_EVALUATION_PROFILES_PATH` at a JSON file
+shaped like `config/evaluation_profiles.example.json` (the image contains it at
+`/app/config/evaluation_profiles.example.json`). `GET /api/evaluation-profiles` lists the profiles
+with their effective-policy hash and number of people only; emails and account ids stay on the
+server. The chosen profile is frozen into the job when it is submitted (`policy_source` and
+`identity_map_source` read `server profile <id>; sha256:<file hash>`) and into the bundle.
+
 ## Connect accounts and run an evaluation
 
 1. Open `/setup` and provide the Jira Cloud site URL, account email, and API token.
 2. Validate and save the GitHub personal access token.
 3. Select an accessible Jira project and GitHub repository, then save the selection.
-4. Select an open pull request and click **Evaluate**.
+4. Select an open pull request, optionally a **policy and identity profile**, and click
+   **Evaluate**.
 5. Watch persisted worker stage updates. When complete, inspect the verdict, evidence, requirement
    timeline, trace links, and replay view.
 

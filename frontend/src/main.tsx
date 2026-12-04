@@ -7,14 +7,16 @@ type Setup = { project: Project | null; source_mode: string };
 type JiraProject = { key: string; name: string };
 type Repository = { full_name: string };
 type PullRequest = { number: number; title: string; author: string };
+export type EvaluationProfile = { id: string | null; label: string; policy_hash?: string; people?: number; available: boolean };
+type ProfileList = { configured: boolean; profiles: EvaluationProfile[] };
 type Job = { id: string; repository: string; pull_request_number: number; status: string; stage: string; created_at: string; verdict: string | null; error: string | null; events: { id: number; message: string; at: string }[] };
 type Check = { case: string; outcome: string; severity: string; message: string; evidence_ids: string[] };
-type Result = { bundle_hash: string; verdict: { value: string; results: Check[]; ruleset_version: string }; bundle: { policy_source: string | null }; collection_notes: string[] };
+type Result = { bundle_hash: string; verdict: { value: string; results: Check[]; ruleset_version: string }; bundle: { policy_source: string | null; identity_map_source?: string | null }; collection_notes: string[] };
 type GraphNode = { id: string; kind: string; entity_id?: string | null };
 type Graph = { status: string; limitations: string[]; nodes: GraphNode[]; edges: { id: string; src: string; dst: string; kind: string; confident: boolean | null }[] };
 type Semantic = { criterion_id: string; status: string; reason: string; rankers: { name: string; model_id: string; state: string; reason: string | null }[]; candidates: { entity_id: string; rank: number; accepted: boolean | null }[] };
 type Replay = { match: boolean; refused: boolean; message: string; limitations: string[] };
-type ComparisonSide = { evaluation_id: string; repo: string; pr_number: number; verdict: string; policy_source: string | null; policy_hash: string; base_sha: string; head_sha: string; merge_base_sha: string; cutoff: string; source_mode: string | null; ruleset_version: string; graph: { entities: number; edges: number }; semantic: { criteria: number; candidates: number } };
+type ComparisonSide = { evaluation_id: string; repo: string; pr_number: number; verdict: string; policy_source: string | null; policy_hash: string; identity_map_source?: string | null; identity_hash?: string; base_sha: string; head_sha: string; merge_base_sha: string; cutoff: string; source_mode: string | null; ruleset_version: string; graph: { entities: number; edges: number }; semantic: { criteria: number; candidates: number } };
 type Comparison = { before: ComparisonSide; after: ComparisonSide; directly_comparable: boolean; limitations: string[]; graph_note: string; semantic_note: string; findings: { case: string; change: string; before: Check | null; after: Check | null }[] };
 
 export function findingLabel(change: string): string {
@@ -44,6 +46,18 @@ export function GraphVisualization({ graph }: { graph: Graph }) {
     </svg>
     <ol className="graph-legend">{nodes.map((node) => <li key={node.id}>{node.kind}: {node.entity_id || node.id}</li>)}</ol>
   </div>;
+}
+
+export function evaluationRequest(pullRequestNumber: number, profileId: string): { pull_request_number: number; profile_id?: string } {
+  return profileId ? { pull_request_number: pullRequestNumber, profile_id: profileId } : { pull_request_number: pullRequestNumber };
+}
+
+export function ProfileSelect({ profiles, value, onChange }: { profiles: EvaluationProfile[]; value: string; onChange: (id: string) => void }) {
+  const named = profiles.filter((profile) => profile.id !== null);
+  return <label>Policy and identity profile<select value={value} onChange={(e) => onChange(e.target.value)}>
+    <option value="">Built-in default policy, empty identity map</option>
+    {named.map((profile) => <option key={profile.id} value={profile.id ?? ""} disabled={!profile.available}>{profile.label}{profile.available ? ` · ${profile.people ?? 0} people · policy ${(profile.policy_hash ?? "").slice(0, 12)}` : " · unavailable (invalid on the server)"}</option>)}
+  </select></label>;
 }
 
 export async function api<T>(path: string, options?: RequestInit): Promise<T> {
@@ -78,6 +92,8 @@ export function App() {
   const [saved, setSaved] = useState(false);
   const [prs, setPrs] = useState<PullRequest[]>([]);
   const [pr, setPr] = useState("");
+  const [profiles, setProfiles] = useState<EvaluationProfile[]>([]);
+  const [profileId, setProfileId] = useState("");
   const [jobs, setJobs] = useState<Job[]>([]);
   const [selected, setSelected] = useState("");
   const [result, setResult] = useState<Result | null>(null);
@@ -99,6 +115,7 @@ export function App() {
         setSetup(state);
         if (state.project) { setProject(state.project.jira_project); setRepository(state.project.github_repository); setSaved(true); }
         await loadHistory();
+        try { setProfiles((await api<ProfileList>("/api/evaluation-profiles")).profiles); } catch { setProfiles([]); }
         const [jira, repos] = await Promise.all([api<JiraProject[]>("/api/jira/projects"), api<Repository[]>("/api/github/repositories")]);
         setProjects(jira); setRepositories(repos);
       } catch (e) { setError(e instanceof Error ? e.message : "Could not load setup."); }
@@ -148,7 +165,7 @@ export function App() {
   }
   async function submit() {
     setBusy(true); setError("");
-    try { const job = await api<{ id: string }>("/api/evaluations", { method: "POST", body: JSON.stringify({ pull_request_number: Number(pr) }) }); setSelected(job.id); await loadHistory(); }
+    try { const job = await api<{ id: string }>("/api/evaluations", { method: "POST", body: JSON.stringify(evaluationRequest(Number(pr), profileId)) }); setSelected(job.id); await loadHistory(); }
     catch (e) { setError(e instanceof Error ? e.message : "Could not submit evaluation."); }
     finally { setBusy(false); }
   }
@@ -167,7 +184,7 @@ export function App() {
       <div className="form-grid"><label>Jira project<select value={project} onChange={(e) => { setProject(e.target.value); setSaved(false); setPr(""); }}><option value="">Select project</option>{projects.map((p) => <option key={p.key} value={p.key}>{p.name} ({p.key})</option>)}</select></label>
       <label>Repository<select value={repository} onChange={(e) => { setRepository(e.target.value); setSaved(false); setPr(""); }}><option value="">Select repository</option>{repositories.map((r) => <option key={r.full_name}>{r.full_name}</option>)}</select></label>
       <button disabled={busy || !project || !repository || saved} onClick={() => void saveProject()}>Save selection</button></div>
-      <div className="form-grid"><label>Pull request<select value={pr} disabled={!saved} onChange={(e) => setPr(e.target.value)}><option value="">{saved ? "Select pull request" : "Save selection first"}</option>{prs.map((p) => <option key={p.number} value={p.number}>#{p.number} · {p.title} · {p.author}</option>)}</select></label><button disabled={busy || !saved || !pr} onClick={() => void submit()}>Evaluate</button></div>
+      <div className="form-grid"><label>Pull request<select value={pr} disabled={!saved} onChange={(e) => setPr(e.target.value)}><option value="">{saved ? "Select pull request" : "Save selection first"}</option>{prs.map((p) => <option key={p.number} value={p.number}>#{p.number} · {p.title} · {p.author}</option>)}</select></label><ProfileSelect profiles={profiles} value={profileId} onChange={setProfileId} /><button disabled={busy || !saved || !pr} onClick={() => void submit()}>Evaluate</button></div>
     </section>
     <div className="columns"><section className="card" id="history"><div className="section-head"><h2>History</h2><button className="secondary" onClick={() => void loadHistory().catch((e: Error) => setError(e.message))}>Refresh</button></div>{jobs.length === 0 ? <p>No evaluations yet.</p> : <ul className="history">{jobs.map((job) => <li key={job.id}><button className="history-button" onClick={() => setSelected(job.id)}><strong>{job.repository} · #{job.pull_request_number}</strong><span>{job.status} · {job.verdict || job.stage}</span></button></li>)}</ul>}</section>
       <section className="card" aria-live="polite"><h2>Evaluation detail</h2>{!selected ? <p>Select an evaluation to inspect its progress and evidence.</p> : <><p><strong>{active?.status || "Loading"}</strong> · {active?.stage}</p>{active?.error && <p className="error">{active.error}</p>}{!!active?.events?.length && <details><summary>Stage history ({active.events.length})</summary><ol>{active.events.map((event) => <li key={event.id}>{event.message} <small>{event.at}</small></li>)}</ol></details>}</>}</section></div>
@@ -177,10 +194,10 @@ export function App() {
         <label>After<select value={after} onChange={(e) => { setAfter(e.target.value); setComparison(null); }}><option value="">Select evaluation</option>{completed.map((job) => <option key={job.id} value={job.id}>{job.repository} · #{job.pull_request_number} · {job.verdict} · {job.created_at} · {job.id.slice(0, 8)}</option>)}</select></label>
         <button disabled={!before || !after || before === after || comparing} onClick={() => void compare()}>{comparing ? "Comparing…" : "Compare"}</button></div>}
       {comparison && <div aria-live="polite"><p className="notice">{comparison.directly_comparable ? "Matching recorded context." : "Not directly equivalent: " + comparison.limitations.join(" ")}</p>
-        <div className="columns">{[comparison.before, comparison.after].map((side, index) => <div key={index}><h3>{index ? "After" : "Before"}: {side.verdict}</h3><p>{side.repo} · PR #{side.pr_number} · {side.source_mode || "source mode not recorded"}</p><p>Policy: {side.policy_source || "source not recorded"} · {side.policy_hash.slice(0, 12)}</p><p>Base {side.base_sha.slice(0, 12)} · head {side.head_sha.slice(0, 12)} · merge base {side.merge_base_sha.slice(0, 12)}</p><p>Cutoff {side.cutoff} · {side.ruleset_version}</p><p>Graph: {side.graph.entities} recorded entities, {side.graph.edges} edges. Semantic: {side.semantic.criteria} criteria, {side.semantic.candidates} candidates.</p><button className="secondary" onClick={() => setSelected(side.evaluation_id)}>Open {index ? "after" : "before"} evaluation</button></div>)}</div>
+        <div className="columns">{[comparison.before, comparison.after].map((side, index) => <div key={index}><h3>{index ? "After" : "Before"}: {side.verdict}</h3><p>{side.repo} · PR #{side.pr_number} · {side.source_mode || "source mode not recorded"}</p><p>Policy: {side.policy_source || "source not recorded"} · {side.policy_hash.slice(0, 12)}</p><p>Identity map: {side.identity_map_source || "source not recorded"} · {(side.identity_hash ?? "").slice(0, 12)}</p><p>Base {side.base_sha.slice(0, 12)} · head {side.head_sha.slice(0, 12)} · merge base {side.merge_base_sha.slice(0, 12)}</p><p>Cutoff {side.cutoff} · {side.ruleset_version}</p><p>Graph: {side.graph.entities} recorded entities, {side.graph.edges} edges. Semantic: {side.semantic.criteria} criteria, {side.semantic.candidates} candidates.</p><button className="secondary" onClick={() => setSelected(side.evaluation_id)}>Open {index ? "after" : "before"} evaluation</button></div>)}</div>
         <h3>Findings</h3><ul className="checks">{comparison.findings.map((finding) => <li key={finding.case}><strong>{finding.case} · {findingLabel(finding.change)}</strong><p>Before: {finding.before ? `${finding.before.outcome} · ${finding.before.severity} (${finding.before.message})` : "not recorded"}</p><p>After: {finding.after ? `${finding.after.outcome} · ${finding.after.severity} (${finding.after.message})` : "not recorded"}</p></li>)}</ul><p>{comparison.graph_note}</p><p>{comparison.semantic_note}</p></div>}
     </section>
-    {result && <section className="card" id="evidence"><div className="section-head"><div><p className="eyebrow">FROZEN BUNDLE</p><h2>Verdict: {result.verdict.value}</h2></div><a href={`/cases/${result.bundle_hash}`}>Open detailed evidence ↗</a></div><SemanticProvenance checks={result.verdict.results} rulesetVersion={result.verdict.ruleset_version} /><p>Policy source: {result.bundle.policy_source || "Not recorded"}</p><p>Replay: {replay ? (replay.refused ? "Refused" : replay.match ? "Match" : "Mismatch") : "Not loaded"}</p>{replay?.limitations.map((note) => <p key={note}>{note}</p>)}
+    {result && <section className="card" id="evidence"><div className="section-head"><div><p className="eyebrow">FROZEN BUNDLE</p><h2>Verdict: {result.verdict.value}</h2></div><a href={`/cases/${result.bundle_hash}`}>Open detailed evidence ↗</a></div><SemanticProvenance checks={result.verdict.results} rulesetVersion={result.verdict.ruleset_version} /><p>Policy source: {result.bundle.policy_source || "Not recorded"}</p><p>Identity map source: {result.bundle.identity_map_source || "Not recorded"}</p><p>Replay: {replay ? (replay.refused ? "Refused" : replay.match ? "Match" : "Mismatch") : "Not loaded"}</p>{replay?.limitations.map((note) => <p key={note}>{note}</p>)}
       <ul className="checks">{result.verdict.results.map((check) => <li key={check.case}><strong>{check.case} · {check.outcome}</strong><p>{check.message}</p><small>{check.evidence_ids.join(", ") || "No evidence references"}</small></li>)}</ul>
       {result.collection_notes.map((note) => <p key={note} className="notice">{note}</p>)}
       <h3>Graph evidence</h3><p>{graph ? `${graph.status} · ${graph.nodes.length} nodes · ${graph.edges.length} edges` : "Not loaded"}</p>{graph?.limitations.map((note) => <p key={note}>{note}</p>)}{graph && <GraphVisualization graph={graph} />}<ul>{graph?.edges.slice(0, 25).map((edge) => <li key={edge.id}>{edge.kind}: {edge.src} → {edge.dst} · {edge.confident === null ? "confidence unavailable" : edge.confident ? "confident static resolution" : "uncertain static resolution"}</li>)}</ul>{graph && graph.edges.length > 25 && <details><summary>Show the remaining {graph.edges.length - 25} recorded edges</summary><ul>{graph.edges.slice(25).map((edge) => <li key={edge.id}>{edge.kind}: {edge.src} → {edge.dst} · {edge.confident === null ? "confidence unavailable" : edge.confident ? "confident static resolution" : "uncertain static resolution"}</li>)}</ul></details>}

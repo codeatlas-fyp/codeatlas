@@ -1,0 +1,69 @@
+{
+  "profiles": {
+    "sandbox-default": {
+      "label": "Sandbox: default policy, sandbox people",
+      "policy": {
+        "version": 1,
+        "workitem_key_pattern": "[A-Z]+-\\d+",
+        "requirement_fields": [
+          "summary",
+          "description",
+          "acceptance_criteria"
+        ],
+        "governance_paths": [
+          "CODEOWNERS",
+          ".github/CODEOWNERS",
+          "docs/CODEOWNERS",
+          "docs/adr/**",
+          ".codeatlas/**",
+          ".github/workflows/**",
+          ".pre-commit-config.yaml"
+        ],
+        "approval": {
+          "status": "Approved",
+          "approver_group": "sbx-requirement-approvers",
+          "approver_account_ids": []
+        },
+        "priority_authority": {
+          "group": "sbx-priority-authority",
+          "account_ids": []
+        },
+        "cases": {
+          "C3": {
+            "severity": "block",
+            "required_when_label": null
+          },
+          "C5": {
+            "severity": "block",
+            "required_when_label": null
+          },
+          "C7": {
+            "severity": null,
+            "required_when_label": "requires-test-evidence"
+          }
+        },
+        "semantic": {
+          "top_k": 5
+        }
+      },
+      "identity_map": {
+        "people": [
+          {
+            "jira_account_id": "sandbox-user-01",
+            "github_login": "user-01",
+            "git_emails": [
+              "user-01@example.test"
+            ]
+          },
+          {
+            "jira_account_id": "sandbox-user-02",
+            "github_login": "user-02",
+            "git_emails": [
+              "user-02@example.test"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}
