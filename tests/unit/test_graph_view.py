@@ -277,3 +277,25 @@ def test_sample_bundle_with_every_edge_kind_matches_its_fixture(name: str) -> No
     assert view.status == "available"
     assert {e.kind for e in view.edges} == {"CHANGES", "HAS_CRITERION", "TRACE", "IMPORTS", "CALLS"}
     _check_fixture(name, view)
+
+
+def test_rename_only_file_is_reported_and_makes_the_graph_incomplete() -> None:
+    # TECH-011: a rename without a content change has no hunk, so it would vanish silently.
+    from codeatlas.schema import ChangedFile
+
+    renamed = ChangedFile(
+        old_path="library/old_name.py",
+        new_path="library/new_name.py",
+        change_type="renamed",
+        old_mode=0o100644,
+        new_mode=0o100644,
+        old_oid="a" * 40,
+        new_oid="a" * 40,
+    )
+    view = build_graph_view(_bundle(changed_files=[renamed]), [])
+    assert view.status == "incomplete"
+    assert (
+        "1 renamed file(s) without a content change are not drawn: "
+        "library/old_name.py -> library/new_name.py." in view.limitations
+    )
+    assert build_graph_view(_bundle(), []).status == "available"

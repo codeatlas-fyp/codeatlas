@@ -31,7 +31,8 @@ Rules:
 Status:
 - `unavailable`: the bundle has no code entities, so there is no code graph to draw.
 - `incomplete`: something the graph needs is missing (no CALLS extraction in the bundle,
-  changed hunks that map to no entity, or dropped edges). Each reason is a `limitations` line.
+  changed hunks that map to no entity, dropped edges, or files renamed without a content
+  change, which the graph cannot represent). Each reason is a `limitations` line.
 - `available`: none of the above.
 """
 
@@ -172,6 +173,22 @@ def build_graph_view(bundle: EvidenceBundle, links: Iterable[TraceLink]) -> Grap
         incomplete = True
     if unmapped:
         limitations.append(f"{unmapped} changed hunk(s) could not be mapped to a code entity.")
+        incomplete = True
+    # A file renamed without a content change has no hunk, so no CHANGES edge (TECH-011). The
+    # graph has no rename representation; say so instead of drawing nothing silently.
+    changed_paths = {item.file for item in bundle.changed}
+    rename_only = sorted(
+        f"{item.old_path} -> {item.new_path}"
+        for item in bundle.changed_files or []
+        if item.change_type == "renamed" and item.new_path not in changed_paths
+    )
+    if rename_only:
+        shown = ", ".join(rename_only[:3]) + (
+            f" (+{len(rename_only) - 3} more)" if len(rename_only) > 3 else ""
+        )
+        limitations.append(
+            f"{len(rename_only)} renamed file(s) without a content change are not drawn: {shown}."
+        )
         incomplete = True
     for kind in sorted(dropped):
         limitations.append(
