@@ -22,6 +22,8 @@ from codeatlas.evaluate.rules.c9_unexplained_change import (
     C9UnexplainedChange,
 )
 from codeatlas.evaluate.rules.frozen_cutoff import FrozenCutoffRule
+from codeatlas.evaluate.rules.frozen_history import FrozenHistoryRule
+from codeatlas.evaluate.rules.frozen_history import has_frozen_history as has_frozen_history
 
 
 def default_rules(
@@ -32,6 +34,7 @@ def default_rules(
     advisory_c9: bool = False,
     labelled_c9: bool = False,
     frozen_cutoff: bool = False,
+    frozen_history: bool = False,
 ) -> tuple[Rule, ...]:
     """The rules every evaluation runs, in no particular order (order never matters)."""
     rules: tuple[Rule, ...] = (
@@ -52,8 +55,15 @@ def default_rules(
         else (C9SemanticRun() if semantic_run else C9UnexplainedChange()),
     )
     if frozen_cutoff:
+        # frozen6 (TECH-006) only for bundles carrying the schema-6 history marker; every other
+        # frozen bundle keeps frozen4, so stored verdicts replay unchanged.
+        history_cases = {"C1", "C6"} if frozen_history else set()
         return tuple(
-            FrozenCutoffRule(rule) if rule.case in {"C1", "C3", "C4", "C6", "C8"} else rule
+            FrozenHistoryRule(rule)
+            if rule.case in history_cases
+            else FrozenCutoffRule(rule)
+            if rule.case in {"C1", "C3", "C4", "C6", "C8"}
+            else rule
             for rule in rules
         )
     return rules

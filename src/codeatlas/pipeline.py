@@ -41,7 +41,7 @@ from codeatlas.errors import (
     HistoricalCutoffUnavailable,
 )
 from codeatlas.evaluate.links import bundle_links
-from codeatlas.evaluate.rules import default_rules, ruleset_version
+from codeatlas.evaluate.rules import default_rules, has_frozen_history, ruleset_version
 from codeatlas.evaluate.rules.base import NOTE_APPROVERS_UNKNOWN, Rule
 from codeatlas.evaluate.verdict import decide, run_rules
 from codeatlas.logging import EventLog
@@ -159,6 +159,7 @@ def evaluate_bundle(
             advisory_c9=bundle.c9_rule_version == "3",
             labelled_c9=bundle.c9_rule_version == "4",
             frozen_cutoff=bundle.frozen_jira_cutoff is not None,
+            frozen_history=has_frozen_history(bundle),
         )
         if rules is None
         else rules
