@@ -22,7 +22,7 @@ commit.
 | Finding | Status in this release | Change | Acceptance cases checked (tests) |
 |---|---|---|---|
 | TECH-001 function-level commit attribution | Fixed | Each commit is diffed against its parent and its hunks mapped to functions, removed and added sides (`172bce0`). A function no commit's diff maps to gets no commits and a collection note, never its file's commits (`d617811`). | Disjoint commits for two functions in one file; a keyed neighbour gives no key to the unkeyed function; a missing commit diff leaves the function unresolved and noted (`tests/integration/test_function_attribution.py`). Old bundles replay unchanged (attribution is collection, not a rule version). |
-| TECH-002 release route | Route built; merge and deploy pending | Release branch off `develop` whose first commit merges `aefd533` with its full history; every fix after it is its own conventional commit. | Every commit after the `aefd533` merge passes `scripts/check_commit_msgs.py`; 18 subjects in the merged `aefd533` history do not (see below). Open: the team's decision on that check, the merge commit into `develop`, and the deployed image linked to it. |
+| TECH-002 release route | Route built; merge and deploy pending | Release branch off `develop` whose first commit merges `aefd533` with its full history; every fix after it is its own conventional commit. The commit check grandfathers only the `aefd533` history (see below). | `scripts/check_commit_msgs.py origin/develop HEAD feature/fyp1-final` exits 0; T9 to T13 in `tests/unit/test_check_commit_msgs.py`. Open: CI on the PR, the merge commit into `develop`, and the deployed image linked to it. |
 | TECH-003 C9 satisfied by an unverified suggestion | **Open by design** | Not changed. C9@4 labels such results PROVISIONAL next to the verdict. | Existing C9@4 tests. Whether an unverified suggestion may clear C9 is a versioned policy decision for FYP-2. |
 | TECH-004 smoke test without a fresh worker job | Mostly fixed | `scripts/smoke_test.py --evaluate PR` submits a new evaluation, waits for the worker and replays the new bundle; CI runs it on the built image with separate API and worker containers (`56c5e02`, `db00c5e`). | Worker failure and non-replaying bundles fail the check (`tests/unit/test_deploy.py`); CI `docker` job. Open: the release record does not yet name the image digest, and the check runs in fixture mode, so it does not prove live Jira/GitHub access. |
 | TECH-005 challenge eligibility filter | Fixed in `codeatlas-eval` | See the eval pull request. | — |
@@ -47,13 +47,14 @@ image copies (`db00c5e`); the CODEOWNERS property test no longer has a 200 ms pe
 
 ## Decision for the team: commit check on the merged history
 
-The team chose on 4 Dec to keep the full history of `aefd533` on `develop` (164 non-merge commits by all three
-members) rather than one squashed release commit, in line with the 11 Nov merge-commit agreement. The CI check
-reads every non-merge commit between `develop` and the PR head, and 18 subjects in that older history do not follow
-the Conventional Commit rule, so the check reports them. Every commit added on this branch after the `aefd533`
-merge passes it. The old commits are not reworded, because that would rewrite other members' commits. The release
-owner decides whether the PR merges with that check failing on those 18 commits only, or whether the check is
-changed to start after `aefd533`.
+On 4 Dec the team chose to keep the full history of `aefd533` on `develop` (164 non-merge commits by all three
+members) rather than one squashed release commit, in line with the 11 Nov merge-commit agreement. 18 subjects in
+that older history do not follow the Conventional Commit rule. They are not reworded, because that would rewrite
+other members' commits. Instead, as the release owner decided (option 2), `scripts/check_commit_msgs.py`
+grandfathers only the commits reachable from `aefd533` and still checks every other non-merge commit, including
+every commit on this branch after the merge. The tests show the old subjects are accepted, a new non-conforming
+commit still fails, a later commit on the old branch is checked, and a missing `aefd533` exempts nothing
+(`tests/unit/test_check_commit_msgs.py`, T9 to T13).
 
 ## Validity of earlier bundles and evaluations
 
