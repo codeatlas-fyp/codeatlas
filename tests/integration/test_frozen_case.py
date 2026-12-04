@@ -162,8 +162,13 @@ def test_frozen_case_rejects_incomplete_historical_evidence(
     result = CliRunner().invoke(
         app,
         [
-            "collect-frozen", "--case", str(case), "--repo-path", str(repo),
-            "--store", str(tmp_path / "out"),
+            "collect-frozen",
+            "--case",
+            str(case),
+            "--repo-path",
+            str(repo),
+            "--store",
+            str(tmp_path / "out"),
         ],
     )
     assert result.exit_code == 4
@@ -204,9 +209,7 @@ def test_frozen_case_rejects_changed_codeowners_evidence(frozen_case, tmp_path: 
     assert "CODEOWNERS evidence does not match" in result.output
 
 
-def test_frozen_case_ignores_final_newline_of_commit_messages(
-    frozen_case, tmp_path: Path
-) -> None:
+def test_frozen_case_ignores_final_newline_of_commit_messages(frozen_case, tmp_path: Path) -> None:
     case, repo = frozen_case
     path = case / "sources/commits.json"
     commits = json.loads(path.read_text(encoding="utf-8"))
@@ -244,29 +247,48 @@ def _make_v4(case: Path, *, available: bool) -> None:
             "value": ("In Progress" if field == "status" else None) if available else None,
             "value_id": ("3" if available and field == "status" else None),
             "note": "reconstructed fixture" if available else "no historical field evidence",
-            "changes_up_to_cutoff": ([{
-                "at": "2026-10-01T00:00:00Z", "author": "historical-user",
-                "from": "Open", "to": "In Progress",
-            }] if available and field == "status" else []),
+            "changes_up_to_cutoff": (
+                [
+                    {
+                        "at": "2026-10-01T00:00:00Z",
+                        "author": "historical-user",
+                        "from": "Open",
+                        "to": "In Progress",
+                    }
+                ]
+                if available and field == "status"
+                else []
+            ),
         }
     state = {
-        "key": "SBX-4", "source": "test", "cutoff": AT.isoformat(),
-        "changelog_complete": available, "fields": states,
+        "key": "SBX-4",
+        "source": "test",
+        "cutoff": AT.isoformat(),
+        "changelog_complete": available,
+        "fields": states,
         "status_category": {"reconstruction": "unavailable", "value": None, "note": "unknown"},
     }
     (source / "jira_SBX-4_state_at_cutoff.json").write_text(json.dumps(state), encoding="utf-8")
     # The as-fetched file is deliberately incompatible with the historical state.
     (source / "jira_SBX-4.json").write_text(
-        json.dumps({"key": "SBX-4", "fields": {
-            "updated": "2099-01-01T00:00:00Z", "summary": "CURRENT MUST NOT BE USED"
-        }}), encoding="utf-8"
+        json.dumps(
+            {
+                "key": "SBX-4",
+                "fields": {
+                    "updated": "2099-01-01T00:00:00Z",
+                    "summary": "CURRENT MUST NOT BE USED",
+                },
+            }
+        ),
+        encoding="utf-8",
     )
     manifest_path = case / "manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     manifest["freeze_tool_version"] = "freeze_case.py 4"
     manifest["files"] = {
         p.relative_to(case).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
-        for p in case.rglob("*") if p.is_file() and p != manifest_path
+        for p in case.rglob("*")
+        if p.is_file() and p != manifest_path
     }
     manifest["mandatory_files"] = sorted(manifest["files"])
     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
@@ -341,7 +363,14 @@ def test_v4_rejects_inconsistent_historical_evidence(frozen_case, tmp_path, prob
     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
     result = CliRunner().invoke(
         app,
-        ["collect-frozen", "--case", str(case), "--repo-path", str(repo),
-         "--store", str(tmp_path / "out")],
+        [
+            "collect-frozen",
+            "--case",
+            str(case),
+            "--repo-path",
+            str(repo),
+            "--store",
+            str(tmp_path / "out"),
+        ],
     )
     assert result.exit_code == 4
