@@ -9,9 +9,11 @@ Also pulls the base-commit `CODEOWNERS` as raw text — the governance snapshot
 in Branch 3 parses it. No other side effects: GET only, no writes.
 
 Rate-limit handling: on `X-RateLimit-Remaining: 0`, sleep until
-`X-RateLimit-Reset`. On 429, honour `Retry-After` once; if it happens twice in
-one call, raise `CollectionError`. On 5xx, retry with exponential backoff
-(1s, 2s, 4s), then raise.
+`X-RateLimit-Reset`. On 429, honour a valid `Retry-After` (seconds or an HTTP
+date, capped at 60 s); without one, back off exponentially (1 s, 2 s, 4 s). On
+5xx, retry with the same exponential backoff. After `MAX_5XX_RETRIES` retries
+the call raises `CollectionError`; a paginated call never returns the pages it
+had already read, so partial evidence is never stored.
 
 Pagination: GitHub returns up to 100 items per page; we page until the `Link`
 header has no `rel="next"`.
@@ -20,10 +22,13 @@ header has no `rel="next"`.
 from __future__ import annotations
 
 import os
+import re
 import time
 from dataclasses import dataclass
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
 from typing import Any, cast
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 import httpx
 
@@ -34,6 +39,9 @@ DEFAULT_TIMEOUT_S = 30.0
 PER_PAGE = 100
 MAX_PAGES = 100  # 10,000 items; nothing in our sandbox will approach this
 MAX_5XX_RETRIES = 3
+BACKOFF_BASE_S = 1.0
+MAX_WAIT_S = 60.0
+_sleep = time.sleep  # replaced in tests
 
 
 @dataclass(frozen=True)
@@ -70,6 +78,24 @@ class GitHubClient:
                 detail="GitHub pull-request response was not a JSON object",
             )
         return cast("dict[str, Any]", data)
+
+    def authenticated_user(self) -> dict[str, Any]:
+        """Validate the token and return the account's public profile fields."""
+        data = self._get_json("/user")
+        if not isinstance(data, dict):
+            raise CollectionError(
+                "github", status=None, retryable=False, detail="invalid user response"
+            )
+        return cast("dict[str, Any]", data)
+
+    def repositories(self) -> list[dict[str, Any]]:
+        """Repositories visible to the authenticated user."""
+        return self._get_paged("/user/repos?sort=updated&per_page=100")
+
+    def pull_requests(self, repo: str) -> list[dict[str, Any]]:
+        """Open pull requests for a repository selected from the account catalog."""
+        _checked_repo(repo)
+        return self._get_paged(f"/repos/{repo}/pulls?state=open&per_page=100")
 
     def commits(self, repo: str, number: int) -> list[dict[str, Any]]:
         """GET /repos/{repo}/pulls/{number}/commits — all commits, oldest first."""
@@ -136,15 +162,16 @@ class GitHubClient:
             if remaining == "0" and resp.status_code != 200:
                 reset = int(resp.headers.get("X-RateLimit-Reset", "0"))
                 wait = max(0, reset - int(time.time())) + 1
-                time.sleep(min(wait, 60))
+                _sleep(min(wait, MAX_WAIT_S))
 
             if resp.status_code == 429:
-                retry_after = int(resp.headers.get("Retry-After", "5"))
-                time.sleep(min(retry_after, 60))
+                if attempt == MAX_5XX_RETRIES:
+                    break
+                _sleep(_retry_wait(resp.headers.get("Retry-After"), attempt))
                 continue
 
             if 500 <= resp.status_code < 600 and attempt < MAX_5XX_RETRIES:
-                time.sleep(2**attempt)
+                _sleep(BACKOFF_BASE_S * 2**attempt)
                 continue
 
             if resp.status_code >= 400:
@@ -152,7 +179,7 @@ class GitHubClient:
                     source="github",
                     status=resp.status_code,
                     retryable=resp.status_code in (502, 503, 504),
-                    detail=f"GET {path} -> {resp.status_code}: {resp.text[:200]}",
+                    detail=f"GitHub request returned HTTP {resp.status_code}",
                 )
 
             if accept == "application/vnd.github.raw":
@@ -169,24 +196,65 @@ class GitHubClient:
     def _get_paged(self, path: str) -> list[dict[str, Any]]:
         """Follow `Link: rel=next` until exhausted."""
         results: list[dict[str, Any]] = []
-        next_path: str | None = f"{path}?per_page={PER_PAGE}"
+        first = path
+        if "per_page=" not in first:
+            first += ("&" if "?" in first else "?") + f"per_page={PER_PAGE}"
+        next_path: str | None = first
         pages = 0
         while next_path is not None and pages < MAX_PAGES:
-            resp = self._session_().get(next_path)
+            resp = self._paged_response(next_path)
             if resp.status_code >= 400:
+                # A page whose retries ran out on 429 or a gateway error is a temporary failure
+                # like the same error on a single request; other errors are final (TECH-019).
                 raise CollectionError(
                     source="github",
                     status=resp.status_code,
-                    retryable=False,
+                    retryable=resp.status_code in (429, 502, 503, 504),
                     detail=f"GET {next_path} -> {resp.status_code}",
                 )
             page = resp.json()
             if not isinstance(page, list):
-                break
+                raise CollectionError(
+                    source="github",
+                    status=resp.status_code,
+                    retryable=False,
+                    detail="GitHub paginated response was not a list",
+                )
             results.extend(page)
             next_path = _next_link(resp.headers.get("Link", ""))
             pages += 1
+        if next_path is not None:
+            raise CollectionError(
+                source="github",
+                status=None,
+                retryable=False,
+                detail=f"pagination exceeded the {MAX_PAGES}-page safety limit",
+            )
         return results
+
+    def _paged_response(self, path: str) -> httpx.Response:
+        for attempt in range(MAX_5XX_RETRIES + 1):
+            try:
+                response = self._session_().get(path)
+            except httpx.TransportError as error:
+                if attempt == MAX_5XX_RETRIES:
+                    raise CollectionError(
+                        "github", status=None, retryable=True, detail="request transport failed"
+                    ) from error
+                _sleep(BACKOFF_BASE_S * 2**attempt)
+                continue
+            if response.status_code == 429:
+                if attempt == MAX_5XX_RETRIES:
+                    return response
+                _sleep(_retry_wait(response.headers.get("Retry-After"), attempt))
+                continue
+            if 500 <= response.status_code < 600 and attempt < MAX_5XX_RETRIES:
+                _sleep(BACKOFF_BASE_S * 2**attempt)
+                continue
+            return response
+        raise CollectionError(
+            "github", status=None, retryable=True, detail="page retries exhausted"
+        )
 
 
 def client_from_env() -> GitHubClient:
@@ -213,10 +281,55 @@ def _next_link(link_header: str) -> str | None:
         url_chunk = chunks[0]
         if url_chunk.startswith("<") and url_chunk.endswith(">"):
             url = url_chunk[1:-1]
-            # Strip base so httpx uses the client's base_url.
-            if "://" in url:
-                _, _, tail = url.partition("://")
-                _, _, path_and_query = tail.partition("/")
-                return "/" + path_and_query
-            return url
+            try:
+                parsed = urlsplit(url)
+            except ValueError as error:
+                raise CollectionError(
+                    "github", status=None, retryable=False, detail="invalid next-page link"
+                ) from error
+            # Constrain every next-page request to the configured API host.
+            if not parsed.path or parsed.scheme not in {"", "http", "https"}:
+                raise CollectionError(
+                    "github", status=None, retryable=False, detail="invalid next-page link"
+                )
+            path = "/" + parsed.path.lstrip("/")
+            return f"{path}?{parsed.query}" if parsed.query else path
+        raise CollectionError(
+            "github", status=None, retryable=False, detail="invalid next-page link"
+        )
     return None
+
+
+def _checked_repo(repo: str) -> str:
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo):
+        raise ValueError("repository must be an owner/name identifier")
+    return repo
+
+
+def _retry_wait(retry_after: str | None, attempt: int) -> float:
+    """Seconds to wait before retrying a 429 (TECH-019).
+
+    A valid `Retry-After` (non-negative seconds, or an HTTP date) is honoured, capped at
+    `MAX_WAIT_S`. Without one (absent, malformed or negative) the wait grows exponentially
+    with the attempt: 1 s, 2 s, 4 s, instead of a fixed 5 s.
+    """
+    seconds: float | None = None
+    if retry_after is not None:
+        value = retry_after.strip()
+        try:
+            seconds = float(value)
+        except ValueError:
+            try:
+                when = parsedate_to_datetime(value)
+            except (TypeError, ValueError):
+                when = None
+            if when is not None:
+                if when.tzinfo is None:
+                    when = when.replace(tzinfo=UTC)
+                seconds = (when - datetime.now(UTC)).total_seconds()
+                seconds = max(seconds, 0.0)
+        if seconds is not None and (seconds != seconds or seconds < 0):  # NaN or negative
+            seconds = None
+    if seconds is None:
+        seconds = BACKOFF_BASE_S * 2**attempt
+    return min(seconds, MAX_WAIT_S)

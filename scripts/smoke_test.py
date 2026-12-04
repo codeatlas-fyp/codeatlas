@@ -7,6 +7,13 @@ live Render URL after a deploy. Standard library only, so it runs without instal
 
 Basic-auth credentials come from SMOKE_USER / SMOKE_PASSWORD (never from arguments, so they
 do not appear in logs). Exit code 0 = every check passed, 1 = a check failed.
+
+`--evaluate N` also runs a fresh evaluation end to end through the running service (TECH-004):
+it submits PR N, waits for the worker to finish the job, and checks that the saved bundle
+replays to the same verdict. This needs a worker process sharing the API's database and bundle
+store. `--fixture-project` first selects the recorded SBX project and sandbox repository, which
+is what a service in fixture mode needs. The job id, bundle hash, verdict and policy source are
+printed so they can be recorded as release evidence.
 """
 
 import argparse
@@ -44,10 +51,21 @@ class Client:
     log: list[str] = field(default_factory=list)
 
     def get(self, path: str, auth: bool = True) -> Response:
+        return self.send("GET", path, auth=auth)
+
+    def send(self, method: str, path: str, body: Any = None, auth: bool = True) -> Response:
         url = self.base_url.rstrip("/") + path
         if not url.startswith(("http://", "https://")):
             raise SmokeError(f"refusing non-HTTP URL {url!r}")
-        request = urllib.request.Request(url, headers={"Accept": "*/*"})  # noqa: S310
+        data = None if body is None else json.dumps(body).encode()
+        headers = {"Accept": "*/*"}
+        if data is not None:
+            headers["Content-Type"] = "application/json"
+            # State-changing requests must come from the service's own origin.
+            headers["Origin"] = self.base_url.rstrip("/")
+        request = urllib.request.Request(  # noqa: S310
+            url, data=data, headers=headers, method=method
+        )
         if auth and self.user and self.password:
             token = base64.b64encode(f"{self.user}:{self.password}".encode()).decode()
             request.add_header("Authorization", f"Basic {token}")
@@ -148,6 +166,59 @@ def run(
     return passed
 
 
+def evaluate(
+    client: Client,
+    pr_number: int,
+    *,
+    fixture_project: bool = False,
+    timeout: float = 300.0,
+    poll: float = 2.0,
+) -> list[str]:
+    """Submit a new evaluation, wait for the worker, and replay the saved bundle."""
+    passed: list[str] = []
+    if fixture_project:
+        selection = {"jira_project": "SBX", "github_repository": "codeatlas-fyp/codeatlas-sandbox"}
+        saved = client.send("PUT", "/api/project-config", selection)
+        check(saved.status == 200, f"selecting the fixture project gave HTTP {saved.status}")
+        passed.append("fixture project selected (SBX, codeatlas-fyp/codeatlas-sandbox)")
+
+    submitted = client.send("POST", "/api/evaluations", {"pull_request_number": pr_number})
+    check(
+        submitted.status == 202,
+        f"submitting PR #{pr_number} gave HTTP {submitted.status}: {submitted.body[:200]!r}",
+    )
+    job_id = submitted.json()["id"]
+    passed.append(f"evaluation {job_id} accepted for PR #{pr_number}")
+
+    deadline = time.monotonic() + timeout
+    status: dict[str, Any] = {}
+    while time.monotonic() < deadline:
+        status = client.get(f"/api/evaluations/{job_id}").json()
+        if status.get("status") in {"succeeded", "failed"}:
+            break
+        time.sleep(poll)
+    check(
+        status.get("status") == "succeeded",
+        f"evaluation {job_id} ended as {status.get('status')!r} at stage {status.get('stage')!r} "
+        f"({status.get('safe_error_code')}); is a worker running against the same database?",
+    )
+    bundle_hash = str(status.get("bundle_hash"))
+    passed.append(
+        f"worker completed {job_id}: verdict {status.get('verdict')}, bundle {bundle_hash[:12]}, "
+        f"policy {status.get('policy_source')}"
+    )
+
+    replay = client.get(f"/api/evaluations/{job_id}/replay")
+    check(replay.status == 200, f"replay of the new evaluation gave HTTP {replay.status}")
+    outcome = replay.json()
+    check(
+        outcome.get("match") is True and outcome.get("refused") is False,
+        f"replay of new bundle {bundle_hash[:12]} did not match: {outcome.get('message')}",
+    )
+    passed.append(f"replay of new bundle {bundle_hash} reproduces verdict {status.get('verdict')}")
+    return passed
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("url", help="base URL, e.g. http://127.0.0.1:8000")
@@ -155,6 +226,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--commit", dest="expect_commit", help="expected /health commit")
     parser.add_argument("--attempts", type=int, default=30, help="/health polls before giving up")
     parser.add_argument("--delay", type=float, default=2.0, help="seconds between polls")
+    parser.add_argument(
+        "--evaluate", type=int, metavar="PR", help="also run a fresh evaluation of this PR"
+    )
+    parser.add_argument(
+        "--fixture-project",
+        action="store_true",
+        help="select the recorded SBX/sandbox project first (service in fixture mode)",
+    )
+    parser.add_argument(
+        "--job-timeout", type=float, default=300.0, help="seconds to wait for the worker"
+    )
     args = parser.parse_args(argv)
 
     client = Client(
@@ -165,6 +247,14 @@ def main(argv: list[str] | None = None) -> int:
     try:
         for line in run(client, args.expect_version, args.expect_commit, args.attempts, args.delay):
             print(f"PASS  {line}")
+        if args.evaluate is not None:
+            for line in evaluate(
+                client,
+                args.evaluate,
+                fixture_project=args.fixture_project,
+                timeout=args.job_timeout,
+            ):
+                print(f"PASS  {line}")
     except (SmokeError, urllib.error.URLError, OSError, ValueError) as e:
         print(f"FAIL  {e}")
         return 1

@@ -73,14 +73,15 @@ def test_ac2_changelog_follows_every_page_in_order(client: JiraClient) -> None:
 
 
 @respx.mock
-def test_ac2_empty_page_stops_paging(client: JiraClient) -> None:
+def test_ac2_empty_page_before_reported_total_is_rejected(client: JiraClient) -> None:
     route = respx.get(f"{API}/group/member")
     route.side_effect = [
         httpx.Response(200, json=page([{"accountId": "user-01"}], 0, False)),
         httpx.Response(200, json=page([], 1, False)),
     ]
 
-    assert client.group_members("approvers") == {"user-01"}
+    with pytest.raises(CollectionError, match="incomplete paginated response"):
+        client.group_members("approvers")
     assert route.calls.last.request.url.params["groupname"] == "approvers"
 
 
@@ -98,6 +99,16 @@ def test_ac2_comments_page_by_total(client: JiraClient) -> None:
 
     assert [c["id"] for c in client.fetch_comments("SBX-6")] == ["a", "b"]
     assert route.call_count == 2
+
+
+@respx.mock
+@pytest.mark.parametrize("payload", [{}, {"values": None}, {"values": ["invalid"]}])
+def test_missing_or_malformed_group_page_is_not_treated_as_empty(
+    client: JiraClient, payload: dict[str, object]
+) -> None:
+    respx.get(f"{API}/group/member").respond(200, json=payload)
+    with pytest.raises(CollectionError, match="invalid paginated response"):
+        client.group_members("approvers")
 
 
 # --- AC3: 429 with Retry-After -----------------------------------------------------------------
@@ -280,3 +291,69 @@ def test_object_where_list_expected_is_a_collection_error(client: JiraClient) ->
 
     with pytest.raises(CollectionError, match="not a list"):
         client.fetch_status_categories("SBX")
+
+
+# --- TECH-010: pagination never stops early without saying so --------------------------------
+
+
+@respx.mock
+def test_is_last_before_reported_total_is_rejected(client: JiraClient) -> None:
+    route = respx.get(f"{API}/issue/SBX-6/changelog")
+    route.side_effect = [
+        httpx.Response(200, json=page([{"id": "1"}, {"id": "2"}], 0, False)),
+        httpx.Response(200, json=page([{"id": "3"}], 2, True)),  # isLast, but total is 5
+    ]
+    with pytest.raises(CollectionError, match="incomplete paginated response: 3 of 5"):
+        client.fetch_changelog("SBX-6")
+
+
+@respx.mock
+def test_page_that_ignores_the_requested_offset_is_rejected(client: JiraClient) -> None:
+    route = respx.get(f"{API}/issue/SBX-6/changelog")
+    route.side_effect = [
+        httpx.Response(200, json=page([{"id": "1"}, {"id": "2"}], 0, False)),
+        httpx.Response(200, json=page([{"id": "1"}, {"id": "2"}], 0, False)),
+    ]
+    with pytest.raises(CollectionError, match="started at 0, expected 2"):
+        client.fetch_changelog("SBX-6")
+
+
+@respx.mock
+def test_total_that_changes_between_pages_is_rejected(client: JiraClient) -> None:
+    route = respx.get(f"{API}/issue/SBX-6/comment")
+    route.side_effect = [
+        httpx.Response(
+            200, json={"startAt": 0, "maxResults": 1, "total": 2, "comments": [{"id": "a"}]}
+        ),
+        httpx.Response(
+            200, json={"startAt": 1, "maxResults": 1, "total": 3, "comments": [{"id": "b"}]}
+        ),
+    ]
+    with pytest.raises(CollectionError, match="changed while it was being read"):
+        client.fetch_comments("SBX-6")
+
+
+@respx.mock
+def test_empty_nonterminal_page_without_total_fails_closed(client: JiraClient) -> None:
+    """The audit's REP-013 case: one history, then an empty page that says isLast=false."""
+    route = respx.get(f"{API}/issue/SBX-6/changelog")
+    route.side_effect = [
+        httpx.Response(200, json={"startAt": 0, "isLast": False, "values": [{"id": "1"}]}),
+        httpx.Response(200, json={"startAt": 1, "isLast": False, "values": []}),
+    ]
+    with pytest.raises(CollectionError, match="stalled after 1 items"):
+        client.fetch_changelog("SBX-6")
+
+
+@respx.mock
+def test_genuinely_empty_lists_still_work(client: JiraClient) -> None:
+    respx.get(f"{API}/issue/SBX-6/changelog").respond(200, json={"startAt": 0, "values": []})
+    assert client.fetch_changelog("SBX-6") == []
+    respx.get(f"{API}/issue/SBX-7/changelog").respond(
+        200, json={"startAt": 0, "isLast": False, "total": 0, "values": []}
+    )
+    assert client.fetch_changelog("SBX-7") == []
+    respx.get(f"{API}/issue/SBX-8/changelog").respond(
+        200, json={"startAt": 0, "isLast": True, "values": []}
+    )
+    assert client.fetch_changelog("SBX-8") == []

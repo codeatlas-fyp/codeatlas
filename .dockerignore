@@ -4,12 +4,17 @@
 docs
 web
 demo
-config
+# Only the example profiles, policy and identity map (no secrets) go into the image.
+config/*
+!config/*.example.*
 tools
 **/__pycache__
 .pytest_cache
 .ruff_cache
 .mypy_cache
+frontend/node_modules
+frontend/dist
+frontend/.test-build
 coverage.xml
 
 # Never bake local data or secrets into the image.
@@ -19,6 +24,8 @@ coverage.xml
 *.key
 bundles
 
-# Tests stay out; the image serves deploy/bundles (real sandbox evaluations) as demo data.
-tests
+# Include recorded fixtures required by fixture mode, but not test code or local test output.
+tests/*
+!tests/fixtures/
+!tests/fixtures/**
 deploy/bundles/README.md

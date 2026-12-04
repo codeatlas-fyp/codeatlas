@@ -82,13 +82,23 @@ until 1a lands, any branch without a `CA-<n>` name fails the old check.
   - The scope is optional (Q2).
   - A trailing ` (#n)` is allowed but not required. GitHub may add `(#<PR>)` to squash commits on
     `develop`, and those commits are checked again by the `develop → main` PR (Q3).
+- **Grandfathered history (amendment, 4 Dec 2026):** commits reachable from a commit listed in
+  `GRANDFATHERED` are not checked. It lists only `aefd533` (PR #59's merge commit on
+  `integration/fyp1-verified`), which the team merged into `develop` with its full history in
+  PR #61 instead of squashing it; 18 of its older subjects predate the rule and are not reworded,
+  because that would rewrite other members' commits. Every other non-merge commit in the range is
+  still checked, including any commit added later to that branch. A listed commit missing from
+  the clone exempts nothing. Adding a commit to the list needs the team's approval in a reviewed
+  PR.
 - **Functions:**
   - `check_branch(name: str) -> str | None`
   - `check_subject(sha: str, subject: str) -> str | None`
-  - `main(argv: list[str]) -> int`
+  - `present(commits: tuple[str, ...]) -> list[str]` (the listed commits that exist in the clone)
+  - `main(argv: list[str], grandfathered: tuple[str, ...] = GRANDFATHERED) -> int`
   - Each check returns an error message or `None`. `main` prints the errors and returns 0 or 1.
 - **Unchanged:**
-  - The git command (`git log --no-merges --format=%h %s base..head`).
+  - The git command (`git log --no-merges --format=%h %s base..head`), plus `^<sha>` for each
+    grandfathered commit present in the clone.
   - The CLI arguments and the `::error::` output.
   - The script still runs only on `pull_request` events.
 
@@ -100,6 +110,15 @@ until 1a lands, any branch without a `CA-<n>` name fails the old check.
 | K2 | forbidden | `codeatlas.api` must not import `codeatlas.collect` | §4 boundary 2 |
 | K3 | forbidden | `codeatlas.schema`, `codeatlas.analyze`, `codeatlas.bundle`, `codeatlas.evaluate`, `codeatlas.api` must not import `httpx`, `githubkit`, `pygit2` | §8 rule 2 |
 | K4 | forbidden | `codeatlas.schema` must not import any other `codeatlas` package | §4 layer 1 |
+| K5 | forbidden, direct imports only | `codeatlas.api` must not directly import `codeatlas.collect`, `httpx`, `githubkit`, `pygit2`. Indirect dependencies are permitted, and K5 does not restrict which intermediate modules they pass through (today they go through `codeatlas.integrations` and `codeatlas.jobs`, by convention, not by contract) | amendment, Dec 2026 |
+
+**Amendment (4 Dec 2026).** Since the application integration the API starts evaluations and
+checks connections, so it can no longer be collector-free. `codeatlas.api` therefore moved out of
+K2 and K3 (which still check `web` and `graph`, including indirect imports) into K5, which
+forbids direct imports only. K5 does not guarantee that every indirect dependency passes through
+`codeatlas.integrations` or `codeatlas.jobs`; that is a convention reviewers check. The routes take the provider clients from
+`codeatlas.integrations.clients`. Before this change K2 and K3 were broken on
+`integration/fyp1-verified` (aefd533), so `lint-imports` failed in CI.
 
 Some modules do not exist yet: `pipeline`, `config`, `codeatlas.web` and `collect.git`. Contracts
 name only modules that exist today, and each later step adds its module to the contracts in the
@@ -208,6 +227,11 @@ package.
 | T6 `test_ac4_clean_range_exits_zero` | AC4 |
 | T7 `test_ac4_merge_commits_ignored` | AC4; a `--no-ff` merge with a non-conventional subject is not reported |
 | T8 `test_main_without_branch_skips_branch_check` | Unchanged CLI contract: the branch argument is optional |
+| T9 `test_grandfathered_history_is_accepted` | Old non-conforming subjects merged with their history are accepted |
+| T10 `test_new_nonconforming_commit_after_grandfathered_history_fails` | A new non-conforming commit after that merge still fails |
+| T11 `test_nonconforming_commit_on_top_of_grandfathered_branch_fails` | A commit added later to the old branch is checked |
+| T12 `test_grandfathered_commit_missing_from_clone_exempts_nothing` | Fail closed when the listed commit is not in the clone |
+| T13 `test_only_the_demo_tree_is_grandfathered` | The list holds only `aefd533` |
 
 The temporary-repo tests run `git` locally and need no network. No fixtures are needed: inputs
 are strings or commits made inside the test.

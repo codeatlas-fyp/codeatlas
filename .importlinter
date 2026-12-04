@@ -25,11 +25,11 @@ forbidden_modules =
     codeatlas.logging
 
 [importlinter:contract:api-reads-bundles-only]
-name = K2: api and web do not import collect
+name = K2: web and graph do not import collect
 type = forbidden
 source_modules =
-    codeatlas.api
     codeatlas.web
+    codeatlas.graph
 forbidden_modules =
     codeatlas.collect
 
@@ -41,8 +41,8 @@ source_modules =
     codeatlas.analyze
     codeatlas.bundle
     codeatlas.evaluate
-    codeatlas.api
     codeatlas.web
+    codeatlas.graph
 forbidden_modules =
     httpx
     githubkit
@@ -65,3 +65,20 @@ forbidden_modules =
     codeatlas.pipeline
     codeatlas.config
     codeatlas.logging
+
+; Since the application integration (PRs #43-#45, Nov 2026) the API starts evaluations and
+; checks connections, so it reaches the collectors through codeatlas.integrations and
+; codeatlas.jobs. K5 keeps one boundary: no api module imports a collector or a listed network
+; library itself. It checks direct imports only. Indirect dependencies are permitted and this
+; contract does not restrict which intermediate modules they pass through.
+[importlinter:contract:api-through-integrations]
+name = K5: api does not directly import collect or httpx, githubkit, pygit2 (indirect imports not restricted)
+type = forbidden
+source_modules =
+    codeatlas.api
+forbidden_modules =
+    codeatlas.collect
+    httpx
+    githubkit
+    pygit2
+allow_indirect_imports = True

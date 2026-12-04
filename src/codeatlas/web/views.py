@@ -27,7 +27,7 @@ CASE_NAMES: dict[str, str] = {
     "C6": "Code linked to the current requirement version",
     "C7": "Changed behaviour has test evidence",
     "C8": "Priority changed only by someone with authority",
-    "C9": "Every changed function is explained by the requirement",
+    "C9": "Advisory: changed functions without a suggested requirement link",
 }
 
 VERDICT_RULES = (
@@ -112,7 +112,11 @@ def evidence_index(bundle: EvidenceBundle) -> dict[str, EvidenceChip]:
                     a.evidence_id,
                     "Jira",
                     f"{a.key} #{a.history_id}",
-                    f"approved by {who}, {fmt_time(a.at)}",
+                    (
+                        f"approved by {who}, {fmt_time(a.at)}"
+                        if a.by_approver_group
+                        else f"approval status set by {who} without authority, {fmt_time(a.at)}"
+                    ),
                     "",
                 )
         for p in facts.priority_changes:
@@ -364,10 +368,25 @@ def _in_window(at: datetime, version: RequirementVersion) -> bool:
 
 
 def _approvals_in(facts: LifecycleFacts, version: RequirementVersion) -> list[str]:
+    """Who validly approved this version: an approver-group member, and not revoked.
+
+    A move to the approval status by someone outside the approver group is not an approval.
+    It used to be counted here, so the reviewer pages showed such versions as "approved" while
+    C3 (which requires `by_approver_group`) treated them as not approved (TECH-009).
+    """
     return [
         a.actor_account_id or "Jira automation"
         for a in facts.approvals
-        if a.revoked_at is None and _in_window(a.at, version)
+        if a.revoked_at is None and a.by_approver_group and _in_window(a.at, version)
+    ]
+
+
+def _unauthorized_in(facts: LifecycleFacts, version: RequirementVersion) -> list[str]:
+    """Who moved this version to the approval status without approver authority."""
+    return [
+        a.actor_account_id or "Jira automation"
+        for a in facts.approvals
+        if a.revoked_at is None and not a.by_approver_group and _in_window(a.at, version)
     ]
 
 
@@ -414,10 +433,18 @@ def requirement_view(case: Case, key: str) -> RequirementView:
         for a in facts.approvals:
             who = _display_name(bundle, a.actor_account_id)
             group = "an approver" if a.by_approver_group else "someone outside the approver group"
-            detail = f"{who} ({group}) approved {key}."
+            if a.by_approver_group:
+                title = "Approved"
+                detail = f"{who} ({group}) approved {key}."
+            else:
+                title = "Approval status set without authority"
+                detail = (
+                    f"{who} ({group}) moved {key} to the approval status. "
+                    "This is not a valid approval."
+                )
             if a.revoked_at:
                 detail += f" Revoked {fmt_time(a.revoked_at)}."
-            raw.append((a.at, 2, "approval", "Approved", detail, "Approval", a.evidence_id))
+            raw.append((a.at, 2, "approval", title, detail, "Approval", a.evidence_id))
         for p in facts.priority_changes:
             who = _display_name(bundle, p.actor_account_id)
             authority = {True: "has authority", False: "has no authority", None: "system"}
@@ -504,7 +531,15 @@ def requirement_view(case: Case, key: str) -> RequirementView:
             )
         else:
             approved = bool(facts and _approvals_in(facts, v))
-            label = f"Version {v.version_no} · {'approved' if approved else 'not approved'}"
+            unauthorized = bool(facts and not approved and _unauthorized_in(facts, v))
+            state = (
+                "approved"
+                if approved
+                else "approval status set without authority"
+                if unauthorized
+                else "not approved"
+            )
+            label = f"Version {v.version_no} · {state}"
             bands.append(VersionBand(v.version_no, label, approved, i + 1, i + 2))
 
     rows: list[LifecycleRow] = []

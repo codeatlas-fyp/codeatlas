@@ -37,7 +37,8 @@ fix(parser): handle timezone in commit parser
 ```
 
 - Use a Conventional Commit title. CI checks commit titles
-  (see `scripts/check_commit_msgs.py`).
+  (see `scripts/check_commit_msgs.py`). Only the history merged from `aefd533` (the FYP-1 demo
+  tree, PR #61) is exempt; every new commit is checked.
 - Write the message in the imperative ("add", "fix", "remove"), not "added" or "fixes".
 - Keep the first line at 72 characters or fewer. Put details in the body after a blank line.
 - `SBX-<n>` keys belong in `codeatlas-sandbox` only, never in this repo.

@@ -18,6 +18,7 @@ from codeatlas.errors import CollectionError, SourceUnavailable
 
 SOURCE = "jira"
 PAGE_SIZE = 100
+MAX_PAGES = 1000
 BACKOFF_BASE_SECONDS = 2.0
 _KEY = re.compile(r"[A-Z][A-Z0-9_]*-\d+")
 _PROJECT = re.compile(r"[A-Z][A-Z0-9_]*")
@@ -91,6 +92,14 @@ class JiraClient:
         """The issue with all fields; rich text stays ADF."""
         return self._get(f"/issue/{_checked(key)}", {"fields": "*all"})
 
+    def current_user(self) -> dict[str, Any]:
+        """Validate the configured account and return its non-secret profile metadata."""
+        return self._get("/myself", {})
+
+    def projects(self) -> list[dict[str, Any]]:
+        """List projects visible to this account, using Jira's paginated project search."""
+        return list(self._pages("/project/search", {}, "values"))
+
     def fetch_changelog(self, key: str) -> list[dict[str, Any]]:
         """Every changelog history, all pages, in server order (oldest first)."""
         return list(self._pages(f"/issue/{_checked(key)}/changelog", {}, "values"))
@@ -119,17 +128,71 @@ class JiraClient:
         return {str(member["accountId"]) for member in members if "accountId" in member}
 
     def _pages(self, path: str, params: dict[str, Any], key: str) -> Iterator[dict[str, Any]]:
+        """Every item of a Jira offset-paginated list, or a `CollectionError`.
+
+        A list that stops early would silently drop history (TECH-010), so every page is
+        checked: Jira must answer the offset that was asked for, the reported `total` must not
+        change between pages, and paging may only end when `isLast` is true, a page is empty,
+        or `total` items were read. An empty page that says `isLast: false` cannot advance and
+        fails collection; so does a list that ends with fewer than `total` items.
+        """
         start = 0
-        while True:
+        expected_total: int | None = None
+        for _ in range(MAX_PAGES):
             page = self._get(path, {**params, "startAt": start, "maxResults": PAGE_SIZE})
-            values = page.get(key) or []
+            values = page.get(key)
+            if not isinstance(values, list) or any(not isinstance(item, dict) for item in values):
+                raise CollectionError(
+                    SOURCE, status=200, retryable=False, detail="invalid paginated response"
+                )
+            answered = page.get("startAt")
+            if isinstance(answered, int) and answered != start:
+                raise CollectionError(
+                    SOURCE,
+                    status=200,
+                    retryable=False,
+                    detail=f"paginated response started at {answered}, expected {start}",
+                )
+            total = page.get("total")
+            if isinstance(total, int):
+                if expected_total is not None and total != expected_total:
+                    raise CollectionError(
+                        SOURCE,
+                        status=200,
+                        retryable=False,
+                        detail="paginated list changed while it was being read",
+                    )
+                expected_total = total
+            if (
+                not values
+                and page.get("isLast") is False
+                and expected_total is None  # with a total, the check after the loop applies
+            ):
+                # Jira says more items follow but sent none, so paging cannot advance: the
+                # list read so far may be partial, never treat it as complete (TECH-010).
+                raise CollectionError(
+                    SOURCE,
+                    status=200,
+                    retryable=False,
+                    detail=f"paginated response stalled after {start} items (isLast is false)",
+                )
             yield from values
             start += len(values)
-            total = page.get("total")
             if page.get("isLast") is True or not values:
-                return
-            if isinstance(total, int) and start >= total:
-                return
+                break
+            if expected_total is not None and start >= expected_total:
+                break
+        else:
+            raise CollectionError(
+                SOURCE, status=None, retryable=False, detail="pagination limit exceeded"
+            )
+        if expected_total is not None and start < expected_total:
+            raise CollectionError(
+                SOURCE,
+                status=200,
+                retryable=False,
+                detail=f"incomplete paginated response: {start} of {expected_total} items",
+            )
 
     def _get(self, path: str, params: dict[str, Any]) -> dict[str, Any]:
         data = self._request(path, params)

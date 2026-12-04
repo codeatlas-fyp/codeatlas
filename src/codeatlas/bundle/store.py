@@ -5,6 +5,9 @@
 """
 
 import os
+import re
+import shutil
+import tempfile
 from pathlib import Path
 
 from pydantic import ValidationError
@@ -19,10 +22,14 @@ VERDICT_FILE = "verdict.json"
 
 
 def _write_atomically(path: Path, data: bytes) -> None:
-    """Write to a temporary file, then rename: a crash never leaves a half-written file."""
-    tmp = path.with_name(path.name + ".tmp")
+    """Use a unique sibling temp file so concurrent writers cannot collide."""
+    descriptor, name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+    tmp = Path(name)
     try:
-        tmp.write_bytes(data)
+        with os.fdopen(descriptor, "wb") as output:
+            output.write(data)
+            output.flush()
+            os.fsync(output.fileno())
         os.replace(tmp, path)
     finally:
         tmp.unlink(missing_ok=True)
@@ -48,6 +55,12 @@ class BundleStore:
         folder.mkdir(parents=True, exist_ok=True)
         _write_atomically(folder / BUNDLE_FILE, data)
         return hash_
+
+    def discard(self, bundle_hash: str) -> None:
+        """Remove a stored bundle that was never published (its job could not be completed)."""
+        if not re.fullmatch(r"[0-9a-f]{64}", bundle_hash):
+            raise ValueError("not a bundle hash")
+        shutil.rmtree(self.folder(bundle_hash), ignore_errors=True)
 
     def save_verdict(self, verdict: Verdict) -> None:
         folder = self.folder(verdict.bundle_hash)

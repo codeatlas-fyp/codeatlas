@@ -18,21 +18,28 @@ Either way the Jira stages are the same, and nothing is stored unless collection
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any, Protocol
 
 from codeatlas import __version__
+from codeatlas.analyze import calls as calls_analysis
 from codeatlas.analyze import code as code_analysis
 from codeatlas.analyze import criteria as criteria_analysis
 from codeatlas.analyze import governance as governance_analysis
 from codeatlas.analyze import keys as keys_analysis
-from codeatlas.analyze import semantic as semantic_analysis
+from codeatlas.analyze import semantic_run as semantic_run_analysis
 from codeatlas.analyze.lifecycle import JiraHistory, LifecycleContext, TextForms, reconstruct
 from codeatlas.bundle.hashing import effective_policy_hash, sha256_hex, verdict_hash
 from codeatlas.bundle.store import BundleStore, load_bundle
-from codeatlas.collect.git.repo import DiffHunk
+from codeatlas.collect.git.repo import DiffHunk, FileDelta
 from codeatlas.collect.jira.adf import adf_to_text, wiki_to_text
 from codeatlas.config import ChangeFile
-from codeatlas.errors import CollectionError, ConfigError, EvidenceValidationError
+from codeatlas.errors import (
+    CollectionError,
+    ConfigError,
+    EvidenceValidationError,
+    HistoricalCutoffUnavailable,
+)
 from codeatlas.evaluate.links import bundle_links
 from codeatlas.evaluate.rules import default_rules, ruleset_version
 from codeatlas.evaluate.rules.base import NOTE_APPROVERS_UNKNOWN, Rule
@@ -40,6 +47,7 @@ from codeatlas.evaluate.verdict import decide, run_rules
 from codeatlas.logging import EventLog
 from codeatlas.schema import (
     ChangedEntity,
+    ChangedFile,
     ChangeEvent,
     ChangeRef,
     CodeEdge,
@@ -56,6 +64,7 @@ from codeatlas.schema import (
     ResolvedPerson,
     Review,
     SemanticCandidate,
+    SemanticRunSummary,
     TraceLink,
     Verdict,
     WorkItemRef,
@@ -66,7 +75,7 @@ from codeatlas.schema import (
 NOTE_NOT_COLLECTED = "governance, reviews, code and semantic evidence not collected (steps 9-13)"
 TEXT_FORMS = TextForms(current=adf_to_text, history=wiki_to_text)
 
-CODEOWNERS_PATHS = ("CODEOWNERS", ".github/CODEOWNERS", "docs/CODEOWNERS")
+CODEOWNERS_PATHS = (".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS")
 ADR_FOLDER = "docs/adr"
 POLICY_PATH = ".codeatlas/policy.yaml"
 REVIEW_STATES = frozenset({"APPROVED", "CHANGES_REQUESTED", "COMMENTED", "DISMISSED"})
@@ -88,6 +97,7 @@ class GitSource(Protocol):
     """Read-only local-clone access; `collect.git.LocalRepo` satisfies it."""
 
     def merge_base(self, base_ref: str, head_sha: str) -> str: ...
+    def diff_files(self, base_sha: str, head_sha: str) -> list[FileDelta]: ...
     def diff_hunks(
         self, base_sha: str, head_sha: str, *, context_lines: int = 3
     ) -> list[DiffHunk]: ...
@@ -118,9 +128,15 @@ class CollectRequest:
     run_id: str
     collected_at: datetime
     notes: list[str] = field(default_factory=list)
+    # CA-02: folder that keeps embedding vectors between runs, so a repository is embedded
+    # once, not on every collect. None: no cache (vectors are computed every time).
+    embedding_cache_dir: Path | None = None
     target: PullRequestTarget | None = None
-    embedding_model: str | None = None  # None: the semantic module's pinned default
+    embedding_model: str | None = None  # ignored since CA-02: models come from model_registry
     bm25_only: bool = False  # skip the embedding model (offline runs and tests)
+    policy_source: str | None = None
+    require_unchanged_jira: bool = False
+    identity_map_source: str | None = None
 
 
 def evaluate_bundle(
@@ -135,7 +151,18 @@ def evaluate_bundle(
     replay always see the same links. A rule that raises is a bug: no verdict is produced and the
     error has exit code 4.
     """
-    chosen = tuple(default_rules() if rules is None else rules)
+    chosen = tuple(
+        default_rules(
+            legacy_c5="pr_author_login" not in bundle.model_fields_set,
+            complete_file_inventory="changed_files" in bundle.model_fields_set,
+            semantic_run=bundle.semantic_run is not None,
+            advisory_c9=bundle.c9_rule_version == "3",
+            labelled_c9=bundle.c9_rule_version == "4",
+            frozen_cutoff=bundle.frozen_jira_cutoff is not None,
+        )
+        if rules is None
+        else rules
+    )
     try:
         trace = bundle_links(bundle) if links is None else links
         results = run_rules(chosen, bundle, trace)
@@ -181,6 +208,8 @@ class _Change:
     commits: list[Commit]
     reviews: list[Review] = field(default_factory=list)
     raw_commits: list[dict[str, Any]] = field(default_factory=list)
+    pr_author_login: str | None = None
+    collection_notes: list[str] = field(default_factory=list)
 
 
 def _from_change_file(change: ChangeFile, label: str, at: datetime) -> _Change:
@@ -299,13 +328,20 @@ def _from_pull_request(
         )
 
     reviews: list[Review] = []
+    excluded_future_reviews = False
     for raw in raw_reviews:
         state = raw.get("state")
         login = _text(raw, "user", "login")
         commit_id = raw.get("commit_id")
-        if state not in REVIEW_STATES or login is None or not isinstance(commit_id, str):
+        if state not in REVIEW_STATES or login is None:
             continue  # PENDING (unsubmitted) reviews and deleted users carry no decision
+        if commit_id is not None and not isinstance(commit_id, str):
+            continue  # a review without a commit is kept (commit unknown); a malformed one is not
         review_id = raw.get("id")
+        submitted_at = _timestamp(_text(raw, "submitted_at"), f"review {review_id}")
+        if submitted_at > at:
+            excluded_future_reviews = True
+            continue
         reviews.append(
             Review(
                 evidence_id=f"github:review:{number}:{review_id}",
@@ -316,7 +352,7 @@ def _from_pull_request(
                 reviewer_login=login,
                 state=state,
                 commit_id=commit_id,
-                submitted_at=_timestamp(_text(raw, "submitted_at"), f"review {review_id}"),
+                submitted_at=submitted_at,
             )
         )
 
@@ -340,6 +376,20 @@ def _from_pull_request(
         commits=commits,
         reviews=reviews,
         raw_commits=raw_commits,
+        pr_author_login=_text(pr, "user", "login"),
+        collection_notes=(
+            ["Reviews submitted after the evaluation cutoff were excluded."]
+            if excluded_future_reviews
+            else []
+        )
+        + (
+            [
+                f"{unknown} review(s) have no recorded commit; "
+                "they never count as approval of the head"
+            ]
+            if (unknown := sum(review.commit_id is None for review in reviews))
+            else []
+        ),
     )
 
 
@@ -351,7 +401,12 @@ def _decode(data: bytes | None) -> str | None:
 
 
 def _governance(
-    change: ChangeRef, hunks: list[DiffHunk], git: GitSource, policy: Policy, at: datetime
+    change: ChangeRef,
+    hunks: list[DiffHunk],
+    git: GitSource,
+    policy: Policy,
+    at: datetime,
+    file_deltas: list[FileDelta] | None = None,
 ) -> tuple[GovernanceSnapshot, list[GovernanceChange], list[str]]:
     """CODEOWNERS, ADRs and the policy file at the base commit; governance files in the diff."""
     notes: list[str] = []
@@ -382,7 +437,15 @@ def _governance(
         retrieved_at=at,
         codeowners_path=codeowners_path,
     )
-    changed_files = sorted({(h.file_path, h.change_type) for h in hunks})
+    changed_files: list[tuple[str, str]] = []
+    if file_deltas is not None:
+        for delta in file_deltas:
+            for maybe_path in (delta.old_path, delta.new_path):
+                if maybe_path is not None:
+                    changed_files.append((maybe_path, delta.change_type))
+    else:
+        changed_files = [(h.file_path, h.change_type) for h in hunks]
+    changed_files = sorted(set(changed_files))
     changes = governance_analysis.governance_changes_in_diff(
         changed_files=changed_files, policy=policy, retrieved_at=at
     )
@@ -400,6 +463,96 @@ def _commits_by_file(commits: list[Commit], git: GitSource) -> dict[str, list[st
         for path in sorted({h.file_path for h in hunks}):
             touched.setdefault(path, []).append(commit.sha)
     return touched
+
+
+def _commits_by_entity(commits: list[Commit], git: GitSource) -> dict[tuple[str, str], list[str]]:
+    """(file, entity id) -> SHAs of the PR commits whose own diff changed that entity.
+
+    Each commit is diffed against its first parent with no context lines, and every hunk is
+    mapped to the entity it falls in, on the parent side (lines removed) and on the commit
+    side (lines added). Before this, every commit that touched a file was attributed to every
+    changed function in it, so a keyed commit to one function could "explain" an unkeyed
+    change to another function in the same file and hide a C9 finding (TECH-001, CA-21).
+    """
+    touched: dict[tuple[str, str], list[str]] = {}
+    parsed: dict[tuple[str, str], tuple[list[CodeEntity], list[str]] | None] = {}
+
+    def entities_at(sha: str, path: str) -> tuple[list[CodeEntity], list[str]] | None:
+        if (sha, path) not in parsed:
+            source = git.file_bytes(sha, path)
+            if source is None:
+                parsed[(sha, path)] = None
+            else:
+                lines = source.decode("utf-8", errors="replace").splitlines()
+                parsed[(sha, path)] = (
+                    code_analysis.extract_entities(file_path=path, source=source),
+                    lines,
+                )
+        return parsed[(sha, path)]
+
+    for commit in sorted(commits, key=lambda c: (c.committed_at, c.sha)):
+        parent = f"{commit.sha}^"
+        try:
+            hunks = git.diff_hunks(parent, commit.sha, context_lines=0)
+        except (KeyError, ValueError):
+            continue  # root commit, or a commit missing from the clone
+        hit: set[tuple[str, str]] = set()
+        for hunk in hunks:
+            if not hunk.file_path.endswith(".py"):
+                continue
+            sides = []
+            if hunk.old_lines > 0 or hunk.change_type == "deleted":
+                sides.append((parent, hunk.old_start, hunk.old_lines))
+            if hunk.new_lines > 0 and hunk.change_type != "deleted":
+                sides.append((commit.sha, hunk.new_start, hunk.new_lines))
+            if not sides:  # a pure deletion: map the point where the text was, on the new side
+                sides.append((commit.sha, hunk.new_start, 0))
+            for sha, start, count in sides:
+                try:
+                    found = entities_at(sha, hunk.file_path)
+                except (KeyError, ValueError):
+                    found = None
+                if found is None:
+                    continue
+                file_entities, lines = found
+                first = max(start, 1)
+                last = first + max(count, 1) - 1
+                while first < last and first <= len(lines) and not lines[first - 1].strip():
+                    first += 1
+                while last > first and last <= len(lines) and not lines[last - 1].strip():
+                    last -= 1
+                for part in _split_by_entity((first, last), file_entities):
+                    for mapped in code_analysis.map_hunks_to_entities(
+                        file_path=hunk.file_path,
+                        entities=file_entities,
+                        hunk_lines=[part],
+                        change_type="modified",
+                        commit_shas=[],
+                        retrieved_at=commit.committed_at,
+                    ):
+                        if mapped.entity_id is not None:
+                            hit.add((hunk.file_path, mapped.entity_id))
+        for key in sorted(hit):
+            touched.setdefault(key, []).append(commit.sha)
+    return touched
+
+
+def _attribution_notes(changed: list[ChangedEntity], commits: list[Commit]) -> list[str]:
+    """Say which changed functions have no commit attributed (TECH-001: unresolved, not guessed)."""
+    if not commits:
+        return []
+    unresolved = sorted(
+        {ce.entity_id for ce in changed if ce.entity_id is not None and not ce.commit_shas}
+    )
+    if not unresolved:
+        return []
+    shown = ", ".join(unresolved[:5]) + (
+        f" (+{len(unresolved) - 5} more)" if len(unresolved) > 5 else ""
+    )
+    return [
+        f"commit attribution unresolved for {len(unresolved)} changed function(s): no PR "
+        f"commit's own diff maps to them, so no commit explains them: {shown}"
+    ]
 
 
 def _hunk_range(hunk: DiffHunk, lines: list[str]) -> tuple[int, int]:
@@ -448,8 +601,11 @@ def _split_by_entity(span: tuple[int, int], entities: list[CodeEntity]) -> list[
 
 def _code(
     change: ChangeRef, hunks: list[DiffHunk], commits: list[Commit], git: GitSource, at: datetime
-) -> tuple[list[CodeEntity], list[ChangedEntity], list[CodeEdge]]:
-    """Entities of every Python file at head, the entity each hunk falls in, and imports.
+) -> tuple[list[CodeEntity], list[ChangedEntity], list[CodeEdge], dict[str, bytes]]:
+    """Entities of every Python file at head, the entity each hunk falls in, imports and calls.
+
+    The last item is the text of every file read at head (deleted files, read at the merge
+    base, are left out): the semantic corpus is built from it.
 
     The whole repository is parsed (not just the changed files) so that semantic ranking picks
     the top candidates out of all the code; ranking only the changed files would put every
@@ -460,14 +616,18 @@ def _code(
         if hunk.file_path.endswith(".py"):
             by_file.setdefault(hunk.file_path, []).append(hunk)
     touched = _commits_by_file(commits, git)
+    touched_entities = _commits_by_entity(commits, git)
     all_shas = [c.sha for c in commits]
 
     entities: list[CodeEntity] = []
     changed: list[ChangedEntity] = []
     sources: dict[str, bytes] = {}
+    deleted_files: set[str] = set()
     for path in sorted(by_file):
         file_hunks = by_file[path]
         deleted = all(h.change_type == "deleted" for h in file_hunks)
+        if deleted:
+            deleted_files.add(path)
         sha = change.merge_base_sha if deleted else change.head_sha
         source = git.file_bytes(sha, path)
         if source is None:
@@ -476,8 +636,9 @@ def _code(
         text_lines = source.decode("utf-8", errors="replace").splitlines()
         file_entities = code_analysis.extract_entities(file_path=path, source=source)
         entities += file_entities
+        file_shas = touched.get(path, all_shas)
         for change_type in sorted({h.change_type for h in file_hunks}):
-            changed += code_analysis.map_hunks_to_entities(
+            mapped = code_analysis.map_hunks_to_entities(
                 file_path=path,
                 entities=file_entities,
                 hunk_lines=[
@@ -487,9 +648,22 @@ def _code(
                     for part in _split_by_entity(_hunk_range(h, text_lines), file_entities)
                 ],
                 change_type=change_type,
-                commit_shas=touched.get(path, all_shas),
+                commit_shas=file_shas,
                 retrieved_at=at,
             )
+            # Attribute each changed function only to the commits that changed that function.
+            # When no commit's own diff maps to it (a commit missing from the clone, a function
+            # renamed between commits), its attribution is unresolved: it carries no commits,
+            # never the file's commits, so a keyed neighbour cannot explain it (TECH-001).
+            # Hunks outside any function keep the file's commits.
+            changed += [
+                item.model_copy(
+                    update={"commit_shas": list(touched_entities.get((path, item.entity_id), []))}
+                )
+                if item.entity_id is not None
+                else item
+                for item in mapped
+            ]
     for path in git.list_files(change.head_sha):
         if not path.endswith(".py") or path in sources:
             continue
@@ -500,7 +674,15 @@ def _code(
         entities += code_analysis.extract_entities(file_path=path, source=source)
     entities.sort(key=lambda e: (e.file, e.start_line, e.entity_id))
     edges = code_analysis.build_import_graph(entities=entities, file_sources=sources)
-    return entities, changed, edges
+    try:
+        code_analysis._parser()
+    except ImportError as error:
+        raise CollectionError(
+            "calls", status=None, retryable=False, detail="CALLS parser is unavailable"
+        ) from error
+    edges += calls_analysis.build_call_graph(entities=entities, file_sources=sources)
+    head_sources = {path: text for path, text in sources.items() if path not in deleted_files}
+    return entities, changed, edges, head_sources
 
 
 def _latest_versions(versions: list[RequirementVersion]) -> list[RequirementVersion]:
@@ -574,10 +756,14 @@ def collect_bundle(
             notes.append(NOTE_NOT_COLLECTED)
         else:
             raise ConfigError("give either a change file or a pull request to collect")
+        notes.extend(change.collection_notes)
 
     events: list[ChangeEvent] = []
     versions: list[RequirementVersion] = []
     lifecycle: list[LifecycleFacts] = []
+    frozen_cutoff: dict[str, dict[str, Any]] | None = (
+        {} if getattr(source, "contract_v4", False) else None
+    )
     keys = sorted({item.key for item in change.work_items})
     if request.target is not None and not keys:
         notes.append("no work-item key found in the branch, PR title, PR body or commits")
@@ -588,6 +774,18 @@ def collect_bundle(
         authorities = _members(source, authority.group, authority.account_ids, notes)
         categories: dict[str, dict[str, str]] = {}
         for key in keys:
+            if frozen_cutoff is not None:
+                read_cutoff = getattr(source, "fetch_cutoff_snapshot", None)
+                if not callable(read_cutoff):
+                    raise ConfigError("Frozen cutoff adapter is unavailable.")
+                frozen_cutoff[key] = read_cutoff(key)
+                notes.append(
+                    f"{key}: cutoff text and state are snapshots; lifecycle history is incomplete"
+                )
+                notes.append(
+                    f"{key}: semantic ranking unavailable without a historical version identity"
+                )
+                continue
             try:
                 issue = source.fetch_issue(key)
             except CollectionError as error:
@@ -600,7 +798,22 @@ def collect_bundle(
                 categories[project] = source.fetch_status_categories(project)
             if approvers is None:
                 notes.append(f"{NOTE_APPROVERS_UNKNOWN}{key}")
-            history = JiraHistory(issue=issue, changelog=source.fetch_changelog(key))
+            changelog = source.fetch_changelog(key)
+            if request.require_unchanged_jira:
+                try:
+                    updated = _text(issue, "fields", "updated")
+                    if updated is None or _timestamp(updated, "Jira issue") > at:
+                        raise HistoricalCutoffUnavailable()
+                    if any(
+                        _timestamp(_text(entry, "created"), "Jira history") > at
+                        for entry in changelog
+                    ):
+                        raise HistoricalCutoffUnavailable()
+                except CollectionError as error:
+                    if isinstance(error, HistoricalCutoffUnavailable):
+                        raise
+                    raise HistoricalCutoffUnavailable() from error
+            history = JiraHistory(issue=issue, changelog=changelog)
             context = LifecycleContext(
                 policy=request.policy,
                 approvers=approvers or frozenset(),
@@ -637,6 +850,9 @@ def collect_bundle(
     criteria: list[Criterion] = []
     candidates: list[SemanticCandidate] = []
     model_ids: list[str] = []
+    model_file_hashes: dict[str, str] = {}
+    semantic_run: SemanticRunSummary | None = None
+    changed_files: list[ChangedFile] | None = None
     people: list[ResolvedPerson] = []
 
     if request.target is not None and sources is not None:
@@ -645,50 +861,67 @@ def collect_bundle(
             "keys": keys_analysis.EXTRACTOR_VERSION,
             "governance": governance_analysis.EXTRACTOR_VERSION,
             "code": code_analysis.EXTRACTOR_VERSION,
+            "calls": calls_analysis.EXTRACTOR_VERSION,
             "criteria": criteria_analysis.EXTRACTOR_VERSION,
-            "semantic": semantic_analysis.EXTRACTOR_VERSION,
+            "semantic": semantic_run_analysis.EXTRACTOR_VERSION,
         }
         with log.stage("diff"):
+            file_deltas = sources.git.diff_files(change.ref.merge_base_sha, change.ref.head_sha)
+            changed_files = [ChangedFile(**vars(delta)) for delta in file_deltas]
             hunks = sources.git.diff_hunks(
                 change.ref.merge_base_sha, change.ref.head_sha, context_lines=0
             )
         with log.stage("governance"):
             governance, governance_changes, governance_notes = _governance(
-                change.ref, hunks, sources.git, request.policy, at
+                change.ref, hunks, sources.git, request.policy, at, file_deltas
             )
             notes += governance_notes
         with log.stage("code"):
-            entities, changed, edges = _code(change.ref, hunks, change.commits, sources.git, at)
+            entities, changed, edges, head_sources = _code(
+                change.ref, hunks, change.commits, sources.git, at
+            )
+            notes += _attribution_notes(changed, change.commits)
         with log.stage("criteria"):
             criteria = _criteria(versions)
             if keys and not criteria:
                 notes.append("no acceptance criteria found in the linked requirements")
         with log.stage("semantic"):
-            ranked = semantic_analysis.rank_candidates(
+            run = semantic_run_analysis.run_semantic(
                 criteria=criteria,
                 entities=entities,
+                file_sources=head_sources,
+                pinned_sha=change.ref.head_sha,
                 top_k=request.policy.semantic.top_k,
-                model_name=request.embedding_model or semantic_analysis.DEFAULT_MODEL,
                 bm25_only=request.bm25_only,
+                cache_root=request.embedding_cache_dir,
             )
-            candidates = ranked.candidates
-            if candidates:
-                model_ids = [ranked.model_id]
+            candidates = run.candidates
+            model_ids = run.model_ids
+            model_file_hashes = run.model_file_hashes
+            semantic_run = run.summary if criteria else None
+            notes += [
+                f"semantic ranker {ranker.name} {ranker.state}: {ranker.reason}"
+                for ranker in run.summary.rankers
+                if ranker.state != "ok"
+            ]
         people = _people(change.commits, change.reviews, request.identity_map)
 
     with log.stage("freeze"):
         return EvidenceBundle(
             schema_version="0",
             change=change.ref,
+            pr_author_login=change.pr_author_login,
             codeatlas_version=__version__,
             collected_at=at,
             run_id=request.run_id,
             extractor_versions=extractor_versions,
             model_ids=model_ids,
-            model_file_hashes={},
+            model_file_hashes=model_file_hashes,
             policy=request.policy,
             effective_policy_hash=effective_policy_hash(request.policy),
+            policy_source=request.policy_source,
             identity_map=request.identity_map,
+            identity_map_source=request.identity_map_source,
             work_items=change.work_items,
             change_events=events,
             versions=versions,
@@ -704,6 +937,10 @@ def collect_bundle(
             criteria=criteria,
             candidates=candidates,
             collection_notes=sorted(set(notes)),
+            changed_files=changed_files,
+            semantic_run=semantic_run,
+            c9_rule_version="4",
+            frozen_jira_cutoff=frozen_cutoff,
         )
 
 
