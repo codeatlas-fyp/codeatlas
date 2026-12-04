@@ -204,10 +204,12 @@ class GitHubClient:
         while next_path is not None and pages < MAX_PAGES:
             resp = self._paged_response(next_path)
             if resp.status_code >= 400:
+                # A page whose retries ran out on 429 or a gateway error is a temporary failure
+                # like the same error on a single request; other errors are final (TECH-019).
                 raise CollectionError(
                     source="github",
                     status=resp.status_code,
-                    retryable=False,
+                    retryable=resp.status_code in (429, 502, 503, 504),
                     detail=f"GET {next_path} -> {resp.status_code}",
                 )
             page = resp.json()

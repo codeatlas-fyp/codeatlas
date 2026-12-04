@@ -185,4 +185,35 @@ def test_429_retry_exhaustion_on_a_later_page_returns_no_partial_list(monkeypatc
     with _client() as client, pytest.raises(CollectionError) as exc:
         client.commits("x/y", 1)
     assert exc.value.status == 429
+    assert exc.value.retryable is True  # temporary: the caller may retry the whole collection
     assert waits == [1.0, 2.0, 4.0]
+
+
+@respx.mock
+def test_paged_retry_after_is_respected_and_503_exhaustion_is_retryable(monkeypatch) -> None:
+    from codeatlas.collect.github import client as client_module
+
+    waits: list[float] = []
+    monkeypatch.setattr(client_module, "_sleep", waits.append)
+    respx.get("https://api.github.com/repos/x/y/pulls/1/reviews").mock(
+        side_effect=[Response(429, headers={"Retry-After": "3"}), Response(200, json=[])]
+    )
+    respx.get("https://api.github.com/repos/x/y/pulls/1/commits").mock(return_value=Response(503))
+    with _client() as client:
+        assert client.reviews("x/y", 1) == []
+        assert waits == [3.0]  # the server's valid delay, not the fallback
+        with pytest.raises(CollectionError) as exc:
+            client.commits("x/y", 1)
+    assert exc.value.status == 503 and exc.value.retryable is True
+    assert waits[1:] == [1.0, 2.0, 4.0]
+
+
+@respx.mock
+def test_paged_404_is_not_retryable(monkeypatch) -> None:
+    from codeatlas.collect.github import client as client_module
+
+    monkeypatch.setattr(client_module, "_sleep", lambda _s: None)
+    respx.get("https://api.github.com/repos/x/y/pulls/1/commits").mock(return_value=Response(404))
+    with _client() as client, pytest.raises(CollectionError) as exc:
+        client.commits("x/y", 1)
+    assert exc.value.status == 404 and exc.value.retryable is False
