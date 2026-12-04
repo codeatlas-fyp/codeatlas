@@ -189,9 +189,10 @@ class GitHubClient:
     def _get_paged(self, path: str) -> list[dict[str, Any]]:
         """Follow `Link: rel=next` until exhausted."""
         results: list[dict[str, Any]] = []
-        next_path: str | None = path
-        if "per_page=" not in next_path:
-            next_path += ("&" if "?" in next_path else "?") + f"per_page={PER_PAGE}"
+        first = path
+        if "per_page=" not in first:
+            first += ("&" if "?" in first else "?") + f"per_page={PER_PAGE}"
+        next_path: str | None = first
         pages = 0
         while next_path is not None and pages < MAX_PAGES:
             resp = self._paged_response(next_path)
