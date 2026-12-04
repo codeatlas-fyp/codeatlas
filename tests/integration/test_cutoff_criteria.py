@@ -159,7 +159,7 @@ def _unvalidated(tmp_path: Path) -> dict[str, Any]:
 @pytest.mark.parametrize(
     ("make", "reason"),
     [
-        (_unvalidated, "cutoff text was not validated by the frozen loader"),
+        (_unvalidated, "malformed snapshot (text is not a string)"),
         (lambda p: snapshot(p, "SBX-4", text=""), "cutoff text is empty"),
         (
             lambda p: snapshot(p, "SBX-4", status="created_text_only"),
@@ -245,3 +245,39 @@ def test_real_v4_loader_end_to_end(frozen_case: tuple[Path, Path], tmp_path: Pat
     assert all(checks[case] == "INSUFFICIENT_EVIDENCE" for case in LIFECYCLE_RULES)
     assert {r.case: r.outcome for r in verdict.results} == checks
     assert replay(store / bundle_hash, evaluate_bundle).match
+
+
+@pytest.mark.parametrize(
+    ("change", "reason"),
+    [
+        ({"text_sha256": "0" * 64}, "malformed snapshot (text_sha256 does not match the text)"),
+        ({"text": 42}, "malformed snapshot (text is not a string)"),
+        ({"text_status": 3}, "malformed snapshot (text_status is not a string)"),
+        ({"cutoff": None}, "malformed snapshot (cutoff is missing)"),
+        ({"cutoff": "2026-10-12T12:00:00"}, "malformed snapshot (cutoff has no timezone)"),
+        ({"cutoff": "yesterday"}, "malformed snapshot (cutoff cannot be parsed)"),
+        ({"key": None}, "malformed snapshot (cutoff snapshot has no key)"),
+        ({"key": "SBX-99"}, "malformed snapshot (snapshot key is SBX-99)"),
+    ],
+    ids=[
+        "hash_mismatch",
+        "text_not_str",
+        "status_not_str",
+        "missing_cutoff",
+        "naive_cutoff",
+        "garbled_cutoff",
+        "missing_key",
+        "wrong_key",
+    ],
+)
+def test_malformed_snapshot_costs_only_its_key(
+    sandbox: dict[str, str], tmp_path: Path, change: dict[str, Any], reason: str
+) -> None:
+    snapshots = {
+        "SBX-4": snapshot(tmp_path / "a", "SBX-4") | change,
+        "SBX-7": snapshot(tmp_path / "b", "SBX-7"),
+    }
+    bundle = _collect(sandbox, snapshots, key_text="SBX-4 SBX-7")  # the run completes
+    assert {c.key for c in bundle.criteria} == {"SBX-7"}
+    assert f"SBX-4: no criteria from the cutoff snapshot: {reason}" in bundle.collection_notes
+    _assert_no_requirement_history(bundle)

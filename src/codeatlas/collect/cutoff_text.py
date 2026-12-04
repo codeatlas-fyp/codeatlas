@@ -58,10 +58,13 @@ class CutoffRequirementText:
     provenance: str
     validated: bool
     timeline_complete: Literal[False] = False
+    invalid_reason: str | None = None  # why the snapshot could not be used (validated=False)
 
     def __post_init__(self) -> None:
         if self.timeline_complete is not False:
             raise ValueError("a cutoff snapshot never establishes a complete edit timeline")
+        if self.invalid_reason is not None and self.validated:
+            raise ValueError("a record with an invalid_reason cannot be validated")
         if self.cutoff.tzinfo is None:
             raise ValueError("cutoff must include a timezone")
         if (self.text is None) != (self.text_sha256 is None):
@@ -81,30 +84,70 @@ def from_v4_snapshot(snapshot: Mapping[str, Any]) -> CutoffRequirementText:
 
     Only call it with that loader's output: `validated=True` rests on the loader's checks.
     Extra entries in the mapping (for example a later `history` marker) are ignored.
+
+    Never raises for a malformed text, status or hash: it returns a record with
+    `validated=False`, no text and an `invalid_reason`. It raises ValueError only when the
+    snapshot has no key or no usable cutoff, because a record cannot exist without them; the
+    pipeline turns that into a per-key note.
     """
     key = snapshot.get("key")
     if not isinstance(key, str) or not key:
         raise ValueError("cutoff snapshot has no key")
-    cutoff = datetime.fromisoformat(str(snapshot.get("cutoff")).replace("Z", "+00:00"))
+    cutoff = _cutoff(snapshot.get("cutoff"))
     text = snapshot.get("text")
     status = snapshot.get("text_status")
     source = snapshot.get("source")
-    well_formed = (text is None or isinstance(text, str)) and isinstance(status, str)
-    usable_text = text if isinstance(text, str) else None
     recorded_hash = snapshot.get("text_sha256")  # the loader's fingerprint, when present
+    provenance = V4_PROVENANCE.format(source=source if isinstance(source, str) else NOT_RECORDED)
+    problem = None
+    if text is not None and not isinstance(text, str):
+        problem = "text is not a string"
+    elif not isinstance(status, str):
+        problem = "text_status is not a string"
+    elif recorded_hash is not None and not isinstance(recorded_hash, str):
+        problem = "text_sha256 is not a string"
+    elif text is None and recorded_hash is not None:
+        problem = "text_sha256 is set but there is no text"
+    if problem is None:
+        try:
+            return CutoffRequirementText(
+                ticket_key=key,
+                cutoff=cutoff,
+                text=text,
+                text_sha256=None
+                if text is None
+                else recorded_hash
+                if isinstance(recorded_hash, str)
+                else text_fingerprint(text),
+                text_status=str(status),
+                provenance=provenance,
+                validated=True,
+            )
+        except ValueError as error:  # e.g. the stored hash does not match the text
+            problem = str(error)
     return CutoffRequirementText(
         ticket_key=key,
         cutoff=cutoff,
-        text=usable_text,
-        text_sha256=None
-        if usable_text is None
-        else recorded_hash
-        if isinstance(recorded_hash, str)
-        else text_fingerprint(usable_text),
+        text=None,
+        text_sha256=None,
         text_status=status if isinstance(status, str) else "invalid",
-        provenance=V4_PROVENANCE.format(source=source if isinstance(source, str) else NOT_RECORDED),
-        validated=well_formed,
+        provenance=provenance,
+        validated=False,
+        invalid_reason=f"malformed snapshot ({problem})",
     )
+
+
+def _cutoff(value: object) -> datetime:
+    """The snapshot's cutoff as an aware datetime; ValueError when missing, garbled or naive."""
+    if not isinstance(value, str) or not value:
+        raise ValueError("cutoff is missing")
+    try:
+        cutoff = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError as error:
+        raise ValueError("cutoff cannot be parsed") from error
+    if cutoff.tzinfo is None:
+        raise ValueError("cutoff has no timezone")
+    return cutoff
 
 
 @dataclass(frozen=True)
@@ -116,6 +159,8 @@ class CutoffCriteria:
 
 def unusable_reason(record: CutoffRequirementText) -> str | None:
     """Why a record must not yield criteria, or None."""
+    if record.invalid_reason is not None:
+        return record.invalid_reason
     if not record.validated:
         return "cutoff text was not validated by the frozen loader"
     if record.text_status not in ALLOWED_TEXT_STATUSES:

@@ -728,12 +728,17 @@ def _cutoff_criteria(
     if not snapshots:
         return []
     read = getattr(source, "cutoff_requirement_text", None)
-    records = [
-        read(key) if callable(read) else cutoff_text.from_v4_snapshot(snapshot)
-        for key, snapshot in sorted(snapshots.items())
-    ]
+    records, malformed = [], {}
+    for key, snapshot in sorted(snapshots.items()):
+        try:  # a malformed snapshot costs its own key's criteria, never the run
+            record = read(key) if callable(read) else cutoff_text.from_v4_snapshot(snapshot)
+            if record.ticket_key != key:
+                raise ValueError(f"snapshot key is {record.ticket_key}")
+            records.append(record)
+        except ValueError as error:
+            malformed[key] = f"malformed snapshot ({error})"
     result = cutoff_text.cutoff_criteria(records)
-    for key, reason in sorted(result.skipped.items()):
+    for key, reason in sorted((result.skipped | malformed).items()):
         notes.append(f"{key}: no criteria from the cutoff snapshot: {reason}")
     for key, record in sorted(result.used.items()):
         count = sum(1 for c in result.criteria if c.key == key)

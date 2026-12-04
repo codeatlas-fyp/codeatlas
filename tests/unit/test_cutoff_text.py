@@ -173,3 +173,46 @@ def test_a_loader_can_implement_the_protocol() -> None:
 
     source: CutoffTextSource = Loader()
     assert source.cutoff_requirement_text("SBX-9").ticket_key == "SBX-9"
+
+
+@pytest.mark.parametrize(
+    ("change", "problem"),
+    [
+        ({"text_sha256": "0" * 64}, "text_sha256 does not match the text"),
+        ({"text": 42}, "text is not a string"),
+        ({"text_status": None}, "text_status is not a string"),
+        ({"text_sha256": 7}, "text_sha256 is not a string"),
+        ({"text": None}, "text_sha256 is set but there is no text"),
+    ],
+    ids=["hash_mismatch", "text_not_str", "status_not_str", "hash_not_str", "hash_without_text"],
+)
+def test_malformed_snapshot_fields_give_an_invalid_record(
+    tmp_path: Path, change: dict[str, object], problem: str
+) -> None:
+    r = from_v4_snapshot(snapshot(tmp_path, "SBX-7") | change)
+    assert (r.validated, r.text, r.text_sha256) == (False, None, None)
+    assert r.invalid_reason == f"malformed snapshot ({problem})"
+    result = cutoff_criteria([r])
+    assert result.criteria == [] and result.skipped == {"SBX-7": r.invalid_reason}
+
+
+@pytest.mark.parametrize(
+    ("change", "problem"),
+    [
+        ({"cutoff": None}, "cutoff is missing"),
+        ({"cutoff": "2026-10-12T12:00:00"}, "cutoff has no timezone"),
+        ({"cutoff": "not a time"}, "cutoff cannot be parsed"),
+        ({"key": None}, "cutoff snapshot has no key"),
+    ],
+    ids=["missing_cutoff", "naive_cutoff", "garbled_cutoff", "missing_key"],
+)
+def test_snapshot_without_key_or_cutoff_raises_value_error(
+    tmp_path: Path, change: dict[str, object], problem: str
+) -> None:
+    with pytest.raises(ValueError, match=problem):
+        from_v4_snapshot(snapshot(tmp_path, "SBX-7") | change)
+
+
+def test_a_record_with_an_invalid_reason_cannot_be_validated() -> None:
+    with pytest.raises(ValueError, match="invalid_reason"):
+        record(invalid_reason="malformed snapshot (x)")
