@@ -8,7 +8,7 @@ import re
 from collections import Counter
 from datetime import datetime
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -18,6 +18,7 @@ from codeatlas.bundle.store import BUNDLE_FILE, VERDICT_FILE, load_bundle, load_
 from codeatlas.errors import CodeAtlasError, ReplayMismatchError
 from codeatlas.evaluate.links import bundle_links
 from codeatlas.evaluate.rules import default_rules, has_frozen_history, ruleset_version
+from codeatlas.evaluate.rules.frozen_history import history_marker
 from codeatlas.evaluate.verdict import decide, run_rules
 from codeatlas.schema import CheckResult, EvidenceBundle, TraceLink, Verdict, VerdictValue
 
@@ -278,3 +279,14 @@ class CaseStore:
             message="recomputed verdict is identical" if result.match else "verdict differs",
             limitations=list(result.limitations),
         )
+
+
+def frozen_history(bundle: EvidenceBundle, key: str) -> dict[str, Any] | None:
+    """The schema-6 marker of a key whose text edits were read from frozen evidence, or None.
+
+    Such edits have no verified author (`actor_account_id` is None, which elsewhere means Jira
+    automation), and a mail-archive edit is dated by its notification email. The pages and the
+    API label them so instead of showing them as automation or as a complete history.
+    """
+    history = history_marker((bundle.frozen_jira_cutoff or {}).get(key))
+    return history if history is not None and history.get("status") == "rebuilt" else None

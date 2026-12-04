@@ -785,8 +785,11 @@ def _frozen_text_history(
         "source": issue.get("source"),
         "changelog_complete": complete if isinstance(complete, bool) else None,
         "text_edits": sum(len(entry["items"]) for entry in changelog),
-        # Every old value matched the text before it; only then can "no edit" be trusted.
-        "chain_resolved": all(version.content_resolved for version in rebuilt.versions),
+        # Every old value matched the text before it; only then can "no edit" be trusted. An
+        # archive email carries no old value, so for the archive the chain is unknown (None).
+        "chain_resolved": None
+        if issue.get("source") == "apache_mail_archive"
+        else all(version.content_resolved for version in rebuilt.versions),
     }
     return rebuilt.events
 
