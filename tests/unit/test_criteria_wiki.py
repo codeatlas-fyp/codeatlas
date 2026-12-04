@@ -1,0 +1,138 @@
+"""criteria@0.2.0: Jira wiki / markdown lists without an AC heading (TECH-017).
+
+All texts are synthetic. criteria@0.1.0 must stay exactly as it was.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from codeatlas.analyze.criteria import (
+    EXTRACTOR_VERSION,
+    WIKI_EXTRACTOR_VERSION,
+    split_criteria,
+)
+
+
+def v2(text: str) -> list[tuple[str, str]]:
+    return [
+        (c.criterion_id, c.text)
+        for c in split_criteria(
+            requirement_key="SBX-9",
+            version_no=1,
+            description=text,
+            extractor_version=WIKI_EXTRACTOR_VERSION,
+        )
+    ]
+
+
+def v1(text: str) -> list[tuple[str, str]]:
+    return [
+        (c.criterion_id, c.text)
+        for c in split_criteria(requirement_key="SBX-9", version_no=1, description=text)
+    ]
+
+
+def test_default_is_0_1_0_and_unknown_versions_are_refused() -> None:
+    assert EXTRACTOR_VERSION == "criteria@0.1.0"
+    assert WIKI_EXTRACTOR_VERSION == "criteria@0.2.0"
+    with pytest.raises(ValueError, match="unknown criteria extractor"):
+        split_criteria(
+            requirement_key="SBX-9", version_no=1, description="x", extractor_version="nope"
+        )
+
+
+def test_single_list_gives_one_criterion_per_item_with_exact_text() -> None:
+    text = " * pkg.alpha.Reader\n * pkg.alpha.Writer\n * pkg.beta.Store"
+    assert v2(text) == [
+        ("SBX-9:v1:ac1", "pkg.alpha.Reader"),
+        ("SBX-9:v1:ac2", "pkg.alpha.Writer"),
+        ("SBX-9:v1:ac3", "pkg.beta.Store"),
+    ]
+
+
+def test_item_text_matches_the_ac_heading_path() -> None:
+    """Same items under an AC heading (0.1.0 path) and as a bare wiki list (0.2.0 path)."""
+    items = ["Fees shown to two decimal places", "Fees capped at ten units."]
+    under_heading = "Acceptance Criteria:\n" + "\n".join(f"- {i}" for i in items)
+    bare = "\n".join(f"* {i}" for i in items)
+    assert [t for _, t in v1(under_heading)] == items
+    assert [t for _, t in v2(bare)] == items  # no "." added or removed
+
+
+def test_nested_items_are_each_a_criterion() -> None:
+    text = "* Parent item\n** Child one\n** Child two\n  - indented child\n* Second parent"
+    assert [t for _, t in v2(text)] == [
+        "Parent item",
+        "Child one",
+        "Child two",
+        "indented child",
+        "Second parent",
+    ]
+
+
+def test_prose_around_the_list_keeps_the_sentence_rule() -> None:
+    text = (
+        "Rename the loaders. Keep the old names working.\n"
+        "\n"
+        "Deprecate these:\n"
+        " * pkg.OldLoader\n"
+        " * pkg.OldHook\n"
+        "\n"
+        "Remove them in the next major release."
+    )
+    assert [t for _, t in v2(text)] == [
+        "Rename the loaders.",
+        "Keep the old names working.",
+        "Deprecate these:.",  # 0.1.0 sentence rule, unchanged
+        "pkg.OldLoader",
+        "pkg.OldHook",
+        "Remove them in the next major release.",
+    ]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "1. First step\n2. Second step\n3) Third step",
+        "# First step\n# Second step\n# Third step",
+    ],
+)
+def test_numbered_lists(text: str) -> None:
+    assert [t for _, t in v2(text)] == ["First step", "Second step", "Third step"]
+
+
+def test_continuation_lines_join_their_item_until_a_blank_line() -> None:
+    text = " * pkg.Alpha\npkg.Beta\npkg.Gamma\n * pkg.Delta\n\nClosing remark here."
+    assert [t for _, t in v2(text)] == [
+        "pkg.Alpha\npkg.Beta\npkg.Gamma",
+        "pkg.Delta",
+        "Closing remark here.",
+    ]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "",
+        "   \n",
+        "One sentence only",
+        "First sentence. Second sentence! Third one? yes.",
+        "A title line\n\nA description paragraph that wraps\nonto a second line.",
+        "Only one item:\n * pkg.Lonely",  # fewer than MIN_LIST_ITEMS items
+        "**bold** words at the start of a line\n**more** bold",  # no space after the marker
+        "Acceptance Criteria:\n- Fee shown\n- Fee capped\n\nNotes:\n* extra one\n* extra two",
+    ],
+)
+def test_text_without_a_wiki_list_is_identical_to_0_1_0(text: str) -> None:
+    assert v2(text) == v1(text)
+
+
+def test_all_0_2_0_list_criteria_are_marked_derived_from_description() -> None:
+    criteria = split_criteria(
+        requirement_key="SBX-9",
+        version_no=1,
+        description="* one\n* two",
+        extractor_version=WIKI_EXTRACTOR_VERSION,
+    )
+    assert all(c.derived_from_description for c in criteria)

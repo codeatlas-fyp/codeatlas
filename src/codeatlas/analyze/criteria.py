@@ -1,12 +1,31 @@
 """Acceptance-criteria splitter (spec §6 `analyze.criteria`, step-12/13).
 
 Given a requirement's description text + version, produce one `Criterion`
-per acceptance criterion:
+per acceptance criterion. Two versions exist; the caller picks one and the bundle
+records which (`extractor_versions["criteria"]`).
+
+criteria@0.1.0 (`EXTRACTOR_VERSION`, the default, unchanged):
 
 - If the description contains an explicit "Acceptance Criteria" (or similar)
   heading followed by bullets/numbered list, each bullet is one Criterion.
 - Else, split the description's sentences; each sentence is one Criterion,
   flagged `derived_from_description=True`.
+
+criteria@0.2.0 (`WIKI_EXTRACTOR_VERSION`, TECH-017, opt-in):
+
+- The AC-heading path is the same as 0.1.0.
+- Without one, a Jira wiki or markdown list (`*`, `**`, `#`, `-`, `+`, `•`, `1.`, `1)`,
+  indented or not) with at least `MIN_LIST_ITEMS` items gives one Criterion per item, in
+  document order, with the item text exactly as the AC-heading path would emit it (marker and
+  surrounding spaces removed, no "." added). A non-blank line right after an item, with no
+  blank line between, continues that item (joined with "\\n"); a blank line ends it. Text
+  outside the list keeps the 0.1.0 sentence rule. All are `derived_from_description=True`,
+  because none sits under an AC heading.
+- Text with fewer than `MIN_LIST_ITEMS` list items gives exactly the 0.1.0 result.
+- Jira `#` is a numbered-list marker, so a markdown heading line `# Title` is read as an item.
+
+0.2.0 changes the criteria of some existing case packets (built with 0.1.0), so it is not the
+default anywhere; switching any run or protocol to it is Areej's decision.
 
 Pure function. No I/O.
 """
@@ -14,16 +33,21 @@ Pure function. No I/O.
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 
 from codeatlas.schema import Criterion
 
 EXTRACTOR_VERSION = "criteria@0.1.0"
+WIKI_EXTRACTOR_VERSION = "criteria@0.2.0"
+MIN_LIST_ITEMS = 2
 
 _AC_HEADER_RE = re.compile(
     r"(?im)^\s*(?:acceptance\s+criteria|acceptance|ac|criteria)\s*:?\s*$",
 )
 _BULLET_RE = re.compile(r"^\s*(?:[-*+•]|\d+[.)])\s+(.*?)\s*$", re.MULTILINE)
 _SENTENCE_RE = re.compile(r"(?<=[.!?])\s+(?=[A-Z])")
+# 0.2.0 list item: Jira `*`/`**`/`#`/`##`, markdown `-`/`+`/`•`, or `1.`/`1)`; then a space.
+_WIKI_ITEM_RE = re.compile(r"^\s*(?:\*+|#+|[-+•]|\d+[.)])\s+(\S.*?)\s*$")
 
 
 def split_criteria(
@@ -31,36 +55,95 @@ def split_criteria(
     requirement_key: str,
     version_no: int,
     description: str,
+    extractor_version: str = EXTRACTOR_VERSION,
 ) -> list[Criterion]:
     """Return the ordered acceptance criteria for one requirement version."""
+    try:
+        split = _SPLITTERS[extractor_version]
+    except KeyError:
+        raise ValueError(f"unknown criteria extractor version: {extractor_version}") from None
+    return split(requirement_key, version_no, description)
+
+
+def _criteria(key: str, version_no: int, texts: list[str], derived: bool) -> list[Criterion]:
+    return [
+        Criterion(
+            criterion_id=f"{key}:v{version_no}:ac{i}",
+            key=key,
+            version_no=version_no,
+            text=text,
+            derived_from_description=derived,
+        )
+        for i, text in enumerate(texts, start=1)
+    ]
+
+
+def _split_0_1_0(requirement_key: str, version_no: int, description: str) -> list[Criterion]:
     if not description or not description.strip():
         return []
 
     bullets = _extract_bullets_after_ac_header(description)
     if bullets:
-        return [
-            Criterion(
-                criterion_id=f"{requirement_key}:v{version_no}:ac{i}",
-                key=requirement_key,
-                version_no=version_no,
-                text=text,
-                derived_from_description=False,
-            )
-            for i, text in enumerate(bullets, start=1)
-        ]
+        return _criteria(requirement_key, version_no, bullets, derived=False)
 
     # No AC section — fall back to sentence split of the whole description.
-    sentences = _split_sentences(description)
-    return [
-        Criterion(
-            criterion_id=f"{requirement_key}:v{version_no}:ac{i}",
-            key=requirement_key,
-            version_no=version_no,
-            text=text,
-            derived_from_description=True,
-        )
-        for i, text in enumerate(sentences, start=1)
-    ]
+    return _criteria(requirement_key, version_no, _split_sentences(description), derived=True)
+
+
+def _split_0_2_0(requirement_key: str, version_no: int, description: str) -> list[Criterion]:
+    if not description or not description.strip():
+        return []
+    if _extract_bullets_after_ac_header(description):
+        return _split_0_1_0(requirement_key, version_no, description)
+    segments = _wiki_segments(description)
+    if sum(1 for is_item, _ in segments if is_item) < MIN_LIST_ITEMS:
+        return _split_0_1_0(requirement_key, version_no, description)
+    texts: list[str] = []
+    for is_item, text in segments:
+        texts += [text] if is_item else _split_sentences(text)
+    return _criteria(requirement_key, version_no, texts, derived=True)
+
+
+_SPLITTERS: dict[str, Callable[[str, int, str], list[Criterion]]] = {
+    EXTRACTOR_VERSION: _split_0_1_0,
+    WIKI_EXTRACTOR_VERSION: _split_0_2_0,
+}
+
+
+def _wiki_segments(description: str) -> list[tuple[bool, str]]:
+    """The description as (is_list_item, text) pieces in document order."""
+    segments: list[tuple[bool, str]] = []
+    prose: list[str] = []
+    item: list[str] | None = None
+
+    def flush_prose() -> None:
+        text = "\n".join(prose)
+        if text.strip():
+            segments.append((False, text))
+        prose.clear()
+
+    def flush_item() -> None:
+        nonlocal item
+        if item is not None:
+            segments.append((True, "\n".join(item)))
+        item = None
+
+    for line in description.splitlines():
+        match = _WIKI_ITEM_RE.match(line)
+        if match:
+            flush_prose()
+            flush_item()
+            item = [match.group(1)]
+        elif not line.strip():
+            flush_item()
+            prose.append(line)
+        elif item is not None:
+            item.append(line.strip())  # continuation of the item above
+        else:
+            prose.append(line)
+    flush_prose()
+    flush_item()
+    return segments
 
 
 def _extract_bullets_after_ac_header(description: str) -> list[str]:

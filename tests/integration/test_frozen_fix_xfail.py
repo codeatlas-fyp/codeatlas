@@ -19,7 +19,7 @@ from pathlib import Path
 import pytest
 
 from codeatlas import pipeline
-from codeatlas.analyze.criteria import split_criteria
+from codeatlas.analyze.criteria import WIKI_EXTRACTOR_VERSION, split_criteria
 from codeatlas.collect.git.repo import LocalRepo
 from codeatlas.errors import CollectionError
 from codeatlas.schema import ChangeRef, Commit
@@ -46,17 +46,24 @@ BULLETS = [
 ]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="TECH-017: criteria@0.1.0 only splits bullets after an AC heading; Jira wiki "
-    "bullets fall through to the sentence splitter and collapse into one criterion",
-)
 def test_tech017_each_jira_wiki_bullet_is_its_own_criterion() -> None:
-    criteria = split_criteria(requirement_key="SBX-7", version_no=1, description=WIKI_BULLETS)
+    """Fixed in criteria@0.2.0 (opt-in); criteria@0.1.0 still collapses them (pinned below)."""
+    criteria = split_criteria(
+        requirement_key="SBX-7",
+        version_no=1,
+        description=WIKI_BULLETS,
+        extractor_version=WIKI_EXTRACTOR_VERSION,
+    )
     texts = [c.text for c in criteria]
     # One criterion per bullet, in order; whether the intro line is a criterion is not fixed here.
     assert [t for t in texts if t in BULLETS] == BULLETS
     assert all(sum(b in t for b in BULLETS) <= 1 for t in texts), texts
+
+
+def test_tech017_criteria_0_1_0_is_unchanged() -> None:
+    """The default extractor keeps its old behaviour, so existing packets still reproduce."""
+    criteria = split_criteria(requirement_key="SBX-7", version_no=1, description=WIKI_BULLETS)
+    assert len(criteria) == 1
 
 
 # ---- helpers: a tiny synthetic git repository -----------------------------------------------
