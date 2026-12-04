@@ -139,12 +139,8 @@ AT = datetime(2026, 1, 9, tzinfo=UTC)
 # ---- CF2: a PR commit whose blob is missing must fail the case closed -----------------------
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="CF2: _commits_by_file/_commits_by_entity catch KeyError from the missing blob "
-    "and silently drop the commit; no error is raised",
-)
 def test_cf2_missing_blob_of_a_pr_commit_fails_closed(tmp_path) -> None:
+    """Fixed by strict git evidence (CF2, Phase C); the default stays tolerant (pending Q6)."""
     repo = _new_repo(tmp_path)
     base = _commit(repo, {"pkg/mod.py": MOD}, "init", "2026-01-01T00:00:00")
     # The middle state of mod.py exists only in this commit; its blob is then removed.
@@ -167,8 +163,10 @@ def test_cf2_missing_blob_of_a_pr_commit_fails_closed(tmp_path) -> None:
     hunks = git.diff_hunks(base, head, context_lines=0)  # base and head blobs are present
 
     with pytest.raises(CollectionError) as caught:
-        pipeline._code(change, hunks, commits, git, AT)
-    assert middle_blob in str(caught.value) or first in str(caught.value)
+        pipeline._code(change, hunks, commits, git, AT, strict=True)
+    # The error names objects by prefix (never content): the commit, the path and the blob.
+    message = str(caught.value)
+    assert first[:12] in message and "pkg/mod.py" in message and middle_blob[:12] in message
 
 
 # ---- CF1: a commit that did not touch a file is never attributed to it ----------------------
