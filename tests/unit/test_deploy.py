@@ -187,3 +187,13 @@ def test_smoke_evaluation_fails_when_the_worker_fails() -> None:
 def test_smoke_evaluation_fails_when_the_new_bundle_does_not_replay() -> None:
     with pytest.raises(smoke.SmokeError, match="did not match"):
         smoke.evaluate(_FakeEvaluationClient(match=False), 1, timeout=5, poll=0)
+
+
+def test_image_context_keeps_the_example_config_the_dockerfile_copies() -> None:
+    # The Dockerfile copies config/ for the example evaluation profiles; .dockerignore must
+    # leave the example files in the build context or `COPY config ./config` fails.
+    lines = (ROOT / ".dockerignore").read_text(encoding="utf-8").splitlines()
+    assert "COPY config ./config" in (ROOT / "Dockerfile").read_text(encoding="utf-8")
+    assert "config" not in lines
+    assert "!config/*.example.*" in lines
+    assert (ROOT / "config" / "evaluation_profiles.example.json").is_file()
