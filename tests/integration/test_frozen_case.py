@@ -395,7 +395,7 @@ def _rewrite_reviews(case: Path, change) -> None:
 def test_frozen_loader_keeps_a_decision_review_with_no_recorded_commit(
     frozen_case, tmp_path: Path
 ) -> None:
-    """c044b46 (TECH-014): GitHub recorded no commit for the review; the case is not refused."""
+    """580a951 (TECH-014): GitHub recorded no commit for the review; the case is not refused."""
     case, repo = frozen_case
     _rewrite_reviews(case, lambda review: review.update({"commit_id": None}))
     store = tmp_path / "out"
