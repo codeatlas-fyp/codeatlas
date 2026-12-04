@@ -36,3 +36,9 @@ Paths such as `tests/unit/test_x.py`, `pkg/test_fees.py`, `pkg/fees_test.py` and
 The end-to-end test `test_v4_end_to_end_provisional_c9_alongside_an_overall_pass` runs the whole pipeline on a bundle where every governance rule passes and C9@4 rests only on an unverified suggestion: the verdict is PASS and C9 reads PROVISIONAL, with its supporting evidence.
 
 In frozen runs (`collect-frozen`) no criteria are built, so C9 receives no candidates and flags every changed non-test function on a keyed commit.
+
+## Which commits count as touching a function (collection, from 4 Dec 2026)
+
+C9 reads `ChangedEntity.commit_shas`, which the pipeline fills at collection time. Up to `aefd533` every PR commit that touched a file was listed on **every** changed function in that file (`pipeline.py` `_commits_by_file`), so a keyed commit to `alpha()` made an unkeyed change to `beta()` in the same file look explained and hid a C9 finding (Saleha's finding CF1, R04 CA-21, backlog TECH-003). New collections attribute each changed function only to the commits whose own diff (against their first parent, no context lines) changed that function, on either the removed or the added side (`_commits_by_entity`). The file's commit list is still used for unresolved (module-level) hunks and when no commit's own diff can be mapped to the function, for example a function renamed between commits.
+
+This is a collection change, not a rule change: no C9 version changed, and stored bundles replay with the commit lists they were collected with. Bundles collected before the change (all frozen V1 runs, the challenge run on `aefd533`) keep file-level attribution. Tests: `tests/integration/test_function_attribution.py`.
