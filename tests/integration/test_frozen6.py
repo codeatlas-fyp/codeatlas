@@ -10,8 +10,11 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from fastapi.testclient import TestClient
 from typer.testing import CliRunner
 
+from codeatlas.api.app import create_app
+from codeatlas.api.settings import WebSettings
 from codeatlas.bundle.replay import replay
 from codeatlas.bundle.store import load_bundle, load_verdict
 from codeatlas.cli import app
@@ -265,3 +268,31 @@ def test_frozen6_collection_is_deterministic(frozen_case, tmp_path):
     assert one.model_copy(update={"run_id": ""}) == two.model_copy(update={"run_id": ""})
     a, b = load_verdict(first), load_verdict(second)
     assert (a.value, a.ruleset_version, a.results) == (b.value, b.ruleset_version, b.results)
+
+
+@pytest.mark.parametrize("source", [REST, ARCHIVE])
+def test_pages_label_frozen_edits_as_unknown_author_partial_history(frozen_case, tmp_path, source):
+    """Frozen edits have no verified author: never shown as Jira automation or as full history."""
+    case, repo = frozen_case
+    _history(case, source=source, edit_at=AFTER_COMMITS)
+    bundle, folder, _ = _run(case, repo, tmp_path / "out")
+    marker = bundle.frozen_jira_cutoff["SBX-4"]["history"]  # type: ignore[index]
+    assert marker["chain_resolved"] is (None if source == ARCHIVE else True)
+    client = TestClient(create_app(WebSettings(bundle_dir=tmp_path / "out")))
+    page = client.get(f"/cases/{folder.name}/requirements/SBX-4").text
+    assert "Jira automation" not in page
+    assert "author unknown" in page and "Partial history" in page
+    assert ("notification email" in page) is (source == ARCHIVE)
+    api = client.get(f"/api/cases/{folder.name}/requirements/SBX-4").json()
+    assert api["change_events_provenance"]["author"] == "unknown"
+    assert api["change_events_provenance"]["partial_history"] is True
+
+
+def test_pages_without_the_flag_have_no_frozen_history_label(frozen_case, tmp_path):
+    case, repo = frozen_case
+    _history(case, source=REST, edit_at=AFTER_COMMITS)
+    _, folder, _ = _run(case, repo, tmp_path / "out", history=False)
+    client = TestClient(create_app(WebSettings(bundle_dir=tmp_path / "out")))
+    assert "Partial history" not in client.get(f"/cases/{folder.name}/requirements/SBX-4").text
+    api = client.get(f"/api/cases/{folder.name}/requirements/SBX-4").json()
+    assert "change_events_provenance" not in api
