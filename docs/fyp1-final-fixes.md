@@ -1,57 +1,71 @@
-# FYP-1 release: R04 review backlog status
+# FYP-1 release: FINAL_AUDIT backlog status
 
-This page records, for each item of the R04 review backlog, whether this release closes it, and
-what stays open. The release base is `aefd533` (PR #59 merge commit on `integration/fyp1-verified`),
-brought onto `develop` in one `chore(release)` commit with an identical tree; the fixes follow as
-separate commits. "Implemented" means the change and its tests are in this release; it does not
-mean a reviewer has independently reproduced every acceptance case.
+This page records, for every finding in the FINAL_AUDIT backlog (`FINDINGS.csv`, TECH-001 to TECH-019), what
+this release changes, which acceptance criteria the tests check, and what stays open. The audit is the source of
+truth for the acceptance criteria. "Checked" means a test in this repository runs that acceptance case; it does
+not mean a reviewer has reproduced it independently.
 
-**This release does not close the whole R04 backlog.** TECH-006 and TECH-004 stay open, and
-TECH-016 is in a separate pull request in `codeatlas-eval`.
+**This release does not close the whole backlog.** TECH-003 (C9 unverified suggestions) and TECH-006 (frozen
+history) stay open, TECH-013 is a poster correction outside the code, TECH-017 is disclosed only, and the
+challenge scorer items (TECH-005, TECH-007, TECH-016) are in `codeatlas-eval`.
 
-## Closed or implemented in this release
+**Numbering.** The review list used while this branch was built numbered some items differently from the audit:
+its TECH-003 is the audit's TECH-001, its TECH-004 is TECH-003, and its TECH-005 is TECH-004. Commit messages
+before `8ab8850` use the review list's numbers; this page, the code comments and the tests use the audit's.
 
-| Item | Priority | Change | Tests |
+**Base.** `aefd533` (PR #59 merge commit on `integration/fyp1-verified`) is brought onto `develop` in one
+`chore(release)` commit whose tree is identical to `aefd533`; every change after it is a separate commit.
+
+## Status per finding
+
+| Finding | Status in this release | Change | Acceptance cases checked (tests) |
 |---|---|---|---|
-| TECH-018 import contracts and mypy | P1 | API takes provider clients from `codeatlas.integrations.clients`; K2/K3 narrowed, K5 added (see `docs/specs/step-1-repo-hygiene.md`); type fixes so `mypy src` is clean on 96 files; three files formatted | `lint-imports`, `mypy src`, `pre-commit`, `tests/unit/test_integration_clients.py` |
-| Cached repository remote (found during TECH-018) | P1 | `Remote.url` cannot be assigned in pygit2, so every second evaluation of a cached repository failed; `set_origin` uses `remotes.set_url` | `tests/unit/test_repository_manager.py` |
-| TECH-003 function-level attribution | P1 | Each commit is diffed against its parent and its hunks mapped to functions, so a changed function lists only the commits that changed it (see `docs/specs/c9-rule-versions.md`) | `tests/integration/test_function_attribution.py` |
-| TECH-014 approvals without a commit id | P1 | Saleha's two commits from PR #60 (cherry-picked with `-x`): a review with no commit is kept as unknown and C5 gives INSUFFICIENT_EVIDENCE instead of a false VIOLATED. Provenance follow-up after review of PR #61: that result now cites the deciding unknown-commit review next to CODEOWNERS, and only reviews that decide a path | `tests/unit/test_review_commit_unknown.py`, `tests/unit/test_c5.py` (`test_null_commit_*`, `test_insufficient_without_a_deciding_review_cites_only_codeowners`) |
-| TECH-010 Jira pagination | P1 | Collection fails when a page starts at the wrong offset, the total changes, or the list ends before the reported total | `tests/unit/test_jira_client.py` |
-| TECH-019 GitHub 429 | P2 | Honours `Retry-After` (seconds or HTTP date, capped at 60 s), otherwise backs off 1, 2, 4 s; no partial list after retries run out | `tests/unit/test_github_client.py` |
-| TECH-015 identity context in comparison | P1 | Evaluations with different identity map content or source are marked not comparable, and both sides show the identity map | `tests/unit/test_comparison.py` |
-| TECH-012 named policy and identity profile | P1 | `GET /api/evaluation-profiles` (no emails or account ids), profile picker in the browser, profile frozen into the job and bundle | `tests/unit/test_evaluation_profiles.py`, frontend tests |
-| TECH-008 failed case publication | P1 | Deterministic run id per job, unpublished bundle removed after a failed attempt, `complete()` idempotent for the same hash | `tests/unit/test_case_publication.py` |
-| TECH-009 unauthorized transitions | P1 | A move to the approval status by someone outside the approver group shows as "Approval status set without authority", not approved | `tests/unit/test_reviewer_approval_status.py` |
-| TECH-011 rename-only changes | P2 | The graph reports files renamed without a content change as a limitation and marks itself incomplete | `tests/unit/test_graph_view.py` |
-| TECH-005 smoke test and worker | P1\* | Substantially addressed: `scripts/smoke_test.py --evaluate PR` submits a new evaluation, waits for the worker and replays the bundle; CI runs it against the built image with separate API and worker containers. It runs in **fixture mode**, so it does not prove live Jira/GitHub authentication or collection in a deployment; CD runs it on the live site only when `SMOKE_EVALUATE_PR` is set | `tests/unit/test_deploy.py`, CI `docker` job |
-| TECH-002 release route | P1\* / P0 | Release branch `feature/fyp1-final` off `develop`: one `chore(release)` commit whose tree equals `aefd533`, then these fixes, so the branch-name and commit-message checks pass. Merge (merge commit, not squash) and a clean-clone check of the merge commit are still pending | `scripts/check_commit_msgs.py` |
+| TECH-001 function-level commit attribution | Fixed | Each commit is diffed against its parent and its hunks mapped to functions, removed and added sides (`2c06db8`). A function no commit's diff maps to gets no commits and a collection note, never its file's commits (`4bcd328`). | Disjoint commits for two functions in one file; a keyed neighbour gives no key to the unkeyed function; a missing commit diff leaves the function unresolved and noted (`tests/integration/test_function_attribution.py`). Old bundles replay unchanged (attribution is collection, not a rule version). |
+| TECH-002 release route | Route built; merge and deploy pending | Release branch off `develop`, first commit = `aefd533` tree, so the branch-name and commit-message check passes. | `scripts/check_commit_msgs.py origin/develop HEAD feature/fyp1-final` exits 0; CI green on the PR. Open: the team's agreement on bringing `aefd533` in as one commit (see below), the merge commit, and the deployed image linked to it. |
+| TECH-003 C9 satisfied by an unverified suggestion | **Open by design** | Not changed. C9@4 labels such results PROVISIONAL next to the verdict. | Existing C9@4 tests. Whether an unverified suggestion may clear C9 is a versioned policy decision for FYP-2. |
+| TECH-004 smoke test without a fresh worker job | Mostly fixed | `scripts/smoke_test.py --evaluate PR` submits a new evaluation, waits for the worker and replays the new bundle; CI runs it on the built image with separate API and worker containers (`ad87508`, `4de3620`). | Worker failure and non-replaying bundles fail the check (`tests/unit/test_deploy.py`); CI `docker` job. Open: the release record does not yet name the image digest, and the check runs in fixture mode, so it does not prove live Jira/GitHub access. |
+| TECH-005 challenge eligibility filter | Fixed in `codeatlas-eval` | See the eval pull request. | — |
+| TECH-006 frozen v4 vs reference C1/C6 | **Open, not included** | `FrozenCutoffRule` (`-frozen4`) is unchanged. PR #60's `-frozen5` reconstruction is not included: the focused review reproduced a mixed-history false VIOLATED in it. | Frozen runs keep the conservative frozen-v4 behaviour; keyed frozen cases cannot reach PASS. |
+| TECH-007 challenge deciding-rule overlap | Fixed in `codeatlas-eval` | See the eval pull request. | — |
+| TECH-008 interrupted case publication | Fixed | Deterministic run id per job, `complete()` idempotent for the same bundle (`c6f4fcd`); every bundle an attempt saves is removed if the attempt fails, including when the verdict write fails (`be2060e`). | Lost lease after storing; verdict write failure leaves no corrupt-looking case, job and catalog agree, and a retry publishes one replayable case; repeated attempts build the same bundle (`tests/unit/test_case_publication.py`). Not tested: a live PostgreSQL race. |
+| TECH-009 unauthorized approval shown as approved | Fixed | Reviewer views count only approver-group approvals (`24c7cc9`). | Unauthorized-only is never shown approved (bands, rows, timeline, evidence note, case summary); an authorized approval still is (`tests/unit/test_reviewer_approval_status.py`). React routes link to these views. |
+| TECH-010 Jira pagination stops early | Fixed | Offset, total and short-list checks (`88fbe90`); an empty page with `isLast: false` and no total fails closed (`30d225d`). | The audit's stalled-page case, wrong offset, changing total, isLast before total, and genuinely empty lists (`tests/unit/test_jira_client.py`). |
+| TECH-011 rename-only files missing from the graph | Fixed | The graph reports rename-only files as a limitation and marks itself incomplete (`5739b45`). | `tests/unit/test_graph_view.py`. The graph never changes the verdict. |
+| TECH-012 browser cannot select a profile | Fixed | `GET /api/evaluation-profiles`, profile picker, profile frozen into the job and bundle (`8173c18`). | `tests/unit/test_evaluation_profiles.py`, frontend tests; the default (built-in policy, empty identity map) is documented in the README. Not tested: a hosted browser run. |
+| TECH-013 poster draft sequence | Outside the code | — | Correct the poster: freeze and reload before rule checks, publish the result afterwards. |
+| TECH-014 null-commit owner approval | Fixed | Saleha's commits from PR #60 (`a0cd45c`, `c044b46`, cherry-picked with `-x`) keep the review as unknown and make C5 INSUFFICIENT_EVIDENCE; the result cites the deciding review next to CODEOWNERS (`8ab8850`). | Real C5 v3 rule with a complete inventory: decisive unknown commit (with the review's evidence id, ordered, no duplicates), known head SATISFIED, stale VIOLATED, independent owner at head wins, later change request or dismissal revokes; the frozen loader keeps such a review and still refuses one without an actor or with an invalid commit (`tests/unit/test_c5.py`, `tests/unit/test_review_commit_unknown.py`, `tests/integration/test_frozen_case.py`). |
+| TECH-015 comparison ignores identity context | Fixed | Identity map content and source are compared (`2f75f33`). | Different maps or sources are not directly comparable; identical contexts remain comparable (`tests/unit/test_comparison.py`). |
+| TECH-016 challenge scorer accepts another revision | Fixed in `codeatlas-eval` | See the eval pull request. | — |
+| TECH-017 Jira wiki criteria collapse | Disclosed only | Not changed; the limitation is stated in `codeatlas-eval/eval/challenge/README.md`. | A versioned wiki extractor is FYP-2 work. |
+| TECH-018 import contracts and mypy | Fixed, contract change needs sign-off | API takes provider clients from `codeatlas.integrations.clients`; K2/K3 narrowed and K5 added (`e84155b`, see `docs/specs/step-1-repo-hygiene.md`); mypy clean on 96 files. | `lint-imports` (5 kept), `mypy src`, `pre-commit`. The audit accepts an updated contract only when it is documented and authorized: the K2/K3 change needs the API owner's approval. |
+| TECH-019 GitHub 429 fixed delay | Fixed | Valid `Retry-After` honoured (capped at 60 s), otherwise 1, 2, 4 s (`01f978c`); exhausted paged 429/502/503/504 errors are reported as retryable like single requests (`60ad3d1`). | Metadata and paged paths, server delay respected, no partial list, retryable classification (`tests/unit/test_github_client.py`). |
 
-## Open: not closed by this release
+Also fixed: every second evaluation of a cached repository failed because pygit2's `Remote.url` cannot be
+assigned (`f7d3def`, `tests/unit/test_repository_manager.py`); `.dockerignore` excluded the `config/` folder the
+image copies (`4de3620`); the CODEOWNERS property test no longer has a 200 ms per-example deadline (`3641040`).
 
-| Item | Status | What it means for the release |
-|---|---|---|
-| TECH-006 frozen history | **Open, not included** | The frozen cutoff wrapper is still `FrozenCutoffRule` (`<version>-frozen4`, `src/codeatlas/evaluate/rules/frozen_cutoff.py`). PR #60's historical reconstruction and the later mixed-history correction are not in this release. Frozen runs therefore keep the conservative frozen-v4 behaviour: keyed cases cannot reach PASS, and C1/C3/C4/C6/C8 give INSUFFICIENT_EVIDENCE from the cutoff. |
-| TECH-004 C9 unverified suggestions | **Open by design** | C9@4 discloses labelled, unverified suggestions and its result stays PROVISIONAL. Whether an unverified suggestion may satisfy C9 is a verification question for FYP-2, not a code fix here. |
-| TECH-016 challenge scorer | **Outside this PR** | Fixed in `codeatlas-eval` PR #11 (into `feature/challenge-runs`): the scorer refuses runs from another CodeAtlas revision and keeps failed runs and structural mismatches in every denominator. It needs its own review. |
-| Governance scorer revision check | Open (follow-up) | `codeatlas-eval` `score_governance.py` does not yet check the CodeAtlas revision of a run. |
+## Decision for the team: how `aefd533` reaches `develop`
+
+`develop` is an ancestor of `aefd533`, so `aefd533` could reach `develop` with its full history and authorship.
+That history contains 18 commit subjects that do not follow the Conventional Commit rule, and the CI check reads
+every non-merge commit between `develop` and the PR head, so that route fails CI unless the team changes the
+check. This branch instead brings the `aefd533` tree in as one `chore(release)` commit. Its history and every
+author stay on `integration/fyp1-verified`, but on `develop` that tree is one commit. The team agreed on 11 Nov to
+use merge commits and not squash, so this needs the team's explicit agreement either way.
 
 ## Validity of earlier bundles and evaluations
 
-- **Bundles collected at or before `aefd533`** replay unchanged at the new head: rule versions are
-  frozen into each bundle and none of the frozen rule versions changed. C5 gains the cited review
-  only on the unknown-commit path, which older loaders refused, so no stored bundle takes it.
-- **The challenge runs and governance runs recorded at `aefd533`** remain results of `aefd533`.
-  They are not results of the new head and must be labelled with `aefd533` wherever they are
-  quoted. The challenge scorer refuses to mix revisions (TECH-016).
-- **New evaluations at the new head are not directly comparable with `aefd533` evaluations of the
-  same pull request**: the function attribution (TECH-003) and null-commit review handling
-  (TECH-014) change what is collected, so C5 and C9 inputs can differ. Compare them as different
-  revisions, not as a regression or improvement of one revision.
-- The demo revision moves from `aefd533` to the merge commit of this release only after the
-  team agrees and a clean-clone check passes on that merge commit.
+- **Bundles collected at or before `aefd533`** replay unchanged: rule versions are frozen into each bundle and
+  no rule version changed. C5 cites the deciding review only on the unknown-commit path, which older loaders
+  refused, so no stored bundle takes it.
+- **The challenge and governance runs recorded at `aefd533`** remain results of `aefd533` and must be labelled
+  with it wherever they are quoted. The challenge scorer refuses to mix revisions.
+- **New evaluations at the new head are not directly comparable with `aefd533` evaluations of the same pull
+  request**: function attribution (TECH-001) and null-commit reviews (TECH-014) change what is collected, so C5
+  and C9 inputs can differ.
+- The demo revision moves from `aefd533` only after the team agrees and a clean-clone check passes on the merge
+  commit.
 
 ## Notes for the demo
 
-- Fixture PR 1 with the default policy gives UNKNOWN; this is the expected verdict for that
-  recording, not a failure.
+- Fixture PR 1 with the default policy gives UNKNOWN; this is the expected verdict for that recording.
