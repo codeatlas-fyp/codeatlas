@@ -177,6 +177,13 @@ def submit_evaluation(
     )
 
 
+@router.get("/evaluation-profiles")
+def evaluation_profiles(request: Request) -> dict[str, object]:
+    """Named server profiles (policy + identity map) the browser may select; no secrets."""
+    jobs: JobService = request.app.state.jobs
+    return jobs.profiles()
+
+
 @router.get("/evaluations")
 def evaluation_history(request: Request) -> list[dict[str, object]]:
     history: list[dict[str, object]] = request.app.state.jobs.history()

@@ -74,3 +74,23 @@ test("an older C9 bundle never gets the PROVISIONAL label and says why", () => {
   assert.match(html, /earlier C9 version/);
   assert.match(html, /unverified suggestions, not confirmed traceability/);
 });
+
+test("evaluation request sends a chosen profile and omits the default", async () => {
+  const { evaluationRequest } = await import("../.test-build/main.js");
+  assert.deepEqual(evaluationRequest(3, ""), { pull_request_number: 3 });
+  assert.deepEqual(evaluationRequest(3, "team-a"), { pull_request_number: 3, profile_id: "team-a" });
+});
+
+test("profile selector lists named profiles and disables invalid ones", async () => {
+  const { ProfileSelect } = await import("../.test-build/main.js");
+  const profiles = [
+    { id: null, label: "Built-in default policy, empty identity map", available: true },
+    { id: "team-a", label: "Team A policy", policy_hash: "abcdef0123456789", people: 2, available: true },
+    { id: "broken", label: "broken", available: false },
+  ];
+  const html = renderToStaticMarkup(React.createElement(ProfileSelect, { profiles, value: "", onChange: () => {} }));
+  assert.match(html, /Policy and identity profile/);
+  assert.match(html, /Team A policy · 2 people · policy abcdef012345/);
+  assert.match(html, /<option value="broken" disabled="">broken · unavailable/);
+  assert.equal((html.match(/Built-in default/g) || []).length, 1);
+});

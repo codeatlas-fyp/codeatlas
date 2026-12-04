@@ -30,6 +30,7 @@ COPY --from=application-build /frontend/dist ./src/codeatlas/web/static/applicat
 COPY migrations ./migrations
 COPY alembic.ini ./
 COPY tests/fixtures ./tests/fixtures
+COPY config ./config
 RUN uv sync --locked --no-dev $(python scripts/docker_excludes.py uv.lock)
 
 # Seed the default store with the bundled sandbox evaluations. A mounted volume

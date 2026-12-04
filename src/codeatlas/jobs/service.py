@@ -1,6 +1,7 @@
 """Transactional job creation, claiming, progress, recovery, and result indexing."""
 
 import json
+import re
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -12,7 +13,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from codeatlas.bundle.canonical import canonical_bytes
-from codeatlas.bundle.hashing import sha256_hex
+from codeatlas.bundle.hashing import effective_policy_hash, sha256_hex
 from codeatlas.config import DEFAULT_POLICY
 from codeatlas.db_models import (
     Connection,
@@ -23,6 +24,8 @@ from codeatlas.db_models import (
 )
 from codeatlas.jobs.contract import SubmissionContract, connection_hash
 from codeatlas.schema import IdentityMap, Policy
+
+_PROFILE_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")  # same pattern as the API request field
 
 STAGES = (
     "queued",
@@ -73,6 +76,48 @@ class JobService:
                 "The requested evaluation profile is unavailable or invalid."
             ) from error
         return policy, identity, f"server profile {profile_id}; sha256:{sha256_hex(content)}"
+
+    def profiles(self) -> dict[str, object]:
+        """The server's named evaluation profiles, for the browser to choose from (TECH-012).
+
+        Only non-sensitive metadata leaves the server: the profile id, an optional label, the
+        effective-policy hash and how many people the identity map has. Emails and account ids
+        stay on the server. A profile that does not validate is listed as unavailable.
+        """
+        default: dict[str, object] = {
+            "id": None,
+            "label": "Built-in default policy, empty identity map",
+            "policy_hash": effective_policy_hash(DEFAULT_POLICY),
+            "people": 0,
+            "available": True,
+        }
+        if self.profiles_path is None:
+            return {"configured": False, "profiles": [default]}
+        try:
+            content = self.profiles_path.read_bytes()
+            raw = json.loads(content)["profiles"]
+            if not isinstance(raw, dict):
+                raise TypeError("profiles must be an object")
+        except (OSError, ValueError, TypeError, KeyError):
+            return {"configured": True, "error": "profiles file unreadable", "profiles": [default]}
+        listed: list[dict[str, object]] = [default]
+        for profile_id in sorted(raw):
+            entry: dict[str, object] = {"id": profile_id, "available": False}
+            try:
+                profile = raw[profile_id]
+                policy = Policy.model_validate(profile["policy"])
+                identity = IdentityMap.model_validate(profile["identity_map"])
+                label = profile.get("label")
+                entry.update(
+                    label=label if isinstance(label, str) else profile_id,
+                    policy_hash=effective_policy_hash(policy),
+                    people=len(identity.people),
+                    available=_PROFILE_ID.fullmatch(profile_id) is not None,
+                )
+            except (ValueError, TypeError, KeyError, AttributeError):
+                entry["label"] = profile_id
+            listed.append(entry)
+        return {"configured": True, "sha256": sha256_hex(content), "profiles": listed}
 
     def submit(
         self,
@@ -477,6 +522,22 @@ def _job_public(
         ],
         "bundle_hash": bundle.bundle_hash if bundle else None,
         "verdict": bundle.verdict if bundle else None,
+        **_contract_provenance(job),
+    }
+
+
+def _contract_provenance(job: EvaluationJob) -> dict[str, object]:
+    """Which policy and identity map the job was frozen with, as recorded at submission."""
+    if not job.submission_contract:
+        return {"policy_source": None, "identity_map_source": None, "policy_hash": None}
+    try:
+        contract = SubmissionContract.model_validate_json(job.submission_contract)
+    except ValueError:
+        return {"policy_source": None, "identity_map_source": None, "policy_hash": None}
+    return {
+        "policy_source": contract.policy_source,
+        "identity_map_source": contract.identity_map_source,
+        "policy_hash": effective_policy_hash(contract.policy),
     }
 
 
