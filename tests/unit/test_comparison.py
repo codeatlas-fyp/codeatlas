@@ -51,3 +51,38 @@ def test_comparison_discloses_missing_or_different_source_modes() -> None:
     assert (
         "Source mode is missing or ambiguous for at least one evaluation." in result["limitations"]
     )
+
+
+def test_different_identity_maps_are_not_directly_comparable() -> None:
+    # TECH-015: same PR, same mode and rules, but people were resolved with a different map.
+    from codeatlas.schema import IdentityMap
+
+    notes = ["explicit source mode: fixtures"]
+    first = BUNDLE.model_copy(
+        update={
+            "collection_notes": notes,
+            "identity_map": IdentityMap(people=[]),
+            "identity_map_source": "profile:default",
+        }
+    )
+    person = {
+        "jira_account_id": "acc-1",
+        "git_emails": ["owner@example.test"],
+        "github_login": "owner",
+    }
+    second = first.model_copy(
+        update={
+            "identity_map": IdentityMap.model_validate({"people": [person]}),
+            "identity_map_source": "profile:team-a",
+        }
+    )
+    left = Case(summary=_summary("a" * 64, first, VERDICT), bundle=first, verdict=VERDICT)
+    right = Case(summary=_summary("b" * 64, second, VERDICT), bundle=second, verdict=VERDICT)
+    result = compare_cases(left, right, "left", "right")
+    assert result["directly_comparable"] is False
+    assert "Different identity map content." in result["limitations"]
+    assert "Different identity map sources." in result["limitations"]
+    assert all(finding["change"] == "not_comparable" for finding in result["findings"])
+    assert result["before"]["identity_hash"] != result["after"]["identity_hash"]
+    same = compare_cases(left, left, "left", "again")
+    assert "Different identity map content." not in same["limitations"]
