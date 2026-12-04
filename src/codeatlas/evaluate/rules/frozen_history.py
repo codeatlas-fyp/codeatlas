@@ -8,7 +8,10 @@ wrapper runs the unchanged C1/C6 rule on a bundle that holds only that key, then
   (C1) or last (C6) commit, is in the evidence. A mail-archive edit must be more than
   `ARCHIVE_MARGIN` after the commit, because the archive time is when the email was sent.
 - SATISFIED only when the key's changelog is known to be complete: a REST copy whose frozen state
-  says `changelog_complete: true`. The mail archive cannot show that no email was missed.
+  says `changelog_complete: true` and whose old values all match (`chain_resolved`). The mail
+  archive cannot show that no email was missed.
+- The stored bundle holds only the key's dated text edits (change events) and the marker; no
+  RequirementVersion or LifecycleFacts is stored for a frozen key (frozen-v4 safeguard).
 - INSUFFICIENT_EVIDENCE otherwise, with the reason; the keys are combined last (`combine`).
 
 The C1/C6 definitions and the policy's requirement fields are the original rules' own.
@@ -25,7 +28,7 @@ from codeatlas.evaluate.rules.base import (
     severity,
     work_item_keys,
 )
-from codeatlas.schema import CheckResult, EvidenceBundle, Policy, TraceLink
+from codeatlas.schema import CheckResult, EvidenceBundle, LifecycleFacts, Policy, TraceLink
 
 HISTORY_SCHEMA = 6
 CASES = frozenset({"C1", "C6"})
@@ -54,13 +57,30 @@ def has_frozen_history(bundle: EvidenceBundle) -> bool:
 
 
 def _key_scoped(bundle: EvidenceBundle, key: str) -> EvidenceBundle:
-    """The bundle with one key's work items and requirement evidence; commits are shared."""
+    """In memory only: one key's work items and text edits, for the unchanged C1/C6 rule.
+
+    The stored bundle holds no RequirementVersion or LifecycleFacts for a frozen key. The rule
+    needs a facts entry to know the issue was found, so an empty one is made here and never
+    stored: it carries no status, approval or label, and C1/C6 read only its presence. Commits
+    are shared.
+    """
+    edits = [e for e in bundle.change_events if e.key == key]
+    found = LifecycleFacts(
+        key=key,
+        requester_account_id=None,
+        approvals=[],
+        latest_valid_approval_at=None,
+        last_requirement_edit_at=max((e.at for e in edits), default=None),
+        priority_changes=[],
+        assignee_history=[],
+        labels=[],
+    )
     return bundle.model_copy(
         update={
             "work_items": [w for w in bundle.work_items if w.key == key],
-            "change_events": [e for e in bundle.change_events if e.key == key],
-            "versions": [v for v in bundle.versions if v.key == key],
-            "lifecycle": [f for f in bundle.lifecycle if f.key == key],
+            "change_events": edits,
+            "versions": [],
+            "lifecycle": [found],
         }
     )
 
@@ -156,8 +176,11 @@ def _inconsistent(
 ) -> str | None:
     """Why this key's rebuilt evidence contradicts itself, or None."""
     events = [e for e in bundle.change_events if e.key == key]
-    if not any(f.key == key for f in bundle.lifecycle):
-        return "rebuilt history has no lifecycle facts"
+    source = history.get("source")
+    if source != ARCHIVE_SOURCE and source not in REST_SOURCES:
+        return f"unknown history source {source!r}"
+    if any(v.key == key for v in bundle.versions) or any(f.key == key for f in bundle.lifecycle):
+        return "a frozen key must not carry stored requirement versions or lifecycle facts"
     if any(e.field not in _TEXT_FIELDS for e in events):
         return "change events other than summary/description in a text-only history"
     cutoff = _cutoff(snapshot)
@@ -184,4 +207,6 @@ def _completeness_gap(history: dict[str, Any]) -> str | None:
             if complete is False
             else "the frozen changelog does not record its length"
         )
+    if history.get("chain_resolved") is not True:
+        return "an old value in the frozen changelog does not match the text before it"
     return None

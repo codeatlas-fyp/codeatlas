@@ -29,6 +29,10 @@ _KEY = re.compile(r"[A-Z][A-Z0-9_]*-\d+\Z")
 _REPO = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\Z")
 
 
+# Frozen issue copies whose history the loader can rebuild; any other source is unavailable.
+_HISTORY_SOURCES = frozenset({"apache_mail_archive", "jira_rest", "jira_rest_cache"})
+
+
 def _time(value: object) -> datetime:
     if isinstance(value, datetime):
         if value.tzinfo is None:
@@ -246,6 +250,14 @@ class FrozenJira:
             )
         ):
             raise FrozenHistoryUnavailable("frozen issue history is incomplete")
+        source = issue.get("source")
+        if source not in _HISTORY_SOURCES:
+            raise FrozenHistoryUnavailable(f"unknown frozen history source {source!r}")
+        state = snapshot.get("state")
+        if not isinstance(state, dict) or state.get("source") != source:
+            raise FrozenHistoryUnavailable("frozen issue and cutoff state name different sources")
+        # A malformed timestamp in the frozen issue stops the whole case (ConfigError from
+        # `_time`), as for every other frozen file: a corrupt frozen source is never evaluated.
         if _time(fields["created"]) > self.cutoff:
             raise FrozenHistoryUnavailable("issue created after the cutoff")
         text = {name: fields.get(name) or "" for name in _TEXT_FIELDS}
@@ -261,17 +273,17 @@ class FrozenJira:
             if isinstance(item, dict) and item.get("field") in _TEXT_FIELDS
         ]
         before = [edit for edit in edits if _time(edit[1]["created"]) <= self.cutoff]
-        archived = issue.get("source") == "apache_mail_archive"
+        archived = source == "apache_mail_archive"
         if archived:
-            # The created text, then each archived edit (new value only), up to the cutoff.
+            # The created text, then each archived edit, up to the cutoff. The email carries the
+            # new value only, so the old value stays None (unknown) and is never filled in from
+            # the text before it.
             entries = []
             for index, history, item in before:
                 field = item["field"]
                 if not isinstance(item.get("toString"), str):
                     raise FrozenHistoryUnavailable(f"archived {field} edit has no new text")
-                entries.append(
-                    _entry(index, history, field, text[field], item["toString"], archived=True)
-                )
+                entries.append(_entry(index, history, field, None, item["toString"], archived=True))
                 text[field] = item["toString"]
         else:
             # Undo every edit after the cutoff, newest first, with its recorded old value.
@@ -301,7 +313,7 @@ class FrozenJira:
             )
         bounded = {
             "key": key,
-            "source": issue.get("source"),  # provenance for the frozen6 completeness gate
+            "source": source,  # provenance for the frozen6 completeness gate
             "fields": {"created": fields["created"], **text},
         }
         return bounded, entries
