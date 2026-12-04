@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from codeatlas.bundle.canonical import canonical_bytes
 from codeatlas.bundle.hashing import effective_policy_hash, sha256_hex
+from codeatlas.bundle.store import BundleStore
 from codeatlas.config import DEFAULT_POLICY
 from codeatlas.db_models import (
     Connection,
@@ -395,6 +396,36 @@ class JobService:
                 )
                 is not None
             )
+
+    def discard_unpublished(
+        self, job_id: str, bundle_hash: str, worker_id: str, store: BundleStore
+    ) -> bool:
+        """Remove a bundle this attempt stored but could not publish (TECH-008).
+
+        Attempts of one job build the same bundle, so its folder is shared with any later
+        attempt. The bundle is kept when an evaluation links to it, or when another worker now
+        holds a valid lease on the job and may be about to publish it. The decision and the
+        removal happen while the job row is locked, so no other worker can claim or complete
+        the job in between. Returns whether the bundle was removed.
+        """
+        with self.factory() as session, session.begin():
+            job = session.scalar(
+                select(EvaluationJob).where(EvaluationJob.id == job_id).with_for_update()
+            )
+            published = session.scalar(
+                select(EvaluationBundle.id).where(EvaluationBundle.bundle_hash == bundle_hash)
+            )
+            if published is not None:
+                return False
+            if (
+                job is not None
+                and job.status == "running"
+                and job.lease_owner != worker_id
+                and _lease_valid(job)
+            ):
+                return False  # a newer attempt owns the job; the folder is its bundle too
+            store.discard(bundle_hash)
+            return True
 
     def fail(self, job_id: str, code: str, message: str, worker_id: str | None = None) -> None:
         safe_message = _safe_failure_message(code)

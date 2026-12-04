@@ -112,3 +112,39 @@ def test_failed_verdict_write_leaves_no_corrupt_case_and_retry_publishes_one(
         assert _bundle_folders(settings) == [status["bundle_hash"]]
         replay = client.get(f"/api/evaluations/{job_id}/replay").json()
         assert replay["match"] is True
+
+
+def test_stale_attempt_keeps_the_bundle_a_newer_attempt_may_publish(tmp_path, monkeypatch) -> None:
+    """Attempts of one job build the same bundle folder. A stale worker that lost its lease must
+    not delete it while the worker now holding the lease has stored it and not yet published."""
+    from datetime import UTC, datetime, timedelta
+
+    from codeatlas.db_models import EvaluationJob
+
+    settings = _settings(tmp_path)
+    app = _app(tmp_path, database_url=settings.database_url)
+    job_id = _submit(app)
+
+    def newer_attempt_takes_over(self, job_id, bundle_hash, verdict, path, worker_id):
+        # While this (stale) attempt finishes, another worker claimed the job and stored the
+        # same bundle. This attempt's completion is then refused.
+        with app.state.session_factory() as session, session.begin():
+            job = session.get(EvaluationJob, job_id)
+            job.lease_owner = "newer-worker"
+            job.lease_expires_at = datetime.now(UTC) + timedelta(minutes=5)
+        raise RuntimeError("evaluation job is no longer owned by this worker")
+
+    monkeypatch.setattr(JobService, "complete", newer_attempt_takes_over)
+    run_worker(settings, once=True)
+    stored = _bundle_folders(settings)
+    assert len(stored) == 1  # kept for the newer attempt, not deleted under it
+
+    # The newer attempt publishes that same bundle, and it is a complete, replayable case.
+    monkeypatch.undo()
+    jobs: JobService = app.state.jobs
+    from codeatlas.bundle.store import load_verdict
+
+    verdict = load_verdict(settings.bundle_dir / stored[0])
+    jobs.complete(job_id, stored[0], verdict.value, "ignored", "newer-worker")
+    with TestClient(app) as client:
+        assert client.get(f"/api/evaluations/{job_id}/replay").json()["match"] is True

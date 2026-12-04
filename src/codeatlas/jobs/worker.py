@@ -124,7 +124,7 @@ def _execute(
         jobs.fail(job.id, code, "Evaluation failed", lease_token)
         LOGGER.warning("evaluation %s failed (%s, %s)", job.id, code, type(error).__name__)
         for saved in store.saved:
-            _discard_unpublished(saved, settings, jobs)
+            _discard_unpublished(job.id, saved, lease_token, settings, jobs)
     finally:
         stop_heartbeat.set()
         heartbeat_thread.join(timeout=2)
@@ -143,18 +143,18 @@ class _AttemptStore(BundleStore):
         return bundle_hash
 
 
-def _discard_unpublished(bundle_hash: str | None, settings: WebSettings, jobs: JobService) -> None:
+def _discard_unpublished(
+    job_id: str, bundle_hash: str, worker_id: str, settings: WebSettings, jobs: JobService
+) -> None:
     """Remove a bundle this attempt stored but could not publish (TECH-008).
 
-    Without this, a worker that lost its lease after storing the bundle left an orphan folder
-    that the case list showed as a case with no evaluation, and the retry added a second one.
-    A bundle another evaluation already links to is kept.
+    Without this, a failure after the bundle was stored left an orphan folder that the case
+    list showed as a case with no evaluation. A bundle that an evaluation links to, or that a
+    newer attempt holding the job's lease may still publish, is kept (see
+    `JobService.discard_unpublished`).
     """
-    if bundle_hash is None:
-        return
     try:
-        if not jobs.bundle_is_published(bundle_hash):
-            BundleStore(settings.bundle_dir).discard(bundle_hash)
+        jobs.discard_unpublished(job_id, bundle_hash, worker_id, BundleStore(settings.bundle_dir))
     except Exception:
         LOGGER.warning("could not clean up unpublished bundle %s", bundle_hash[:12])
 
