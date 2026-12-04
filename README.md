@@ -132,6 +132,22 @@ stack, entering valid read-only credentials in `/setup`, selecting a project/rep
 confirming the resulting bundle can replay. Do not report live provider integration as tested until
 that manual run has been completed.
 
+## Smoke test
+
+`scripts/smoke_test.py` checks a running service: `/health`, the stored cases, Basic Auth, and a
+replay of a stored bundle. With `--evaluate PR` it also submits a new evaluation of that pull
+request, waits for the worker to finish it (`--job-timeout`, default 300 s), and replays the new
+bundle, so it fails when no worker is running against the same database. Add `--fixture-project`
+on a service in fixture mode to select the recorded SBX project and sandbox repository first.
+
+```powershell
+uv run python scripts/smoke_test.py http://127.0.0.1:8000 --evaluate 1 --fixture-project
+```
+
+CI runs this against the built image with an API container and a worker container sharing one
+SQLite volume. CD runs the evaluation step on the live site only when the repository variable
+`SMOKE_EVALUATE_PR` is set (with `SMOKE_FIXTURE_PROJECT=true` for a fixture-mode deployment).
+
 ## Known limitations
 
 - This milestone is single-user and uses shared Basic Auth; it is not a multi-user service.
