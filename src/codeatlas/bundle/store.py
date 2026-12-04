@@ -5,6 +5,8 @@
 """
 
 import os
+import re
+import shutil
 import tempfile
 from pathlib import Path
 
@@ -53,6 +55,12 @@ class BundleStore:
         folder.mkdir(parents=True, exist_ok=True)
         _write_atomically(folder / BUNDLE_FILE, data)
         return hash_
+
+    def discard(self, bundle_hash: str) -> None:
+        """Remove a stored bundle that was never published (its job could not be completed)."""
+        if not re.fullmatch(r"[0-9a-f]{64}", bundle_hash):
+            raise ValueError("not a bundle hash")
+        shutil.rmtree(self.folder(bundle_hash), ignore_errors=True)
 
     def save_verdict(self, verdict: Verdict) -> None:
         folder = self.folder(verdict.bundle_hash)

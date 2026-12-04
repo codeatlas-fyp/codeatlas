@@ -361,6 +361,12 @@ class JobService:
             job = session.scalar(
                 select(EvaluationJob).where(EvaluationJob.id == job_id).with_for_update()
             )
+            if job is not None and job.status == "succeeded":
+                published = session.scalar(
+                    select(EvaluationBundle).where(EvaluationBundle.evaluation_id == job.id)
+                )
+                if published is not None and published.bundle_hash == bundle_hash:
+                    return  # a retry published the same bundle already: nothing to do
             if (
                 job is None
                 or job.status != "running"
@@ -379,6 +385,16 @@ class JobService:
             self._terminal(session, job, "succeeded", None, None)
             job.stage = "complete"
             self._event(session, job.id, "complete", "completed", "Evaluation completed")
+
+    def bundle_is_published(self, bundle_hash: str) -> bool:
+        """Whether any evaluation links to this stored bundle."""
+        with self.factory() as session:
+            return (
+                session.scalar(
+                    select(EvaluationBundle.id).where(EvaluationBundle.bundle_hash == bundle_hash)
+                )
+                is not None
+            )
 
     def fail(self, job_id: str, code: str, message: str, worker_id: str | None = None) -> None:
         safe_message = _safe_failure_message(code)
