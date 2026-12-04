@@ -83,6 +83,20 @@ merge commit, and the demo revision moves off `aefd533` only then.
 - The demo revision moves from `aefd533` only after the team agrees and a clean-clone check passes on the merge
   commit.
 
+## After the release: PR-body keys in the frozen loader (pending Areej)
+
+The frozen loader used to refuse AR-02 (apache/arrow #12863), whose keys ARROW-13798 and ARROW-14596 appear
+only in the PR body and the merge commit. A key in the frozen PR body now counts only when the merge commit
+message also contains it and that commit's first parent is `base_at_merge`; it becomes a PR-level work-item ref
+(`found_in: pr_body`, no commit), so it never explains a commit for C9. A body key the merge commit does not
+repeat is ignored and named in the collection notes.
+
+This changes loader output, so it waits for Areej's sign-off. Checked on all 28 real cases against `95f1997`:
+AR-02 now loads (REVIEW; C9 VIOLATED, C2 SATISFIED, C5 NOT_APPLICABLE, C1/C6 INSUFFICIENT under frozen-v4),
+which matches the reference verdict. Ten Airflow bundles gain one corroborated `pr_body` ref and a note, so
+their bundle hashes change; no rule result or verdict changes. All other cases are identical. Tests:
+`tests/integration/test_frozen_body_keys.py`. `pipeline.py` is not touched.
+
 ## Notes for the demo
 
 - Fixture PR 1 with the default policy gives UNKNOWN; this is the expected verdict for that recording.
