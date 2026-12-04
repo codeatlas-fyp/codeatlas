@@ -331,3 +331,29 @@ def test_total_that_changes_between_pages_is_rejected(client: JiraClient) -> Non
     ]
     with pytest.raises(CollectionError, match="changed while it was being read"):
         client.fetch_comments("SBX-6")
+
+
+@respx.mock
+def test_empty_nonterminal_page_without_total_fails_closed(client: JiraClient) -> None:
+    """The audit's REP-013 case: one history, then an empty page that says isLast=false."""
+    route = respx.get(f"{API}/issue/SBX-6/changelog")
+    route.side_effect = [
+        httpx.Response(200, json={"startAt": 0, "isLast": False, "values": [{"id": "1"}]}),
+        httpx.Response(200, json={"startAt": 1, "isLast": False, "values": []}),
+    ]
+    with pytest.raises(CollectionError, match="stalled after 1 items"):
+        client.fetch_changelog("SBX-6")
+
+
+@respx.mock
+def test_genuinely_empty_lists_still_work(client: JiraClient) -> None:
+    respx.get(f"{API}/issue/SBX-6/changelog").respond(200, json={"startAt": 0, "values": []})
+    assert client.fetch_changelog("SBX-6") == []
+    respx.get(f"{API}/issue/SBX-7/changelog").respond(
+        200, json={"startAt": 0, "isLast": False, "total": 0, "values": []}
+    )
+    assert client.fetch_changelog("SBX-7") == []
+    respx.get(f"{API}/issue/SBX-8/changelog").respond(
+        200, json={"startAt": 0, "isLast": True, "values": []}
+    )
+    assert client.fetch_changelog("SBX-8") == []

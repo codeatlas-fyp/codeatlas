@@ -133,7 +133,8 @@ class JiraClient:
         A list that stops early would silently drop history (TECH-010), so every page is
         checked: Jira must answer the offset that was asked for, the reported `total` must not
         change between pages, and paging may only end when `isLast` is true, a page is empty,
-        or `total` items were read. If it ends with fewer than `total` items, collection fails.
+        or `total` items were read. An empty page that says `isLast: false` cannot advance and
+        fails collection; so does a list that ends with fewer than `total` items.
         """
         start = 0
         expected_total: int | None = None
@@ -162,6 +163,19 @@ class JiraClient:
                         detail="paginated list changed while it was being read",
                     )
                 expected_total = total
+            if (
+                not values
+                and page.get("isLast") is False
+                and expected_total is None  # with a total, the check after the loop applies
+            ):
+                # Jira says more items follow but sent none, so paging cannot advance: the
+                # list read so far may be partial, never treat it as complete (TECH-010).
+                raise CollectionError(
+                    SOURCE,
+                    status=200,
+                    retryable=False,
+                    detail=f"paginated response stalled after {start} items (isLast is false)",
+                )
             yield from values
             start += len(values)
             if page.get("isLast") is True or not values:
