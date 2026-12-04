@@ -5,10 +5,11 @@ Additions approved in docs/specs/step-2-schema.md (S3): `collected_at`, `run_id`
 content-addressed, and the hash travels in `Verdict.bundle_hash`.
 """
 
-from typing import Literal
+from typing import Any, Literal
 
 from codeatlas.schema.evidence import (
     ChangedEntity,
+    ChangedFile,
     ChangeEvent,
     ChangeRef,
     CodeEdge,
@@ -22,6 +23,7 @@ from codeatlas.schema.evidence import (
     ResolvedPerson,
     Review,
     SemanticCandidate,
+    SemanticRunSummary,
     WorkItemRef,
 )
 from codeatlas.schema.policy import IdentityMap, Policy
@@ -48,6 +50,8 @@ class Verdict(Model):
 class EvidenceBundle(Model):
     schema_version: Literal["0"]
     change: ChangeRef
+    # Absent in legacy bundles; explicit null means the provider did not expose it.
+    pr_author_login: str | None = None
     codeatlas_version: str
     collected_at: UtcDatetime  # rules use this, never the clock
     run_id: str
@@ -56,6 +60,8 @@ class EvidenceBundle(Model):
     model_file_hashes: dict[str, str]  # model_id -> sha256 of the model file
     policy: Policy  # copied in so replay never reads live files
     effective_policy_hash: str | None = None
+    policy_source: str | None = None
+    identity_map_source: str | None = None
     identity_map: IdentityMap
     work_items: list[WorkItemRef]
     change_events: list[ChangeEvent]
@@ -72,3 +78,7 @@ class EvidenceBundle(Model):
     criteria: list[Criterion]
     candidates: list[SemanticCandidate]
     collection_notes: list[str]  # e.g. "work item SBX-99 not found"
+    changed_files: list[ChangedFile] | None = None
+    semantic_run: SemanticRunSummary | None = None
+    c9_rule_version: Literal["3", "4"] | None = None
+    frozen_jira_cutoff: dict[str, dict[str, Any]] | None = None

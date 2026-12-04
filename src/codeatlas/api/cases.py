@@ -10,7 +10,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from codeatlas.bundle.hashing import verdict_hash
 from codeatlas.bundle.replay import replay
@@ -92,6 +92,7 @@ class ReplayOutcome(_Out):
     match: bool
     refused: bool  # True when the bundle or verdict failed its integrity check
     message: str
+    limitations: list[str] = Field(default_factory=list)
 
 
 def check_hash(bundle_hash: str) -> None:
@@ -106,7 +107,14 @@ def evaluate_stored(bundle: EvidenceBundle, bundle_hash: str) -> Verdict:
     `api` cannot import `pipeline`, because `pipeline` imports `collect` (contract K2). A unit
     test checks both give identical verdicts on every fixture bundle.
     """
-    rules = default_rules()
+    rules = default_rules(
+        legacy_c5="pr_author_login" not in bundle.model_fields_set,
+        complete_file_inventory="changed_files" in bundle.model_fields_set,
+        semantic_run=bundle.semantic_run is not None,
+        advisory_c9=bundle.c9_rule_version == "3",
+        labelled_c9=bundle.c9_rule_version == "4",
+        frozen_cutoff=bundle.frozen_jira_cutoff is not None,
+    )
     results = run_rules(rules, bundle, bundle_links(bundle))
     value = decide(results)
     version = ruleset_version(rules)
@@ -142,7 +150,9 @@ def _title(bundle: EvidenceBundle) -> str | None:
 
 
 def _author(bundle: EvidenceBundle) -> str | None:
-    """The most frequent commit author (the schema holds no PR author)."""
+    """Use recorded PR identity; preserve historical display for legacy bundles."""
+    if "pr_author_login" in bundle.model_fields_set:
+        return bundle.pr_author_login
     names = Counter(c.author_login or c.author_email for c in bundle.commits)
     if not names:
         return None
@@ -265,4 +275,5 @@ class CaseStore:
             match=result.match,
             refused=False,
             message="recomputed verdict is identical" if result.match else "verdict differs",
+            limitations=list(result.limitations),
         )

@@ -30,6 +30,18 @@ class ChangeRef(Model):
     merge_base_sha: str
 
 
+class ChangedFile(Model):
+    """Complete Git delta; revisions are the bundle's merge base and head."""
+
+    old_path: str | None
+    new_path: str | None
+    change_type: Literal["added", "modified", "deleted", "renamed"]
+    old_mode: int
+    new_mode: int
+    old_oid: str
+    new_oid: str
+
+
 class WorkItemRef(Evidence):
     key: str
     found_in: Literal["branch", "pr_title", "pr_body", "commit"]
@@ -186,6 +198,9 @@ class Criterion(Model):
     derived_from_description: bool
 
 
+SemanticGate = Literal["accept", "review", "abstain"]
+
+
 class SemanticCandidate(Model):
     criterion_id: str
     entity_id: str
@@ -194,6 +209,45 @@ class SemanticCandidate(Model):
     fused_rank: int
     fused_score: float  # rounded to 4 decimals before hashing (step 3)
     model_id: str  # "<name>@<revision>"
+    # CA-02 (semantic-run-v1). None in bundles made before it; left out of the canonical
+    # bytes when None, so those bundles keep their hash.
+    codet5_rank: int | None = None
+    gate: SemanticGate | None = None
+
+
+class RankerRun(Model):
+    """One ranker in a semantic run, and whether it really ran."""
+
+    name: Literal["bm25", "minilm", "codet5p"]
+    model_id: str  # "<name>@<revision>", or "<name>@unavailable"
+    state: Literal["ok", "unavailable", "fallback"]
+    reason: str | None  # why it is unavailable, or what it fell back to
+
+
+class CriterionGate(Model):
+    """The accept/review/abstain decision for one criterion."""
+
+    criterion_id: str
+    gate: Literal["accept", "review", "abstain", "unavailable"]
+    top_score: float | None  # the score the thresholds were applied to
+    reason: str
+
+
+class SemanticRunSummary(Model):
+    """How the semantic candidates were made (semantic-run-v1), frozen into the bundle so
+    replay never reads a live model, corpus or calibration file."""
+
+    schema_id: Literal["semantic-run-v1"]
+    pinned_sha: str  # the commit the corpus was read at
+    corpus_hash: str
+    chunker_version: str
+    rankers: list[RankerRun]
+    calibration_id: str  # e.g. "gate@dev-2026-11-20"
+    # None: no finite threshold ("never accept", or no calibrated gate ranker ran). Never inf,
+    # because strict JSON (the API, the export) has no Infinity.
+    accept_threshold: float | None
+    review_threshold: float | None
+    gates: list[CriterionGate]
 
 
 class TraceLink(Model):

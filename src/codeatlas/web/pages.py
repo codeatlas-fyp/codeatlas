@@ -7,13 +7,13 @@ from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Query, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, Response
 from fastapi.templating import Jinja2Templates
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
 from codeatlas import __version__
 from codeatlas.api.cases import CaseError, CaseStore, CaseSummary
-from codeatlas.api.routes import Store
+from codeatlas.api.routes import Store, get_graph, get_semantic_runs
 from codeatlas.web.views import (
     CASE_NAMES,
     LINK_LABELS,
@@ -50,6 +50,14 @@ VERDICT_FILTERS = ("ALL", "FAIL", "REVIEW", "UNKNOWN", "PASS")
 
 
 SIDEBAR_RECENT = 6
+
+
+@router.get("/app", include_in_schema=False)
+def react_application() -> Response:
+    index = STATIC_DIR / "application" / "index.html"
+    if not index.is_file():
+        return HTMLResponse("The application build is not available. Use /setup.", status_code=503)
+    return FileResponse(index, media_type="text/html")
 
 
 def _page(request: Request, name: str, status_code: int = 200, **context: Any) -> HTMLResponse:
@@ -114,6 +122,16 @@ def case_list(
     )
 
 
+@router.get("/setup", response_class=HTMLResponse)
+def setup_page(request: Request) -> HTMLResponse:
+    return _page(
+        request,
+        "setup.html",
+        nav_active="setup",
+        source_mode=request.app.state.settings.source_mode,
+    )
+
+
 @router.get("/cases/{bundle_hash}", response_class=HTMLResponse)
 def case_page(request: Request, bundle_hash: str, store: Store) -> HTMLResponse:
     case = store.get(bundle_hash)
@@ -149,6 +167,8 @@ def links_page(request: Request, bundle_hash: str, store: Store) -> HTMLResponse
         "links.html",
         case=case,
         view=links_view(case, links),
+        graph=get_graph(bundle_hash, store),
+        semantic_runs=get_semantic_runs(bundle_hash, store),
         replay=store.replay(bundle_hash),
         tab="links",
     )
