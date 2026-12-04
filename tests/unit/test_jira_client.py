@@ -291,3 +291,43 @@ def test_object_where_list_expected_is_a_collection_error(client: JiraClient) ->
 
     with pytest.raises(CollectionError, match="not a list"):
         client.fetch_status_categories("SBX")
+
+
+# --- TECH-010: pagination never stops early without saying so --------------------------------
+
+
+@respx.mock
+def test_is_last_before_reported_total_is_rejected(client: JiraClient) -> None:
+    route = respx.get(f"{API}/issue/SBX-6/changelog")
+    route.side_effect = [
+        httpx.Response(200, json=page([{"id": "1"}, {"id": "2"}], 0, False)),
+        httpx.Response(200, json=page([{"id": "3"}], 2, True)),  # isLast, but total is 5
+    ]
+    with pytest.raises(CollectionError, match="incomplete paginated response: 3 of 5"):
+        client.fetch_changelog("SBX-6")
+
+
+@respx.mock
+def test_page_that_ignores_the_requested_offset_is_rejected(client: JiraClient) -> None:
+    route = respx.get(f"{API}/issue/SBX-6/changelog")
+    route.side_effect = [
+        httpx.Response(200, json=page([{"id": "1"}, {"id": "2"}], 0, False)),
+        httpx.Response(200, json=page([{"id": "1"}, {"id": "2"}], 0, False)),
+    ]
+    with pytest.raises(CollectionError, match="started at 0, expected 2"):
+        client.fetch_changelog("SBX-6")
+
+
+@respx.mock
+def test_total_that_changes_between_pages_is_rejected(client: JiraClient) -> None:
+    route = respx.get(f"{API}/issue/SBX-6/comment")
+    route.side_effect = [
+        httpx.Response(
+            200, json={"startAt": 0, "maxResults": 1, "total": 2, "comments": [{"id": "a"}]}
+        ),
+        httpx.Response(
+            200, json={"startAt": 1, "maxResults": 1, "total": 3, "comments": [{"id": "b"}]}
+        ),
+    ]
+    with pytest.raises(CollectionError, match="changed while it was being read"):
+        client.fetch_comments("SBX-6")
