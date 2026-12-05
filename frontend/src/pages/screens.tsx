@@ -1,7 +1,6 @@
-import { Link, useParams, useSearchParams } from "react-router";
+import { Link } from "react-router";
 import { PageHeader } from "../app/PageHeader";
 import { isFixtureMode, useSetup } from "../app/setup";
-import { shortHash } from "../app/format";
 import { Workspace } from "../features/workspace/Workspace";
 import { Placeholder } from "./Placeholder";
 
@@ -20,18 +19,6 @@ export function EvaluatePage() {
   return <>
     {fixtures && <FixtureEvaluateNote />}
     <Workspace />
-  </>;
-}
-
-export function ComparePage() {
-  const [params] = useSearchParams();
-  const before = params.get("before") ?? "";
-  const after = params.get("after") ?? "";
-  return <>
-    <PageHeader crumbs={[{ label: "Evaluations", to: "/evaluations" }, { label: "Compare" }]} eyebrow="Compare" title="Compare two evaluations" sub="Same pull request, evaluated twice. What changed between the two stored cases." />
-    <Placeholder sources={["GET /api/evaluations/compare"]}>
-      {before && after ? <>Before <span className="mono">{shortHash(before, 8)}</span> · after <span className="mono">{shortHash(after, 8)}</span>.</> : "Select two evaluations in History."}
-    </Placeholder>
   </>;
 }
 
