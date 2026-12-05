@@ -32,7 +32,8 @@ const KNOWN_LEGACY = new Set([
 
 describe("no domain data in src", () => {
   const checks: [string, RegExp][] = [
-    ["Jira key", /\b[A-Z][A-Z0-9]{1,9}-\d+\b/],
+    // Standard names such as SHA-256 or UTF-8 look like keys and are allowed.
+    ["Jira key", /\b(?!(?:SHA|UTF|ISO)-)[A-Z][A-Z0-9]{1,9}-\d+\b/],
     ["40-hex SHA", /\b[0-9a-f]{40}\b/i],
     ["e-mail address", /[\w.+-]+@[\w-]+\.[a-z]{2,}/i],
     ["rule id", /["'`][^"'`]*\bC[1-9]\b[^"'`]*["'`]/],
