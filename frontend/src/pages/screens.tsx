@@ -50,11 +50,6 @@ export function ComparePage() {
   </>;
 }
 
-export function CaseOverviewTab() {
-  const { hash = "" } = useParams();
-  return <Placeholder sources={[`GET /api/cases/${shortHash(hash)}/view`]} />;
-}
-
 export function RequirementTab() {
   const { hash = "", key = "" } = useParams();
   return <Placeholder sources={[`GET /api/cases/${shortHash(hash)}/requirements/${key}/view`]} />;
