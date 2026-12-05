@@ -1,6 +1,6 @@
 import { request } from "./client";
 import type {
-  CaseSummary, CaseView, EvaluationStages, EvaluationSummary, LinksView, ReplayOutcome, RequirementView, SemanticRun, Setup,
+  CaseSummary, CaseView, EvaluationStages, EvaluationSummary, GraphView, LinksView, ReplayOutcome, RequirementView, SemanticRun, Setup,
 } from "./types";
 
 const segment = encodeURIComponent;
@@ -31,6 +31,10 @@ export function getLinksView(bundleHash: string, signal?: AbortSignal): Promise<
 
 export function getSemanticRuns(bundleHash: string, signal?: AbortSignal): Promise<SemanticRun[]> {
   return request<SemanticRun[]>(`/api/cases/${segment(bundleHash)}/semantic-runs`, { signal });
+}
+
+export function getGraph(bundleHash: string, signal?: AbortSignal): Promise<GraphView> {
+  return request<GraphView>(`/api/cases/${segment(bundleHash)}/graph`, { signal });
 }
 
 /** Path of the raw replay JSON, for the "Raw JSON" link. */

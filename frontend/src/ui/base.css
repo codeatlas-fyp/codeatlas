@@ -199,8 +199,25 @@ tr.problem td{background:linear-gradient(90deg,var(--fail-t),transparent 70%)}
 .linkmap .s{font-size:11px;fill:var(--muted)}
 .legend{font-size:12px;color:var(--muted);gap:14px}
 
+/* ===== graph ===== */
+.gwrap{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start}
+.canvas{background:var(--white) radial-gradient(#DCE7EA 1px,transparent 1px) 0 0/22px 22px;border:1px solid var(--hair);border-radius:var(--r-card)}
+.graphsvg .colhead{font-size:11px;font-weight:800;letter-spacing:.06em;fill:var(--muted)}
+.gnode{cursor:pointer;outline:none}
+.gnode rect{fill:var(--white);stroke:var(--hair);stroke-width:1.5}
+.gnode text{font-family:var(--mono);font-size:11.5px;fill:var(--ink)}
+.gnode:hover rect{stroke:var(--primary)}
+.gnode:focus-visible rect{stroke:var(--primary);stroke-width:3}
+.gnode.sel rect{stroke:var(--ink);stroke-width:2.5;fill:var(--primary-t)}
+.gedge{fill:none;stroke:#9DB3BC;stroke-width:1.6}
+.gedge.dashed{stroke-dasharray:6 4} .gedge.dotted{stroke-dasharray:1.5 3.5}
+.gedge.hot{stroke:var(--primary);stroke-width:2.6}
+.graphsvg marker path{fill:#9DB3BC}
+.linkbtn{background:none;border:0;padding:0;font:inherit;color:var(--primary-d);text-decoration:underline;cursor:pointer;text-align:left}
+.linkbtn[aria-pressed="true"]{font-weight:800}
+
 @media (max-width:900px){
-  .rules,.hero3{grid-template-columns:1fr}
+  .rules,.hero3,.gwrap{grid-template-columns:1fr}
 }
 @media (max-width:900px){
   .kpis,.grid2{grid-template-columns:1fr}
