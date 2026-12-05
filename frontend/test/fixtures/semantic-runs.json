@@ -1,0 +1,180 @@
+[
+  {
+    "schema_version": "semantic-run-v1",
+    "criterion_id": "SBX-4:v1:ac1",
+    "source_revision": "7fb10cb99b53498760ee064096581631377411a7",
+    "candidate_universe_hash": "c50dd2374de59087d16f76a2b3b78224112da85b59361ef57bc1f1236b2e564f",
+    "model_id": "bm25@rank-bm25-okapi",
+    "model_revision": null,
+    "representation_version": "chunker@1",
+    "status": "fallback",
+    "gate_profile": "gate@dev-codeatlas-self (provisional)",
+    "reason": "no calibrated dense ranker ran; BM25 alone is never accepted",
+    "rankers": [
+      {
+        "name": "bm25",
+        "model_id": "bm25@rank-bm25-okapi",
+        "state": "ok",
+        "reason": null
+      },
+      {
+        "name": "codet5p",
+        "model_id": "codet5p@unavailable",
+        "state": "unavailable",
+        "reason": "disabled (bm25_only)"
+      },
+      {
+        "name": "minilm",
+        "model_id": "minilm@unavailable",
+        "state": "unavailable",
+        "reason": "disabled (bm25_only)"
+      }
+    ],
+    "candidates": [
+      {
+        "entity_id": "payments.fees.is_fee_waivable",
+        "file": "payments/fees.py",
+        "start_line": 17,
+        "end_line": 19,
+        "revision": "7fb10cb99b53498760ee064096581631377411a7",
+        "rank": 1,
+        "raw_score": 0.0164,
+        "score_kind": "rrf_fused_score",
+        "accepted": null
+      },
+      {
+        "entity_id": "payments.fees.calculate_late_fee",
+        "file": "payments/fees.py",
+        "start_line": 9,
+        "end_line": 14,
+        "revision": "7fb10cb99b53498760ee064096581631377411a7",
+        "rank": 2,
+        "raw_score": 0.0161,
+        "score_kind": "rrf_fused_score",
+        "accepted": null
+      },
+      {
+        "entity_id": "loans.Loan.mark_returned",
+        "file": "loans.py",
+        "start_line": 14,
+        "end_line": 16,
+        "revision": "7fb10cb99b53498760ee064096581631377411a7",
+        "rank": 3,
+        "raw_score": 0.0159,
+        "score_kind": "rrf_fused_score",
+        "accepted": null
+      },
+      {
+        "entity_id": "payments.fees.round_fee_to_cents",
+        "file": "payments/fees.py",
+        "start_line": 27,
+        "end_line": 28,
+        "revision": "7fb10cb99b53498760ee064096581631377411a7",
+        "rank": 4,
+        "raw_score": 0.0156,
+        "score_kind": "rrf_fused_score",
+        "accepted": null
+      },
+      {
+        "entity_id": "payments.fees.format_receipt",
+        "file": "payments/fees.py",
+        "start_line": 22,
+        "end_line": 24,
+        "revision": "7fb10cb99b53498760ee064096581631377411a7",
+        "rank": 5,
+        "raw_score": 0.0154,
+        "score_kind": "rrf_fused_score",
+        "accepted": null
+      }
+    ]
+  },
+  {
+    "schema_version": "semantic-run-v1",
+    "criterion_id": "SBX-4:v1:ac2",
+    "source_revision": "7fb10cb99b53498760ee064096581631377411a7",
+    "candidate_universe_hash": "c50dd2374de59087d16f76a2b3b78224112da85b59361ef57bc1f1236b2e564f",
+    "model_id": "bm25@rank-bm25-okapi",
+    "model_revision": null,
+    "representation_version": "chunker@1",
+    "status": "fallback",
+    "gate_profile": "gate@dev-codeatlas-self (provisional)",
+    "reason": "no calibrated dense ranker ran; BM25 alone is never accepted",
+    "rankers": [
+      {
+        "name": "bm25",
+        "model_id": "bm25@rank-bm25-okapi",
+        "state": "ok",
+        "reason": null
+      },
+      {
+        "name": "codet5p",
+        "model_id": "codet5p@unavailable",
+        "state": "unavailable",
+        "reason": "disabled (bm25_only)"
+      },
+      {
+        "name": "minilm",
+        "model_id": "minilm@unavailable",
+        "state": "unavailable",
+        "reason": "disabled (bm25_only)"
+      }
+    ],
+    "candidates": [
+      {
+        "entity_id": "payments.fees.is_fee_waivable",
+        "file": "payments/fees.py",
+        "start_line": 17,
+        "end_line": 19,
+        "revision": "7fb10cb99b53498760ee064096581631377411a7",
+        "rank": 1,
+        "raw_score": 0.0164,
+        "score_kind": "rrf_fused_score",
+        "accepted": null
+      },
+      {
+        "entity_id": "payments.fees.calculate_late_fee",
+        "file": "payments/fees.py",
+        "start_line": 9,
+        "end_line": 14,
+        "revision": "7fb10cb99b53498760ee064096581631377411a7",
+        "rank": 2,
+        "raw_score": 0.0161,
+        "score_kind": "rrf_fused_score",
+        "accepted": null
+      },
+      {
+        "entity_id": "loans.Loan.mark_returned",
+        "file": "loans.py",
+        "start_line": 14,
+        "end_line": 16,
+        "revision": "7fb10cb99b53498760ee064096581631377411a7",
+        "rank": 3,
+        "raw_score": 0.0159,
+        "score_kind": "rrf_fused_score",
+        "accepted": null
+      },
+      {
+        "entity_id": "loans.Loan",
+        "file": "loans.py",
+        "start_line": 6,
+        "end_line": 16,
+        "revision": "7fb10cb99b53498760ee064096581631377411a7",
+        "rank": 4,
+        "raw_score": 0.0156,
+        "score_kind": "rrf_fused_score",
+        "accepted": null
+      },
+      {
+        "entity_id": "payments.fees.format_receipt",
+        "file": "payments/fees.py",
+        "start_line": 22,
+        "end_line": 24,
+        "revision": "7fb10cb99b53498760ee064096581631377411a7",
+        "rank": 5,
+        "raw_score": 0.0154,
+        "score_kind": "rrf_fused_score",
+        "accepted": null
+      }
+    ]
+  }
+]

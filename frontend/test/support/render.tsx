@@ -23,6 +23,17 @@ export function caseRoutes(bundleHash: string, view: Stub, replay: Stub): Record
   return { [`/api/cases/${bundleHash}/view`]: view, [`/api/cases/${bundleHash}/replay`]: replay };
 }
 
+/** Stubs for a case's Timeline (one key), Trace links, semantic runs and Graph endpoints. */
+export function caseTabRoutes(bundleHash: string, key: string, stubs: { requirement?: Stub; links?: Stub; runs?: Stub; graph?: Stub }): Record<string, Stub> {
+  const base = `/api/cases/${bundleHash}`;
+  const routes: Record<string, Stub> = {};
+  if (stubs.requirement) routes[`${base}/requirements/${encodeURIComponent(key)}/view`] = stubs.requirement;
+  if (stubs.links) routes[`${base}/links/view`] = stubs.links;
+  if (stubs.runs) routes[`${base}/semantic-runs`] = stubs.runs;
+  if (stubs.graph) routes[`${base}/graph`] = stubs.graph;
+  return routes;
+}
+
 /** Render the whole app at `path` (relative to /app) with stubbed API answers. */
 export function renderApp(path: string, overrides: Record<string, Stub> = {}) {
   const fetchSpy = stubApi(shellRoutes(overrides));
