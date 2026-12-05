@@ -1,0 +1,729 @@
+{
+  "candidate_sha": "b07af2a40f4095b2145f5419b97a27f99e21e217",
+  "eval_candidate_sha": "8f09dc82d745077241d8f52a86cb77fa682d862e",
+  "scoring_definitions_sha256": "9ff3c3f86ccddfe2d1fcc099b6e640409fc0358357e20570fb67f92254735d98",
+  "predictions_sha256": "1770f381cb78a4663a65e63ae39cf6c3a928599ac6ef292a894374f92712eb8c",
+  "G11_sha256": "ff8b7c9ef18dc1372f3398108a650598b371a87a89a7c446b2cf23e30503d23c",
+  "d2_policy": "notification-upper-bound-v1",
+  "package_versions": {
+    "alembic": "1.20.1",
+    "annotated-doc": "0.0.5",
+    "annotated-types": "0.8.0",
+    "anyio": "4.15.1",
+    "anysqlite": "0.0.5",
+    "ast_serialize": "0.12.0",
+    "certifi": "2026.7.22",
+    "cffi": "2.1.1",
+    "cfgv": "3.5.0",
+    "click": "8.5.0",
+    "cloudpickle": "3.1.2",
+    "codeatlas": "0.1.0",
+    "colorama": "0.4.6",
+    "coverage": "7.16.2",
+    "cryptography": "50.0.2",
+    "distlib": "0.4.3",
+    "fastapi": "0.142.2",
+    "filelock": "4.0.9",
+    "fsspec": "2026.9.0",
+    "GitHubKit": "0.16.1",
+    "GitHubKit-schemas": "26.9.29",
+    "GitHubKit-schemas-2026-03-10": "26.9.29",
+    "grimp": "3.17",
+    "h11": "0.16.0",
+    "hf-xet": "1.7.0",
+    "hishel": "1.4.0",
+    "httpcore": "1.0.9",
+    "httpx": "0.28.1",
+    "huggingface_hub": "1.33.0",
+    "hypothesis": "6.168.5",
+    "identify": "2.6.20",
+    "idna": "3.20",
+    "import-linter": "2.15",
+    "iniconfig": "2.3.0",
+    "Jinja2": "3.1.6",
+    "joblib": "1.6.0",
+    "libcst": "1.9.0",
+    "librt": "0.16.0",
+    "linkify-it-py": "2.2.0",
+    "Mako": "1.4.3",
+    "markdown-it-py": "4.2.0",
+    "MarkupSafe": "3.0.4",
+    "mdit-py-plugins": "0.6.1",
+    "mdurl": "0.1.2",
+    "mpmath": "1.3.0",
+    "msgpack": "1.2.3",
+    "mutmut": "3.8.0",
+    "mypy": "2.4.0",
+    "mypy_extensions": "1.1.0",
+    "narwhals": "2.27.1",
+    "networkx": "3.7",
+    "nodeenv": "1.11.0",
+    "numpy": "2.5.3",
+    "opentelemetry-api": "1.45.0",
+    "orjson": "3.12.0",
+    "packaging": "26.3",
+    "pathspec": "1.1.1",
+    "platformdirs": "4.12.2",
+    "pluggy": "1.6.0",
+    "pre_commit": "4.6.2",
+    "psycopg": "3.3.8",
+    "psycopg-binary": "3.3.8",
+    "pycparser": "3.0",
+    "pydantic": "2.13.5",
+    "pydantic_core": "2.46.5",
+    "pydantic-settings": "2.15.0",
+    "pygit2": "1.20.1",
+    "Pygments": "2.21.0",
+    "pytest": "9.1.1",
+    "pytest-cov": "7.1.0",
+    "pytest-socket": "0.8.1",
+    "python-discovery": "1.6.1",
+    "python-dotenv": "1.2.4",
+    "PyYAML": "6.0.3",
+    "rank-bm25": "0.2.2",
+    "regex": "2026.9.29",
+    "respx": "0.23.1",
+    "rich": "15.0.0",
+    "ruff": "0.16.10",
+    "safetensors": "0.8.0",
+    "scikit-learn": "1.9.1",
+    "scipy": "1.18.1",
+    "sentence-transformers": "6.1.0",
+    "setproctitle": "1.3.8",
+    "setuptools": "84.0.0",
+    "shellingham": "1.5.4",
+    "sortedcontainers": "2.4.0",
+    "SQLAlchemy": "2.1.8",
+    "starlette": "1.7.0",
+    "sympy": "1.14.0",
+    "textual": "8.2.8",
+    "threadpoolctl": "3.7.0",
+    "tokenizers": "0.23.3",
+    "torch": "2.14.1",
+    "tqdm": "4.70.1",
+    "transformers": "5.19.0",
+    "tree-sitter": "0.26.0",
+    "tree-sitter-python": "0.25.0",
+    "typer": "0.27.2",
+    "types-PyYAML": "6.0.12.20260906",
+    "typing_extensions": "4.16.0",
+    "typing-inspection": "0.4.4",
+    "tzdata": "2026.6",
+    "uvicorn": "0.54.0",
+    "virtualenv": "21.14.5"
+  },
+  "policy_hashes": {
+    "AF-01": "b4bf5557a5562e42cad25f8f8bae25ef09f13b159cdfc62d6a1b0e762ffddb55",
+    "AF-02": "b4bf5557a5562e42cad25f8f8bae25ef09f13b159cdfc62d6a1b0e762ffddb55",
+    "AF-03": "b4bf5557a5562e42cad25f8f8bae25ef09f13b159cdfc62d6a1b0e762ffddb55",
+    "AF-04": "b4bf5557a5562e42cad25f8f8bae25ef09f13b159cdfc62d6a1b0e762ffddb55",
+    "AF-05": "b4bf5557a5562e42cad25f8f8bae25ef09f13b159cdfc62d6a1b0e762ffddb55",
+    "AF-06": "b4bf5557a5562e42cad25f8f8bae25ef09f13b159cdfc62d6a1b0e762ffddb55",
+    "AF-07": "b4bf5557a5562e42cad25f8f8bae25ef09f13b159cdfc62d6a1b0e762ffddb55",
+    "AF-08": "b4bf5557a5562e42cad25f8f8bae25ef09f13b159cdfc62d6a1b0e762ffddb55",
+    "AF-R01": "b4bf5557a5562e42cad25f8f8bae25ef09f13b159cdfc62d6a1b0e762ffddb55",
+    "AF-R02": "b4bf5557a5562e42cad25f8f8bae25ef09f13b159cdfc62d6a1b0e762ffddb55",
+    "AF-R03": "b4bf5557a5562e42cad25f8f8bae25ef09f13b159cdfc62d6a1b0e762ffddb55",
+    "AR-01": "b4bf5557a5562e42cad25f8f8bae25ef09f13b159cdfc62d6a1b0e762ffddb55",
+    "AR-02": "b4bf5557a5562e42cad25f8f8bae25ef09f13b159cdfc62d6a1b0e762ffddb55",
+    "AR-03": "b4bf5557a5562e42cad25f8f8bae25ef09f13b159cdfc62d6a1b0e762ffddb55",
+    "AR-04": "b4bf5557a5562e42cad25f8f8bae25ef09f13b159cdfc62d6a1b0e762ffddb55",
+    "AR-05": "b4bf5557a5562e42cad25f8f8bae25ef09f13b159cdfc62d6a1b0e762ffddb55",
+    "AR-06": "b4bf5557a5562e42cad25f8f8bae25ef09f13b159cdfc62d6a1b0e762ffddb55",
+    "AR-07": "b4bf5557a5562e42cad25f8f8bae25ef09f13b159cdfc62d6a1b0e762ffddb55",
+    "AR-08": "b4bf5557a5562e42cad25f8f8bae25ef09f13b159cdfc62d6a1b0e762ffddb55",
+    "AR-R01": "b4bf5557a5562e42cad25f8f8bae25ef09f13b159cdfc62d6a1b0e762ffddb55",
+    "SP-01": "b4bf5557a5562e42cad25f8f8bae25ef09f13b159cdfc62d6a1b0e762ffddb55",
+    "SP-02": "b4bf5557a5562e42cad25f8f8bae25ef09f13b159cdfc62d6a1b0e762ffddb55",
+    "SP-03": "b4bf5557a5562e42cad25f8f8bae25ef09f13b159cdfc62d6a1b0e762ffddb55",
+    "SP-04": "b4bf5557a5562e42cad25f8f8bae25ef09f13b159cdfc62d6a1b0e762ffddb55",
+    "SP-05": "b4bf5557a5562e42cad25f8f8bae25ef09f13b159cdfc62d6a1b0e762ffddb55",
+    "SP-06": "b4bf5557a5562e42cad25f8f8bae25ef09f13b159cdfc62d6a1b0e762ffddb55",
+    "SP-07": "b4bf5557a5562e42cad25f8f8bae25ef09f13b159cdfc62d6a1b0e762ffddb55",
+    "SP-08": "b4bf5557a5562e42cad25f8f8bae25ef09f13b159cdfc62d6a1b0e762ffddb55"
+  },
+  "tree_sha": "ca7565c6236779613d22d89891ed75c023357c35",
+  "source_tree": "D:\\cf2check-work\\candidate",
+  "case_ids": [
+    "AF-01",
+    "AF-02",
+    "AF-03",
+    "AF-04",
+    "AF-05",
+    "AF-06",
+    "AF-07",
+    "AF-08",
+    "AF-R01",
+    "AF-R02",
+    "AF-R03",
+    "AR-01",
+    "AR-02",
+    "AR-03",
+    "AR-04",
+    "AR-05",
+    "AR-06",
+    "AR-07",
+    "AR-08",
+    "AR-R01",
+    "SP-01",
+    "SP-02",
+    "SP-03",
+    "SP-04",
+    "SP-05",
+    "SP-06",
+    "SP-07",
+    "SP-08"
+  ],
+  "case_repos": {
+    "AF-01": "airflow",
+    "AF-02": "airflow",
+    "AF-03": "airflow",
+    "AF-04": "airflow",
+    "AF-05": "airflow",
+    "AF-06": "airflow",
+    "AF-07": "airflow",
+    "AF-08": "airflow",
+    "AF-R01": "airflow",
+    "AF-R02": "airflow",
+    "AF-R03": "airflow",
+    "AR-01": "arrow",
+    "AR-02": "arrow",
+    "AR-03": "arrow",
+    "AR-04": "arrow",
+    "AR-05": "arrow",
+    "AR-06": "arrow",
+    "AR-07": "arrow",
+    "AR-08": "arrow",
+    "AR-R01": "arrow",
+    "SP-01": "spark",
+    "SP-02": "spark",
+    "SP-03": "spark",
+    "SP-04": "spark",
+    "SP-05": "spark",
+    "SP-06": "spark",
+    "SP-07": "spark",
+    "SP-08": "spark"
+  },
+  "case_hashes": {
+    "AF-01": "8b09199f42a4b0531c77bc455645dde9aab41e103744eedcdeed3fd08601d230",
+    "AF-02": "05c093a8a9239f5b89a8a82fffe5d899eab6fe72cdc00ae805240670cea3454b",
+    "AF-03": "19423a4c7ca9c72eef6a75969b018fa8338ff3b97f234c2af2d4f6485d253b33",
+    "AF-04": "ee2309547d9000c528b8c516abe4b5df80002791aa6a11c73774e689f36a33ee",
+    "AF-05": "ef112a376d859ae1121daf759f2e8918e79789f44d73ba7d4e81e59142a8932e",
+    "AF-06": "dd34246a431753968229d443002d49a2f0d664441842e93ffa9a39878ad13e68",
+    "AF-07": "b012ce744bca1082513a1f27dd23b867a276364eafc09eb9c56fdfced84459e5",
+    "AF-08": "4112a960280bedfb36b27a9717fa99214fe5cd0408de4fca1f8ae9314fd7ccd2",
+    "AF-R01": "2b17c60ab13dbc28c869380ed384e2b4e88b0b38c9e97861dd008339e494b65a",
+    "AF-R02": "8cbf4c8b433bd1fae14ed05067614d1fde8887c84fce4d2107f1996cb787caa9",
+    "AF-R03": "5d14b57ad6ea170c5d4b481c99f9184993f9f89cc302017577d881ef50af19d5",
+    "AR-01": "bb639dc02f88662ecf60f52a4cb35d0cd3753bc51ae0f15c69e2398351708802",
+    "AR-02": "430b2e616185c1d18e9f6ec84d35371545f57ff6e866f793b1ba26bdbec55347",
+    "AR-03": "1acbf7634c229c5adb94461c2da95bc9aaef38301c91207e33a64883c1f95bcb",
+    "AR-04": "12d207da1d594f462d8afc25e78e4468a1dc330f95bed5748e5dbde57e82a43e",
+    "AR-05": "a0f7724f35a3150979b3560bbd32fc376811502bb15b19651075e7eea3ebdd0c",
+    "AR-06": "b9d4b75a2c1a6e6c87d3020a4f2ef9722add5e83d63257420f98ecee8d4be9a6",
+    "AR-07": "bd6b7f4e47256af1784a369f7956544d753be2582ac19e8c839b274cffd5c1d4",
+    "AR-08": "aafcafe946feefe0b41d699aa387fb5f51f7be274228027e8dfe44fa81ec49f2",
+    "AR-R01": "22deaf5957904e6567279db4250cb81622492d7fd6bd52e6b18d52aa8e453764",
+    "SP-01": "a64ed1bfeedeec168a499c013b1aa1452ff32b96a5762e27f0e40d33d5dd3956",
+    "SP-02": "9dfe5d47c28f49ed7d13e9a8f6f251b6717278d8905fc84a558f540b6c164be1",
+    "SP-03": "960a259931ffce174a64864b1f11d13750cb0a14bda044c4c1c3c05ea0593d69",
+    "SP-04": "f82d84edf071f7f7f350c27f683ae52dd90ec326ff15d8f853c7c663372375e5",
+    "SP-05": "77e425e8cd40568ffcb8c06bf7a95d981bfaf0398855b950cc86dd17a7999aa5",
+    "SP-06": "3683adefb83606f8defbf3963fd2a6a90d00786251a1e8fec1bfe245d0458022",
+    "SP-07": "506925be451487eda5f49d5ee4593918f3fbec8110f49a6109b037d5845afc1a",
+    "SP-08": "9da037fae089f7d4d455bb980b373f7552a1840978c0d652f6becc839255db60"
+  },
+  "extractor": "criteria@0.2.1",
+  "c9_version": "4",
+  "frozen_history": true,
+  "cutoff_criteria": true,
+  "strict_git_evidence": true,
+  "bm25_only": true,
+  "expected_ruleset": "C1@1-frozen6-d2a,C2@1,C3@1-frozen4,C4@1-frozen4,C5@3,C6@1-frozen6-d2a,C7@0-stub-frozen4,C8@1-frozen4,C9@4",
+  "ruleset_note": "No-key cases may retain frozen4 C1/C6 selection without a history marker; inspect per bundle.",
+  "python_version": "3.12.12",
+  "codeatlas_version": "0.1.0",
+  "os": "Windows-11-10.0.26100-SP0",
+  "locked_venv": "C:\\Users\\4STAR\\Documents\\codeatlas\\.venv",
+  "dependency_hashes": {
+    "pyproject.toml": "456ee0e45174323d46c7340b157437afd902e8a72490152138432e436000b667",
+    "uv.lock": "24cbdbaa808eb7e43e7cefe43768c47a5c942e9592fda53c6fd76c4130f0ae0c"
+  },
+  "eval_sha": "5b5aa42d8041d4bd1acd88949a75f306943701b6",
+  "case_input_digest": "ba62f379f9bdae7cdac768a379ec523aa0f2f0f49270fa6d8b3cd803279a1a03",
+  "repos": {
+    "airflow": {
+      "path": "D:\\cf2check-work\\repos\\airflow",
+      "head": "4f890689490fc119b67e1d85361d81f72ecd2024",
+      "pinned_shas": [
+        "c082065f3be07e1c5f39bb86e2b4a06413238631",
+        "0a99aad6c282aebcc178326a2e0cd41f67d8cd52",
+        "30ff89bede9093f3a9fdca163907b4a505c9d41a",
+        "b4c7538b86094c39a8231fa6d4a3e0f42174c198",
+        "eeec376b574d70980327295cd6c796d64a9aa13f",
+        "1d238c247e435e2ae166487c868ac1cd3b20df53",
+        "0f9983f472025621a09fe69a5fcb458663c05847",
+        "6882d355b91a47a5d3190102914e40b784c04c29",
+        "14b3e52ce08c79ee9a5b7ee383b5263a61497edb",
+        "3cfe4a1c9dc49c91839e9c278b97f9c18033fdf4",
+        "e344f61f6777fa2aa371da48dac79596b93257c1",
+        "0f04be2fc2dc6f756d5b71e68afd12974a5f2d38",
+        "9ed4895263f8683a576c3fb332598c5efb26284b",
+        "504cfbac1a4ec2e2fd169523ed357808f63881bb",
+        "1d6766ed274529814707042d6ae9f60e2f39e763",
+        "bdcd7cd9d4e7896112462c3e1be906c50fe21940",
+        "1a58880626e0eba5dd19167e159634797f792711",
+        "16a9ae22920b566cc4780c6ab963ef8777635ec4",
+        "3a6d5ed0bc48929c347df51bd60c819640af5eab",
+        "11262c6d42c4612890a6eec71783e0a6d5b22c17",
+        "1859f04e24915dbd52be65850f5b21b81a467edc",
+        "a6bc4165ff3d3588ec5dc802f411e071adf80cb3",
+        "65ef8f3f810d90efa1d868f0bda460c0d13321f2",
+        "38194ee1622f83f4d879b9669e7b601055bcd507",
+        "62f60702248a614ad4ddce46e04b6ee94f94faa9",
+        "bf29ef3286bc27df66b6f3ad42d19c56fd14e115",
+        "1c99d971ed70fccb554bb7304ba212f85edb17ae",
+        "60cfbf6173538a220cd8ce23451fa511caeec50d",
+        "e5ff4a17fe73ceed5fd4369e95a2409238333e68",
+        "3669652413703dbaed6bd6a47bb6527a9e2d6d8c",
+        "9b79c3963c8e9c9d3830e64f17ec0830ea062f7a",
+        "4e1b0aa7c52e79eeb99698e6190e6f39ca3cab7f",
+        "054d185fdf33fd6a7228dfb2d47de0c273a99c6d"
+      ],
+      "pin_checks": [
+        {
+          "sha": "c082065f3be07e1c5f39bb86e2b4a06413238631",
+          "type": "commit"
+        },
+        {
+          "sha": "0a99aad6c282aebcc178326a2e0cd41f67d8cd52",
+          "type": "commit"
+        },
+        {
+          "sha": "30ff89bede9093f3a9fdca163907b4a505c9d41a",
+          "type": "commit"
+        },
+        {
+          "sha": "b4c7538b86094c39a8231fa6d4a3e0f42174c198",
+          "type": "commit"
+        },
+        {
+          "sha": "eeec376b574d70980327295cd6c796d64a9aa13f",
+          "type": "commit"
+        },
+        {
+          "sha": "1d238c247e435e2ae166487c868ac1cd3b20df53",
+          "type": "commit"
+        },
+        {
+          "sha": "0f9983f472025621a09fe69a5fcb458663c05847",
+          "type": "commit"
+        },
+        {
+          "sha": "6882d355b91a47a5d3190102914e40b784c04c29",
+          "type": "commit"
+        },
+        {
+          "sha": "14b3e52ce08c79ee9a5b7ee383b5263a61497edb",
+          "type": "commit"
+        },
+        {
+          "sha": "3cfe4a1c9dc49c91839e9c278b97f9c18033fdf4",
+          "type": "commit"
+        },
+        {
+          "sha": "e344f61f6777fa2aa371da48dac79596b93257c1",
+          "type": "commit"
+        },
+        {
+          "sha": "0f04be2fc2dc6f756d5b71e68afd12974a5f2d38",
+          "type": "commit"
+        },
+        {
+          "sha": "9ed4895263f8683a576c3fb332598c5efb26284b",
+          "type": "commit"
+        },
+        {
+          "sha": "504cfbac1a4ec2e2fd169523ed357808f63881bb",
+          "type": "commit"
+        },
+        {
+          "sha": "1d6766ed274529814707042d6ae9f60e2f39e763",
+          "type": "commit"
+        },
+        {
+          "sha": "bdcd7cd9d4e7896112462c3e1be906c50fe21940",
+          "type": "commit"
+        },
+        {
+          "sha": "1a58880626e0eba5dd19167e159634797f792711",
+          "type": "commit"
+        },
+        {
+          "sha": "16a9ae22920b566cc4780c6ab963ef8777635ec4",
+          "type": "commit"
+        },
+        {
+          "sha": "3a6d5ed0bc48929c347df51bd60c819640af5eab",
+          "type": "commit"
+        },
+        {
+          "sha": "11262c6d42c4612890a6eec71783e0a6d5b22c17",
+          "type": "commit"
+        },
+        {
+          "sha": "1859f04e24915dbd52be65850f5b21b81a467edc",
+          "type": "commit"
+        },
+        {
+          "sha": "a6bc4165ff3d3588ec5dc802f411e071adf80cb3",
+          "type": "commit"
+        },
+        {
+          "sha": "65ef8f3f810d90efa1d868f0bda460c0d13321f2",
+          "type": "commit"
+        },
+        {
+          "sha": "38194ee1622f83f4d879b9669e7b601055bcd507",
+          "type": "commit"
+        },
+        {
+          "sha": "62f60702248a614ad4ddce46e04b6ee94f94faa9",
+          "type": "commit"
+        },
+        {
+          "sha": "bf29ef3286bc27df66b6f3ad42d19c56fd14e115",
+          "type": "commit"
+        },
+        {
+          "sha": "1c99d971ed70fccb554bb7304ba212f85edb17ae",
+          "type": "commit"
+        },
+        {
+          "sha": "60cfbf6173538a220cd8ce23451fa511caeec50d",
+          "type": "commit"
+        },
+        {
+          "sha": "e5ff4a17fe73ceed5fd4369e95a2409238333e68",
+          "type": "commit"
+        },
+        {
+          "sha": "3669652413703dbaed6bd6a47bb6527a9e2d6d8c",
+          "type": "commit"
+        },
+        {
+          "sha": "9b79c3963c8e9c9d3830e64f17ec0830ea062f7a",
+          "type": "commit"
+        },
+        {
+          "sha": "4e1b0aa7c52e79eeb99698e6190e6f39ca3cab7f",
+          "type": "commit"
+        },
+        {
+          "sha": "054d185fdf33fd6a7228dfb2d47de0c273a99c6d",
+          "type": "commit"
+        }
+      ]
+    },
+    "arrow": {
+      "path": "D:\\cf2check-work\\repos\\arrow",
+      "head": "a937a6caa6e026c207ba4fc4b4015e3cbd8468ca",
+      "pinned_shas": [
+        "e92c77564592fadc0d8e6a34964f79d26b9448d4",
+        "041cd7069648a16c1bb9eb1c2c1ef1cc2e9b6943",
+        "b0bca6261e52b37eba05d3e411312688f2005552",
+        "83dda5c312238a2ce6e4d553e689444a8f665606",
+        "ccaef092c297b8af5d375bc542d908cda8fd415e",
+        "82d44460abea751d738ece30925180885a497859",
+        "5eaae545a4680a7dfa9d55a6848ae64b0d279970",
+        "530d8272eaf8c2b2404d634a5dbf06780c0cdf66",
+        "5441c4b10c0ce44315f18b2ff6c6970ad62258de",
+        "dcd6efb924c5464af403021cf932d143785c4f59",
+        "4f08a9b6d0f1249f3f3246167e18360da52a6f0d",
+        "cedb4f8112b9c622dad88e0b6e8e0600f7e52746",
+        "6c88c332e1e4040da43a0039416c4a9ecb9f83d1",
+        "f03f090d0c9fd6c85e046e2790c5d443729f6b30",
+        "4a2668346cf55e01fb97add2bd561392c9e55068",
+        "d3b8e2ff2c7da98cc426a9699c1c99c0f402d677",
+        "8411fedeb85120e889d3d134066c223b04955083",
+        "0bae875bb8d992aab762e7fd81eef24bda7963ad",
+        "2f7ab171f598b474c428c9fe62cbd5afb3ea1e76",
+        "f3e09b9b6e4ae9398844354ce0578903e857772a",
+        "c544a8bb025d5fb1226637780275c8753f81dcb3",
+        "718c924f1d6965e89806c9369b3f41ffff15c24a",
+        "cc2265a358717f0039e428b4c8b217153dee54f0",
+        "af47f038c43fd1a3fda6a54e56a57a3f5f8da22d"
+      ],
+      "pin_checks": [
+        {
+          "sha": "e92c77564592fadc0d8e6a34964f79d26b9448d4",
+          "type": "commit"
+        },
+        {
+          "sha": "041cd7069648a16c1bb9eb1c2c1ef1cc2e9b6943",
+          "type": "commit"
+        },
+        {
+          "sha": "b0bca6261e52b37eba05d3e411312688f2005552",
+          "type": "commit"
+        },
+        {
+          "sha": "83dda5c312238a2ce6e4d553e689444a8f665606",
+          "type": "commit"
+        },
+        {
+          "sha": "ccaef092c297b8af5d375bc542d908cda8fd415e",
+          "type": "commit"
+        },
+        {
+          "sha": "82d44460abea751d738ece30925180885a497859",
+          "type": "commit"
+        },
+        {
+          "sha": "5eaae545a4680a7dfa9d55a6848ae64b0d279970",
+          "type": "commit"
+        },
+        {
+          "sha": "530d8272eaf8c2b2404d634a5dbf06780c0cdf66",
+          "type": "commit"
+        },
+        {
+          "sha": "5441c4b10c0ce44315f18b2ff6c6970ad62258de",
+          "type": "commit"
+        },
+        {
+          "sha": "dcd6efb924c5464af403021cf932d143785c4f59",
+          "type": "commit"
+        },
+        {
+          "sha": "4f08a9b6d0f1249f3f3246167e18360da52a6f0d",
+          "type": "commit"
+        },
+        {
+          "sha": "cedb4f8112b9c622dad88e0b6e8e0600f7e52746",
+          "type": "commit"
+        },
+        {
+          "sha": "6c88c332e1e4040da43a0039416c4a9ecb9f83d1",
+          "type": "commit"
+        },
+        {
+          "sha": "f03f090d0c9fd6c85e046e2790c5d443729f6b30",
+          "type": "commit"
+        },
+        {
+          "sha": "4a2668346cf55e01fb97add2bd561392c9e55068",
+          "type": "commit"
+        },
+        {
+          "sha": "d3b8e2ff2c7da98cc426a9699c1c99c0f402d677",
+          "type": "commit"
+        },
+        {
+          "sha": "8411fedeb85120e889d3d134066c223b04955083",
+          "type": "commit"
+        },
+        {
+          "sha": "0bae875bb8d992aab762e7fd81eef24bda7963ad",
+          "type": "commit"
+        },
+        {
+          "sha": "2f7ab171f598b474c428c9fe62cbd5afb3ea1e76",
+          "type": "commit"
+        },
+        {
+          "sha": "f3e09b9b6e4ae9398844354ce0578903e857772a",
+          "type": "commit"
+        },
+        {
+          "sha": "c544a8bb025d5fb1226637780275c8753f81dcb3",
+          "type": "commit"
+        },
+        {
+          "sha": "718c924f1d6965e89806c9369b3f41ffff15c24a",
+          "type": "commit"
+        },
+        {
+          "sha": "cc2265a358717f0039e428b4c8b217153dee54f0",
+          "type": "commit"
+        },
+        {
+          "sha": "af47f038c43fd1a3fda6a54e56a57a3f5f8da22d",
+          "type": "commit"
+        }
+      ]
+    },
+    "spark": {
+      "path": "D:\\cf2check-work\\repos\\spark",
+      "head": "7e45b3c7e0339498a5550e0a105351f334209127",
+      "pinned_shas": [
+        "1d4ab7c7ded0bcdcbfeed801608e911dbec09d89",
+        "11760e3799374d65372b5fcdca699f4daa2162e6",
+        "ef6d944449236d1d13074b7149ca249b7984d99f",
+        "a6c724ed816bd83cc6b3f5178b462e63b8e85972",
+        "93c10d0f3e432329c5b8d4701c24996ab0b370f8",
+        "20d35667786c03f6c8206a60a21c2f30b4a0fd96",
+        "9612db3fc9c38204b2bf9f724dedb9ec5f636556",
+        "3319361ca67212d2ae373bb46c5b6f2d80d792a4",
+        "905aadc02f932c213a06b35d8fcdf4357e3ba011",
+        "c98725a2b9574ba3c9a10567af740db7467df59d",
+        "fbcab01ffb672dda98f6f472da44aed26b59b2a5",
+        "5e0cccb152d8713f47962633ee826855060ee3eb",
+        "01b557d3121ccfc6ab7edeae70f40c52269c814a",
+        "7a6b98965bf40993ea2e7837ded1c79813bec5d8",
+        "4d9a79a90645af3175292094f0788b303cd18f57",
+        "885f4733c413bdbb110946361247fbbd19f6bba9",
+        "4274fb8806c25519cac829d00b01132fe08c0cac",
+        "cb28f909e8b34f452ce84b2c9489d5ec4ed0523d",
+        "a1ac5c57c7b79fb70656638d284b77dfc4261d35",
+        "db7f346729d481f6ea6fcc88e381fda33de9b3f1",
+        "86a8d931ec64ef4a61ac6b88021e31f8733c77e5",
+        "c4d5390dd032d17a40ad50e38f0ed7bd9bbd4698",
+        "264d8fd7b8f2a653ddaa027adc7a194d017c9eda",
+        "0a7222901f32d414cfffd4bcec66d2a2f042dde9"
+      ],
+      "pin_checks": [
+        {
+          "sha": "1d4ab7c7ded0bcdcbfeed801608e911dbec09d89",
+          "type": "commit"
+        },
+        {
+          "sha": "11760e3799374d65372b5fcdca699f4daa2162e6",
+          "type": "commit"
+        },
+        {
+          "sha": "ef6d944449236d1d13074b7149ca249b7984d99f",
+          "type": "commit"
+        },
+        {
+          "sha": "a6c724ed816bd83cc6b3f5178b462e63b8e85972",
+          "type": "commit"
+        },
+        {
+          "sha": "93c10d0f3e432329c5b8d4701c24996ab0b370f8",
+          "type": "commit"
+        },
+        {
+          "sha": "20d35667786c03f6c8206a60a21c2f30b4a0fd96",
+          "type": "commit"
+        },
+        {
+          "sha": "9612db3fc9c38204b2bf9f724dedb9ec5f636556",
+          "type": "commit"
+        },
+        {
+          "sha": "3319361ca67212d2ae373bb46c5b6f2d80d792a4",
+          "type": "commit"
+        },
+        {
+          "sha": "905aadc02f932c213a06b35d8fcdf4357e3ba011",
+          "type": "commit"
+        },
+        {
+          "sha": "c98725a2b9574ba3c9a10567af740db7467df59d",
+          "type": "commit"
+        },
+        {
+          "sha": "fbcab01ffb672dda98f6f472da44aed26b59b2a5",
+          "type": "commit"
+        },
+        {
+          "sha": "5e0cccb152d8713f47962633ee826855060ee3eb",
+          "type": "commit"
+        },
+        {
+          "sha": "01b557d3121ccfc6ab7edeae70f40c52269c814a",
+          "type": "commit"
+        },
+        {
+          "sha": "7a6b98965bf40993ea2e7837ded1c79813bec5d8",
+          "type": "commit"
+        },
+        {
+          "sha": "4d9a79a90645af3175292094f0788b303cd18f57",
+          "type": "commit"
+        },
+        {
+          "sha": "885f4733c413bdbb110946361247fbbd19f6bba9",
+          "type": "commit"
+        },
+        {
+          "sha": "4274fb8806c25519cac829d00b01132fe08c0cac",
+          "type": "commit"
+        },
+        {
+          "sha": "cb28f909e8b34f452ce84b2c9489d5ec4ed0523d",
+          "type": "commit"
+        },
+        {
+          "sha": "a1ac5c57c7b79fb70656638d284b77dfc4261d35",
+          "type": "commit"
+        },
+        {
+          "sha": "db7f346729d481f6ea6fcc88e381fda33de9b3f1",
+          "type": "commit"
+        },
+        {
+          "sha": "86a8d931ec64ef4a61ac6b88021e31f8733c77e5",
+          "type": "commit"
+        },
+        {
+          "sha": "c4d5390dd032d17a40ad50e38f0ed7bd9bbd4698",
+          "type": "commit"
+        },
+        {
+          "sha": "264d8fd7b8f2a653ddaa027adc7a194d017c9eda",
+          "type": "commit"
+        },
+        {
+          "sha": "0a7222901f32d414cfffd4bcec66d2a2f042dde9",
+          "type": "commit"
+        }
+      ]
+    }
+  },
+  "runner_path": "C:\\Users\\4STAR\\Documents\\cf2check\\phasee\\tools\\run_official.py",
+  "runner_sha256": "3e557ff12c7a212b89904e7fabc766238c845ed94dad80350a92061c2f777bec",
+  "workers": 1,
+  "environment_scrub_patterns": [
+    "TOKEN",
+    "SECRET",
+    "PASSWORD",
+    "AUTH",
+    "JIRA",
+    "GITHUB"
+  ],
+  "environment_removed_names": [],
+  "environment_set": {
+    "HF_HUB_OFFLINE": "1",
+    "TRANSFORMERS_OFFLINE": "1",
+    "PYTHONIOENCODING": "utf-8",
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "GIT_NO_LAZY_FETCH": "1",
+    "GIT_OPTIONAL_LOCKS": "0",
+    "GIT_TERMINAL_PROMPT": "0"
+  },
+  "authorisation": "The listed historical flags are authorized by the integrator on 5 Dec 2026 for readiness; authoritative run requires separate exact-SHA approval.",
+  "flags": [
+    "--frozen-history",
+    "--cutoff-criteria",
+    "--criteria-extractor",
+    "criteria@0.2.1",
+    "--c9-rule-version",
+    "4"
+  ],
+  "per_case_command": "<venv-python> -I -B -c <pinned candidate src bootstrap> collect-frozen --case <case-dir> --repo-path <hydrated-copy> --store <store> --frozen-history --cutoff-criteria --criteria-extractor criteria@0.2.1 --c9-rule-version 4",
+  "schema_checker_sha256": "3f1f3f8a0f6a82835ff69adcf12056a4d8c50ac6a8202048470afeeb02b6e5c8",
+  "original18_sha256": "66a74961ed21b63bee01933e7a503ce8f0c2fbdc0966f20704328ed32dfa5346",
+  "prerun_checks_sha256": "c783fc3ef96f3b7c22fda3cca5df1e70119089192885ef5eb61b6b0cdfffb1d5",
+  "compatible_prior_configs": [
+    "0063de1c0f4fdaba72f178b2e89c879368ffcf77d44513055ccdf457309900c7",
+    "4dd8b7972cc21db5cf1e4603d065337bc471862ebddbb3eb23aba21536806913",
+    "6ce31df8fa23f80db5107ae88ba223382bf0e0a46d1c5683c96dc6068f50b28f",
+    "a631574c949c518f77e681b1935a677ce16e190ed95e605ec0fd4ecd48d28fd5",
+    "a64cd69759d033b726618315e9fe66a815335ae9fb76e837175c1a6543c8cc16",
+    "aeb52ff607f73f7099523d6004a685815b118e5f97210764c468eca78d5add54"
+  ],
+  "resume_reason": "All-list summary validation accepts explicitly nullable cited metadata and SHA provenance. LF/CRLF config byte variants are explicitly recorded after execution-field equality verification. Six valid records preserved."
+}

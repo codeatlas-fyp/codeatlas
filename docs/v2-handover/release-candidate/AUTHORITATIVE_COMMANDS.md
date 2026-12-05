@@ -1,0 +1,12 @@
+# Authoritative commands — PREPARED ONLY, NOT EXECUTED
+
+The approved authoritative source must be the pinned develop SHA after #62, #63 and the fix PR merge. Do not substitute the current candidate SHA. Compare merged tree with candidate using tools/recheck_after_merge.py; repeat affected checks if different. Freeze a new official config with the resulting develop SHA/tree, evaluator SHA, runner/helper hashes, all case/policy/source hashes, definitions and predictions. Areej must approve exact official configuration and scoring definitions. Official packets remain unchanged until separate approval of all three regenerated cases.
+
+PowerShell, one command per line (replace placeholders only after approval):
+
+```powershell
+& "C:\Users\4STAR\Documents\codeatlas\.venv\Scripts\python.exe" -I -B -c "import sys,runpy;sys.path.insert(0,r'C:\Users\4STAR\Documents\cf2check\phasee\tools');runpy.run_path(r'C:\Users\4STAR\Documents\cf2check\phasee\tools\run_official.py',run_name='__main__')" --mode official --sha <PINNED_MERGED_DEVELOP_SHA> --config <APPROVED_OFFICIAL_CONFIG> --config-sha256 <CONFIG_SHA256> --out "C:\Users\4STAR\Documents\cf2check\phasee\official\v2" --store "D:\cf2check-work\stores\official-v2" --workers 1
+& "C:\Users\4STAR\Documents\codeatlas\.venv\Scripts\python.exe" -I -B -c "import sys,runpy;sys.path.insert(0,r'D:\cf2check-work\eval-integration\scripts');runpy.run_path(r'D:\cf2check-work\eval-integration\scripts\governance_release.py',run_name='__main__')" --config <APPROVED_OFFICIAL_CONFIG> --config-sha256 <CONFIG_SHA256> --definitions "C:\Users\4STAR\Documents\cf2check\phasee\plan\scoring-definitions.md" --cohort "C:\Users\4STAR\Documents\cf2check\phasee\plan\governance28.csv" --original18 "C:\Users\4STAR\Documents\cf2check\phasee\plan\original18.csv" --records "C:\Users\4STAR\Documents\cf2check\phasee\official\v2" --cases "C:\Users\4STAR\Documents\codeatlas-eval\eval\cases" --scope "D:\cf2check-work\eval-integration\eval\rules_scope.yaml" --out "C:\Users\4STAR\Documents\cf2check\phasee\official\scores-v2" --approval "C:\Users\4STAR\Documents\cf2check\phasee\APPROVED_OFFICIAL_SCORING.txt"
+```
+
+Runner requires phasee/APPROVED_OFFICIAL_RUN.txt containing the exact approved SHA. Scorer requires a separate APPROVED_OFFICIAL_SCORING.txt containing that SHA. The commands explicitly bootstrap sibling imports while retaining isolated Python mode. No approval file was created. These commands cannot be literally finalized until the approved merged SHA/config exist.

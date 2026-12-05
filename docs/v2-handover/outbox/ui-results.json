@@ -1,0 +1,519 @@
+{
+  "kind": "READINESS_ONLY_NOT_OFFICIAL_NOT_SCORED",
+  "candidate_sha": "b07af2a40f4095b2145f5419b97a27f99e21e217",
+  "candidate_tree": "ca7565c6236779613d22d89891ed75c023357c35",
+  "eval_sha": "8f09dc82d745077241d8f52a86cb77fa682d862e",
+  "config_path": "C:\\Users\\4STAR\\Documents\\cf2check\\phasee\\config\\run-config.v2-resume-3.json",
+  "config_sha256": "f044daa52c5381db8a97c92cf897b86d60fa2b2204dbd79078ced2eff40ac90b",
+  "case_count": 28,
+  "completed": 28,
+  "replayed": 28,
+  "criteria_cases": 26,
+  "cohorts": {
+    "original18": {
+      "cohort_n": 18,
+      "v1_completed": 18,
+      "v2_completed": 18,
+      "v1_criteria_cases": 0,
+      "v2_criteria_cases": 16,
+      "v2_candidate_cases": 16,
+      "v2_missing_attribution": 0,
+      "v2_replayed": 18
+    },
+    "full28": {
+      "cohort_n": 28,
+      "v1_completed": 18,
+      "v2_completed": 28,
+      "v1_criteria_cases": 0,
+      "v2_criteria_cases": 26,
+      "v2_candidate_cases": 26,
+      "v2_missing_attribution": 0,
+      "v2_replayed": 28
+    }
+  },
+  "verdicts": {
+    "REVIEW": 17,
+    "UNKNOWN": 11
+  },
+  "C1_C6": {
+    "INSUFFICIENT_EVIDENCE": 26,
+    "SATISFIED": 27,
+    "VIOLATED": 3
+  },
+  "cutoff_dossiers": [
+    {
+      "case": "AF-03",
+      "determination": "ESTABLISHED",
+      "old_count": 17,
+      "candidate_count": 7,
+      "official_packet": "UNCHANGED_PENDING_AREEJ_APPROVAL",
+      "reason": "Exact-issue Description Updated notification is at/before cutoff. Under Areej's stated rule its current description is in force; the standalone previous-value block is superseded text. Distinct Created notification corroborates the older description. After-cutoff notifications and mentions are listed separately and are not used to move a late edit before cutoff."
+    },
+    {
+      "case": "AF-R03",
+      "determination": "ESTABLISHED",
+      "old_count": 1,
+      "candidate_count": 1,
+      "official_packet": "UNCHANGED_PENDING_AREEJ_APPROVAL",
+      "reason": "Exact-issue Description Updated notification is at/before cutoff. Under Areej's stated rule its current description is in force; the standalone previous-value block is superseded text. Distinct Created notification corroborates the older description. After-cutoff notifications and mentions are listed separately and are not used to move a late edit before cutoff."
+    },
+    {
+      "case": "AR-05",
+      "determination": "ESTABLISHED",
+      "old_count": 1,
+      "candidate_count": 3,
+      "official_packet": "UNCHANGED_PENDING_AREEJ_APPROVAL",
+      "reason": "REST cache has no description change events; creation notifications for the exact issue, at/before cutoff, carry the same two numbered requests. The apparent post-cutoff description update belongs to ARROW-16240 and is excluded. The exact-issue summary update is at/before cutoff and independently recorded in REST history. The list split preserves the question in item 2 rather than resolving it."
+    }
+  ],
+  "cases": [
+    {
+      "case": "AF-01",
+      "status": "ok",
+      "exit": 2,
+      "preflight": "passed",
+      "criteria_per_key": {
+        "AIRFLOW-5653": 3
+      },
+      "candidates": 15,
+      "C1": "INSUFFICIENT_EVIDENCE",
+      "C6": "INSUFFICIENT_EVIDENCE",
+      "C9": "VIOLATED",
+      "verdict": "REVIEW",
+      "bundle_hash": "aa52846b42678a04dbb14918fdccac9389a57246c0ddcbfaa6f6a650e6a56963",
+      "replay": true
+    },
+    {
+      "case": "AF-02",
+      "status": "ok",
+      "exit": 2,
+      "preflight": "passed",
+      "criteria_per_key": {
+        "AIRFLOW-5683": 4
+      },
+      "candidates": 20,
+      "C1": "INSUFFICIENT_EVIDENCE",
+      "C6": "INSUFFICIENT_EVIDENCE",
+      "C9": "VIOLATED",
+      "verdict": "REVIEW",
+      "bundle_hash": "2e7c09620ab8b11bb35572c800f70ebb3e533b03f3a3006d1edb3c84ee119605",
+      "replay": true
+    },
+    {
+      "case": "AF-03",
+      "status": "ok",
+      "exit": 2,
+      "preflight": "passed",
+      "criteria_per_key": {
+        "AIRFLOW-5744": 7
+      },
+      "candidates": 35,
+      "C1": "INSUFFICIENT_EVIDENCE",
+      "C6": "INSUFFICIENT_EVIDENCE",
+      "C9": "SATISFIED",
+      "verdict": "UNKNOWN",
+      "bundle_hash": "923bcc21175f4170aa7555ddb30068b847d2f2ef62c10b3c6d3597ffd2da0270",
+      "replay": true
+    },
+    {
+      "case": "AF-04",
+      "status": "ok",
+      "exit": 2,
+      "preflight": "passed",
+      "criteria_per_key": {
+        "AIRFLOW-5714": 3
+      },
+      "candidates": 15,
+      "C1": "INSUFFICIENT_EVIDENCE",
+      "C6": "INSUFFICIENT_EVIDENCE",
+      "C9": "SATISFIED",
+      "verdict": "UNKNOWN",
+      "bundle_hash": "49dba9a976eb2c026e31a124a189e115307a94a8e77af164bc3fa29c48bcecca",
+      "replay": true
+    },
+    {
+      "case": "AF-05",
+      "status": "ok",
+      "exit": 2,
+      "preflight": "passed",
+      "criteria_per_key": {
+        "AIRFLOW-3632": 3
+      },
+      "candidates": 15,
+      "C1": "INSUFFICIENT_EVIDENCE",
+      "C6": "INSUFFICIENT_EVIDENCE",
+      "C9": "VIOLATED",
+      "verdict": "REVIEW",
+      "bundle_hash": "8faa0c8864d43520a7f0470b7ab802d421700fab5692d1c22b815cf24f97ba69",
+      "replay": true
+    },
+    {
+      "case": "AF-06",
+      "status": "ok",
+      "exit": 2,
+      "preflight": "passed",
+      "criteria_per_key": {
+        "AIRFLOW-6122": 1
+      },
+      "candidates": 5,
+      "C1": "INSUFFICIENT_EVIDENCE",
+      "C6": "INSUFFICIENT_EVIDENCE",
+      "C9": "VIOLATED",
+      "verdict": "REVIEW",
+      "bundle_hash": "1fdb90827561ef189fccf2ecfb1825e062d7c23c672a9690daaa0e32044e0f39",
+      "replay": true
+    },
+    {
+      "case": "AF-07",
+      "status": "ok",
+      "exit": 2,
+      "preflight": "passed",
+      "criteria_per_key": {
+        "AIRFLOW-3189": 2
+      },
+      "candidates": 10,
+      "C1": "INSUFFICIENT_EVIDENCE",
+      "C6": "INSUFFICIENT_EVIDENCE",
+      "C9": "SATISFIED",
+      "verdict": "UNKNOWN",
+      "bundle_hash": "85c8e789cb59288d69519b12c7681445347396149c268f08e35c2ea3c717f9ab",
+      "replay": true
+    },
+    {
+      "case": "AF-08",
+      "status": "ok",
+      "exit": 2,
+      "preflight": "passed",
+      "criteria_per_key": {
+        "AIRFLOW-6316": 2
+      },
+      "candidates": 10,
+      "C1": "INSUFFICIENT_EVIDENCE",
+      "C6": "INSUFFICIENT_EVIDENCE",
+      "C9": "NOT_APPLICABLE",
+      "verdict": "UNKNOWN",
+      "bundle_hash": "d28adc9bf759ec34e8d66ab811b904b17f298f4c4d94703f98a1b524c5ed86ad",
+      "replay": true
+    },
+    {
+      "case": "AF-R01",
+      "status": "ok",
+      "exit": 2,
+      "preflight": "passed",
+      "criteria_per_key": {
+        "AIRFLOW-6391": 1
+      },
+      "candidates": 5,
+      "C1": "INSUFFICIENT_EVIDENCE",
+      "C6": "INSUFFICIENT_EVIDENCE",
+      "C9": "VIOLATED",
+      "verdict": "REVIEW",
+      "bundle_hash": "1e48b0c101cc9052e847aece0a8d8f7a71090e8b173e875a89f91cc6fd38538b",
+      "replay": true
+    },
+    {
+      "case": "AF-R02",
+      "status": "ok",
+      "exit": 2,
+      "preflight": "passed",
+      "criteria_per_key": {
+        "AIRFLOW-6140": 1
+      },
+      "candidates": 5,
+      "C1": "INSUFFICIENT_EVIDENCE",
+      "C6": "INSUFFICIENT_EVIDENCE",
+      "C9": "VIOLATED",
+      "verdict": "REVIEW",
+      "bundle_hash": "b0828ec26083e6329f7db89205afc31e926523d6ae7b140a2c0d95e491beeb98",
+      "replay": true
+    },
+    {
+      "case": "AF-R03",
+      "status": "ok",
+      "exit": 2,
+      "preflight": "passed",
+      "criteria_per_key": {
+        "AIRFLOW-6101": 1
+      },
+      "candidates": 5,
+      "C1": "INSUFFICIENT_EVIDENCE",
+      "C6": "INSUFFICIENT_EVIDENCE",
+      "C9": "VIOLATED",
+      "verdict": "REVIEW",
+      "bundle_hash": "a68b807c572c7e8a94c461d91673a4d0b9bce0e494fc6fa1332e4ee1f3631044",
+      "replay": true
+    },
+    {
+      "case": "AR-01",
+      "status": "ok",
+      "exit": 2,
+      "preflight": "passed",
+      "criteria_per_key": {
+        "ARROW-13922": 2
+      },
+      "candidates": 10,
+      "C1": "SATISFIED",
+      "C6": "SATISFIED",
+      "C9": "SATISFIED",
+      "verdict": "UNKNOWN",
+      "bundle_hash": "00655b64e32d65b835f828d62769ddd92a33fa957820eb4cc1a655aa5491d82a",
+      "replay": true
+    },
+    {
+      "case": "AR-02",
+      "status": "ok",
+      "exit": 2,
+      "preflight": "passed",
+      "criteria_per_key": {
+        "ARROW-11259": 3,
+        "ARROW-13798": 3,
+        "ARROW-14596": 2
+      },
+      "candidates": 40,
+      "C1": "SATISFIED",
+      "C6": "SATISFIED",
+      "C9": "VIOLATED",
+      "verdict": "REVIEW",
+      "bundle_hash": "a87fe1b6dc3487e1e1eb0cf5b58ae17525388972a738d61b7805bc2aeff125f8",
+      "replay": true
+    },
+    {
+      "case": "AR-03",
+      "status": "ok",
+      "exit": 2,
+      "preflight": "passed",
+      "criteria_per_key": {
+        "ARROW-16018": 3
+      },
+      "candidates": 15,
+      "C1": "SATISFIED",
+      "C6": "SATISFIED",
+      "C9": "NOT_APPLICABLE",
+      "verdict": "UNKNOWN",
+      "bundle_hash": "dd6997a0219a6f448edde6731a10ff38970d8183374cac7e03230cc0154e1fb3",
+      "replay": true
+    },
+    {
+      "case": "AR-04",
+      "status": "ok",
+      "exit": 2,
+      "preflight": "passed",
+      "criteria_per_key": {
+        "ARROW-15824": 2
+      },
+      "candidates": 10,
+      "C1": "SATISFIED",
+      "C6": "SATISFIED",
+      "C9": "NOT_APPLICABLE",
+      "verdict": "UNKNOWN",
+      "bundle_hash": "a0eadb328f5fb8a3cb5afa240abed66cc8cb8e3e5bbe03813b13737153b5cdfd",
+      "replay": true
+    },
+    {
+      "case": "AR-05",
+      "status": "ok",
+      "exit": 2,
+      "preflight": "passed",
+      "criteria_per_key": {
+        "ARROW-16122": 3
+      },
+      "candidates": 15,
+      "C1": "VIOLATED",
+      "C6": "VIOLATED",
+      "C9": "VIOLATED",
+      "verdict": "REVIEW",
+      "bundle_hash": "f6a57721843bcf94235d94a2b978a2a094f65de87132248618233eedf84ec519",
+      "replay": true
+    },
+    {
+      "case": "AR-06",
+      "status": "ok",
+      "exit": 2,
+      "preflight": "passed",
+      "criteria_per_key": {
+        "ARROW-16294": 5
+      },
+      "candidates": 25,
+      "C1": "SATISFIED",
+      "C6": "SATISFIED",
+      "C9": "NOT_APPLICABLE",
+      "verdict": "UNKNOWN",
+      "bundle_hash": "b6c117bae401872c4a74af3bce37a8341e50bdbac106983e718f8fe18aa648e9",
+      "replay": true
+    },
+    {
+      "case": "AR-07",
+      "status": "ok",
+      "exit": 2,
+      "preflight": "passed",
+      "criteria_per_key": {
+        "ARROW-16468": 1
+      },
+      "candidates": 5,
+      "C1": "SATISFIED",
+      "C6": "SATISFIED",
+      "C9": "NOT_APPLICABLE",
+      "verdict": "UNKNOWN",
+      "bundle_hash": "0157be128da9e5fe07c8a05896857176aa4b45d49201522ad353a22dd1269d40",
+      "replay": true
+    },
+    {
+      "case": "AR-08",
+      "status": "ok",
+      "exit": 2,
+      "preflight": "passed",
+      "criteria_per_key": {
+        "ARROW-16302": 2
+      },
+      "candidates": 10,
+      "C1": "SATISFIED",
+      "C6": "SATISFIED",
+      "C9": "VIOLATED",
+      "verdict": "REVIEW",
+      "bundle_hash": "6757dad7dca7f0333632a3f6ce03ef607b5f924ab57031677685d012f82f3f67",
+      "replay": true
+    },
+    {
+      "case": "AR-R01",
+      "status": "ok",
+      "exit": 2,
+      "preflight": "passed",
+      "criteria_per_key": {
+        "ARROW-15779": 3
+      },
+      "candidates": 15,
+      "C1": "SATISFIED",
+      "C6": "SATISFIED",
+      "C9": "VIOLATED",
+      "verdict": "REVIEW",
+      "bundle_hash": "542fddd57c08b8d6a548e69e5dec373dc4d0488bdba36e2106f22fadb52efb26",
+      "replay": true
+    },
+    {
+      "case": "SP-01",
+      "status": "ok",
+      "exit": 2,
+      "preflight": "passed",
+      "criteria_per_key": {
+        "SPARK-39314": 1
+      },
+      "candidates": 5,
+      "C1": "VIOLATED",
+      "C6": "SATISFIED",
+      "C9": "VIOLATED",
+      "verdict": "REVIEW",
+      "bundle_hash": "f5f879d908e6528bfa5d82a6123ce127df5985d630abc2f7e044c536cf0a7931",
+      "replay": true
+    },
+    {
+      "case": "SP-02",
+      "status": "ok",
+      "exit": 2,
+      "preflight": "passed",
+      "criteria_per_key": {
+        "SPARK-39443": 1
+      },
+      "candidates": 5,
+      "C1": "SATISFIED",
+      "C6": "SATISFIED",
+      "C9": "VIOLATED",
+      "verdict": "REVIEW",
+      "bundle_hash": "521698a0cb33563ea72e00927ffe786578e6fb9403c9fb5a4d9d2200cceeb229",
+      "replay": true
+    },
+    {
+      "case": "SP-03",
+      "status": "ok",
+      "exit": 2,
+      "preflight": "passed",
+      "criteria_per_key": {},
+      "candidates": 0,
+      "C1": "INSUFFICIENT_EVIDENCE",
+      "C6": "INSUFFICIENT_EVIDENCE",
+      "C9": "VIOLATED",
+      "verdict": "REVIEW",
+      "bundle_hash": "665e19fd7dc3df49b805292b49e7978fd4d7b5962d016c71b9b01c07cd1be645",
+      "replay": true
+    },
+    {
+      "case": "SP-04",
+      "status": "ok",
+      "exit": 2,
+      "preflight": "passed",
+      "criteria_per_key": {},
+      "candidates": 0,
+      "C1": "INSUFFICIENT_EVIDENCE",
+      "C6": "INSUFFICIENT_EVIDENCE",
+      "C9": "VIOLATED",
+      "verdict": "REVIEW",
+      "bundle_hash": "e8c2c38e118a8749fec19f300bcdc4a510f7f410585714f9de7c40fcde7c4f43",
+      "replay": true
+    },
+    {
+      "case": "SP-05",
+      "status": "ok",
+      "exit": 2,
+      "preflight": "passed",
+      "criteria_per_key": {
+        "SPARK-38854": 1
+      },
+      "candidates": 5,
+      "C1": "SATISFIED",
+      "C6": "SATISFIED",
+      "C9": "NOT_APPLICABLE",
+      "verdict": "UNKNOWN",
+      "bundle_hash": "29e5535b362b889303474c39c6b08b1e0cf4b4c1630397b548c0d6b03bb0f9d9",
+      "replay": true
+    },
+    {
+      "case": "SP-06",
+      "status": "ok",
+      "exit": 2,
+      "preflight": "passed",
+      "criteria_per_key": {
+        "SPARK-37405": 1
+      },
+      "candidates": 5,
+      "C1": "SATISFIED",
+      "C6": "SATISFIED",
+      "C9": "VIOLATED",
+      "verdict": "REVIEW",
+      "bundle_hash": "8fb30d9973a00bc29ad31751efbebfb65dd21dc0e6fa0c0fb573a84945138003",
+      "replay": true
+    },
+    {
+      "case": "SP-07",
+      "status": "ok",
+      "exit": 2,
+      "preflight": "passed",
+      "criteria_per_key": {
+        "SPARK-39029": 1
+      },
+      "candidates": 5,
+      "C1": "SATISFIED",
+      "C6": "SATISFIED",
+      "C9": "NOT_APPLICABLE",
+      "verdict": "UNKNOWN",
+      "bundle_hash": "86504b0cd2d8060034373674ea05941b77f4353959686c15538f487c055a237b",
+      "replay": true
+    },
+    {
+      "case": "SP-08",
+      "status": "ok",
+      "exit": 2,
+      "preflight": "passed",
+      "criteria_per_key": {
+        "SPARK-39456": 4
+      },
+      "candidates": 20,
+      "C1": "SATISFIED",
+      "C6": "SATISFIED",
+      "C9": "VIOLATED",
+      "verdict": "REVIEW",
+      "bundle_hash": "f79cd340c1e9a98dc9d74b718acb8fb6feb9a052c1d30e8a690d5edc3ad8f8e7",
+      "replay": true
+    }
+  ],
+  "provenance": "results/matrix.json; readiness/v2-main/cases/*/provenance.json; evidence/cutoff-dossier/INDEX.md",
+  "governance_agreement": null
+}

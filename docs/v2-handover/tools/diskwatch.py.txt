@@ -1,0 +1,25 @@
+"""Disk guard: no deletion and no power configuration changes."""
+import argparse,datetime,json,shutil,subprocess,sys,time
+from pathlib import Path
+P=Path(r"C:\Users\4STAR\Documents\cf2check\phasee")
+def main():
+ a=argparse.ArgumentParser();a.add_argument("drive");a.add_argument("--warning-gb",type=float,default=3);a.add_argument("--pause-gb",type=float,default=1.5);a.add_argument("--resume-gb",type=float,default=3);a.add_argument("--poll-seconds",type=float,default=60);a.add_argument("--max-wait-seconds",type=float,default=3600);a.add_argument("--test-alert",action="store_true");a.add_argument("--trace",type=Path);args=a.parse_args()
+ if len(args.drive.rstrip(":/\\"))!=1 or not args.drive[0].isalpha():a.error("Use one drive letter")
+ if min(args.warning_gb,args.pause_gb,args.resume_gb,args.poll_seconds,args.max_wait_seconds)<=0:a.error("Thresholds and durations must be positive")
+ drive=args.drive[0].upper()+":/";free=lambda:shutil.disk_usage(drive).free/(1024**3);value=free();rows=[]
+ def trace(event):
+  rows.append(dict(event=event,free_gib=free(),utc=datetime.datetime.now(datetime.timezone.utc).isoformat()))
+  if args.trace:
+   if not args.trace.resolve().is_relative_to(P.resolve()):a.error("Trace must be inside phasee")
+   args.trace.write_text(json.dumps(rows,indent=2),encoding="utf-8")
+ if value>=args.warning_gb:return 0
+ alert=P/"ALERT-DISK.md";alert.write_text(("# TEST ONLY — disk alert probe\n" if args.test_alert else "# Disk space alert\n")+f"Drive: {drive}\nFree: {value:.3f} GiB\nUTC: {datetime.datetime.now(datetime.timezone.utc).isoformat()}\n\nMay be reviewed for manual cleanup: unused Windows Temp files and recycle-bin items, pip cache, task-created WK/probe* and WK/tmp files. Do not remove in-use or unknown files. No cleanup is automatic.\n\nNever delete: CF evidence; P/records; P/stores; V1 challenge-build stores; WK/eval-backup; any Git repository.\n",encoding="utf-8")
+ subprocess.Popen(["notepad.exe",str(alert)]);trace("alert-opened")
+ if value>=args.pause_gb:return 0
+ deadline=time.monotonic()+args.max_wait_seconds;trace("pause-start")
+ while True:
+  if free()>args.resume_gb:trace("resumed");return 0
+  remaining=deadline-time.monotonic()
+  if remaining<=0:trace("pause-timeout");return 3
+  time.sleep(min(args.poll_seconds,remaining));trace("pause-poll")
+if __name__=="__main__":sys.exit(main())

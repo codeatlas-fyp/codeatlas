@@ -1,0 +1,9 @@
+{
+  "synthetic": true,
+  "version": "C9@4",
+  "input": "Changed function has empty commit_shas; keyed PR commit and semantic candidate exist",
+  "outcome": "VIOLATED",
+  "message": "1 changed entity(ies) flagged by the advisory traceability heuristic: pkg.mod.f (all 0 commit(s) had no work-item key\u2026)",
+  "recommendation": "Preserve official C9@4 pending explicit policy/version decision; describe missing attribution as uncertainty, not proof every commit is unkeyed. C9@5 remains unscored.",
+  "real_case_impact": "No mapped changed function has empty commit_shas in the 28 readiness bundles."
+}

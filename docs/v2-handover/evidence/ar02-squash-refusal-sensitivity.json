@@ -1,0 +1,80 @@
+{
+  "kind": "DERIVED NON-OFFICIAL SENSITIVITY; NO LABELS; NO SCORING",
+  "source_bundle": "a87fe1b6dc3487e1e1eb0cf5b58ae17525388972a738d61b7805bc2aeff125f8",
+  "key_provenance": {
+    "ARROW-11259": [
+      {
+        "found_in": "branch",
+        "commit_sha": null,
+        "evidence_id": "keys:branch:-:ARROW-11259"
+      },
+      {
+        "found_in": "pr_title",
+        "commit_sha": null,
+        "evidence_id": "keys:pr_title:-:ARROW-11259"
+      }
+    ],
+    "ARROW-13798": [
+      {
+        "found_in": "pr_body",
+        "commit_sha": null,
+        "evidence_id": "keys:pr_body:-:ARROW-13798"
+      }
+    ],
+    "ARROW-14596": [
+      {
+        "found_in": "pr_body",
+        "commit_sha": null,
+        "evidence_id": "keys:pr_body:-:ARROW-14596"
+      }
+    ]
+  },
+  "keys_dependent_on_squash": [
+    "ARROW-13798",
+    "ARROW-14596"
+  ],
+  "independent_keys": [
+    "ARROW-11259"
+  ],
+  "candidate_criteria_per_key": {
+    "ARROW-11259": 3,
+    "ARROW-13798": 3,
+    "ARROW-14596": 2
+  },
+  "candidate_C1_C6_per_key": {
+    "ARROW-11259": {
+      "C1": "SATISFIED",
+      "C6": "SATISFIED"
+    },
+    "ARROW-13798": {
+      "C1": "SATISFIED",
+      "C6": "SATISFIED"
+    },
+    "ARROW-14596": {
+      "C1": "SATISFIED",
+      "C6": "SATISFIED"
+    }
+  },
+  "actual_loader_when_squash_refused": {
+    "error_type": "ConfigError",
+    "message": "Frozen requirement links cannot be reproduced from historical sources. PR-body keys ignored: merge commit does not follow the historical base and head topology; no independently corroborated squash relationship",
+    "exit": 4
+  },
+  "actual_refused_result": {
+    "keys": "no accepted bundle",
+    "criteria": "unavailable, not zero predictions",
+    "C1": "NOT RUN",
+    "C6": "NOT RUN"
+  },
+  "conditional_independent_key_projection": {
+    "kind": "DERIVED IN-MEMORY PROJECTION ONLY; bypasses loader refusal and is not a valid frozen case run",
+    "keys": [
+      "ARROW-11259"
+    ],
+    "criteria": 3,
+    "C1_C6": {
+      "C1": "SATISFIED",
+      "C6": "SATISFIED"
+    }
+  }
+}
