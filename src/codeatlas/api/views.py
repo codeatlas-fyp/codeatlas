@@ -10,6 +10,7 @@ and an unknown value is null, never false or "".
 Every route is a GET. The module must not import `codeatlas.web` (import contract K6).
 """
 
+from datetime import datetime
 from typing import Literal
 
 from fastapi import APIRouter
@@ -24,6 +25,8 @@ from codeatlas.views import (
     CheckView,
     EvidenceChip,
     case_detail,
+    history_provenance,
+    requirement_view,
 )
 
 router = APIRouter(prefix="/api")
@@ -211,4 +214,168 @@ def get_case_view(bundle_hash: str, store: Store) -> CaseViewV1:
             NamedValue(name=k, value=v) for k, v in bundle.extractor_versions.items()
         ],
         collection_notes=view.notes,
+    )
+
+
+# --- G2: requirement view ------------------------------------------------------------------
+
+
+class TimelineEventOut(_Out):
+    index: int
+    at: datetime  # UTC
+    at_label: str  # the page's label, e.g. "2025-10-09 04:00 UTC"
+    kind: Literal["edit", "status", "approval", "priority", "assignee", "commit", "review"]
+    kind_label: str
+    title: str
+    detail: str
+    evidence_id: str | None
+    problem: bool  # behind a violated check
+
+
+class VersionBandOut(_Out):
+    version_no: int
+    label: str
+    approved: bool
+    first_event_index: int  # replaces the page's CSS grid columns
+    last_event_index: int
+
+
+class ImplementerOut(_Out):
+    name: str
+    resolved: bool  # false: the identity map does not know this author; never guessed
+
+
+class LifecycleRowOut(_Out):
+    version_no: int
+    window: str
+    current: bool
+    requester: str
+    approved_by: list[str]
+    priority: str
+    priority_by: str
+    assignee: str
+    implementers: list[ImplementerOut]
+
+
+class DiffLineOut(_Out):
+    tag: Literal["same", "removed", "added"]
+    text: str
+
+
+class CriterionProvenanceOut(_Out):
+    criterion_id: str
+    version_no: int
+    text: str
+    derived_from_description: bool
+    source: Literal["frozen_cutoff_snapshot"] | None
+    cutoff: datetime | None
+    text_sha256: str | None
+    timeline_complete: Literal[False] | None
+    provenance: str | None
+
+
+class HistoryProvenanceOut(_Out):
+    partial_history: Literal[True]
+    author: Literal["unknown"]
+    fields: list[str]
+    time: str
+
+
+class RequirementViewV1(_Out):
+    schema_version: Literal["requirement-view-v1"] = "requirement-view-v1"
+    bundle_hash: str
+    key: str
+    events: list[TimelineEventOut]
+    bands: list[VersionBandOut]
+    rows: list[LifecycleRowOut]
+    diff: list[DiffLineOut]
+    diff_title: str | None
+    criteria_now: list[str]
+    criteria: list[CriterionProvenanceOut]
+    flagged_cases: dict[CaseId, Literal["fail", "review"]]
+    unresolved_note: str | None  # text that could not be rebuilt; shown as unresolved
+    history_note: str | None  # frozen6 partial-history note
+    history_provenance: HistoryProvenanceOut | None
+
+
+@router.get("/cases/{bundle_hash}/requirements/{key}/view", response_model=RequirementViewV1)
+def get_requirement_view(bundle_hash: str, key: str, store: Store) -> RequirementViewV1:
+    case = store.requirement(bundle_hash, key)
+    view = requirement_view(case, key)
+    provenance = history_provenance(case.bundle, key)
+    events = []
+    for e in view.events:
+        if e.at_utc is None:
+            raise CaseError("internal_error", "timeline event without a time")
+        events.append(
+            TimelineEventOut.model_validate(
+                {
+                    "index": e.index,
+                    "at": e.at_utc,
+                    "at_label": e.at,
+                    "kind": e.kind,
+                    "kind_label": e.kind_label,
+                    "title": e.title,
+                    "detail": e.detail,
+                    "evidence_id": e.evidence_id,
+                    "problem": e.problem,
+                }
+            )
+        )
+    return RequirementViewV1.model_validate(
+        {
+            "bundle_hash": bundle_hash,
+            "key": key,
+            "events": events,
+            "bands": [
+                {
+                    "version_no": b.version_no,
+                    "label": b.label,
+                    "approved": b.approved,
+                    "first_event_index": b.col_start - 1,
+                    "last_event_index": b.col_end - 2,
+                }
+                for b in view.bands
+            ],
+            "rows": [
+                {
+                    "version_no": r.version_no,
+                    "window": r.window,
+                    "current": r.current,
+                    "requester": r.requester,
+                    "approved_by": r.approved_by,
+                    "priority": r.priority,
+                    "priority_by": r.priority_by,
+                    "assignee": r.assignee,
+                    "implementers": [
+                        {"name": name, "resolved": resolved} for name, resolved in r.implementers
+                    ],
+                }
+                for r in view.rows
+            ],
+            "diff": [{"tag": d.tag, "text": d.text} for d in view.diff],
+            "diff_title": view.diff_title or None,
+            "criteria_now": view.criteria_now,
+            "criteria": [
+                c.model_dump(
+                    include={
+                        "criterion_id",
+                        "version_no",
+                        "text",
+                        "derived_from_description",
+                        "source",
+                        "cutoff",
+                        "text_sha256",
+                        "timeline_complete",
+                        "provenance",
+                    }
+                )
+                for c in sorted(case.bundle.criteria, key=lambda c: c.criterion_id)
+                if c.key == key
+            ],
+            "flagged_cases": view.flagged_cases,
+            "unresolved_note": view.unresolved_fields_note,
+            "history_note": view.history_note,
+            "history_provenance": provenance,
+        }
     )
