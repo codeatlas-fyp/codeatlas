@@ -174,6 +174,16 @@ export interface SemanticRun {
   candidates: { entity_id: string; rank: number; raw_score: number | null; score_kind: string | null; accepted: boolean | null }[];
 }
 
+/** GET /api/cases/{hash}/graph (graph-view-v1). Nodes and edges only: no source spans or call sites. */
+export interface GraphView {
+  schema_version: string;
+  status: string;
+  snapshot: { repo: string; base_sha: string | null; head_sha: string | null };
+  nodes: { id: string; kind: string; entity_id: string | null; file: string | null; start_line: number | null; end_line: number | null; revision: string | null }[];
+  edges: { id: string; src: string; dst: string; kind: string; confident: boolean | null; resolution_status: string | null; evidence_refs: string[] }[];
+  limitations: string[];
+}
+
 /** GET /api/evaluation-stages (EvaluationStagesV1). Labels and order come from the service. */
 export interface EvaluationStages {
   schema_version: string;
