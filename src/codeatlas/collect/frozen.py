@@ -29,6 +29,10 @@ _KEY = re.compile(r"[A-Z][A-Z0-9_]*-\d+\Z")
 _REPO = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\Z")
 
 
+# Frozen issue copies whose history the loader can rebuild; any other source is unavailable.
+_HISTORY_SOURCES = frozenset({"apache_mail_archive", "jira_rest", "jira_rest_cache"})
+
+
 def _time(value: object) -> datetime:
     if isinstance(value, datetime):
         if value.tzinfo is None:
@@ -50,6 +54,43 @@ def _json(path: Path) -> Any:
         return json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as error:
         raise ConfigError("Frozen case contains missing or invalid JSON evidence.") from error
+
+
+_TEXT_FIELDS = ("summary", "description")
+
+
+class FrozenHistoryUnavailable(Exception):
+    """The requirement history at the cutoff cannot be rebuilt; the message says why."""
+
+
+def _cutoff_texts(summary: str, description: str) -> set[str]:
+    """The text `jira_<KEY>_at_cutoff.txt` would hold for this summary and description.
+
+    The freeze tool writes `summary, blank line, description` in text mode and the loader reads
+    it back with universal newlines. Written on Windows, a CRLF inside Jira text becomes CR CR LF
+    and reads back as two line breaks, so both platforms' forms are exact matches.
+    """
+    text = f"{summary}\n\n{description}".rstrip()
+    written = (text, text.replace("\n", "\r\n"))
+    return {w.replace("\r\n", "\n").replace("\r", "\n").rstrip() for w in written}
+
+
+def _entry(
+    index: int,
+    history: dict[str, Any],
+    field: str,
+    old: str | None,
+    new: str | None,
+    *,
+    archived: bool,
+) -> dict[str, Any]:
+    """One changelog entry for the lifecycle reconstruction (no author: none is verified)."""
+    identity = history.get("archive_mid") if archived else history.get("id")
+    return {
+        "id": str(identity or f"frozen-{index}"),
+        "created": history["created"],
+        "items": [{"field": field, "fromString": old, "toString": new}],
+    }
 
 
 class FrozenJira:
@@ -162,14 +203,127 @@ class FrozenJira:
                 for change in changes
             ):
                 raise ConfigError("Frozen Jira transitions are invalid or after the cutoff.")
+        text = body.rstrip("\n") if status in {"reconstructed", "created_text_only"} else None
         return {
             "key": key,
             "cutoff": self.cutoff.isoformat(),
-            "text": body.rstrip("\n") if status in {"reconstructed", "created_text_only"} else None,
+            "text": text,
             "text_status": status,
             "text_note": fields.get("reconstruction_note", ""),
             "state": state,
+            # Provenance (frozen fix B3b): `text_source` is the header's `source:` line (None if
+            # absent or empty), and `text_sha256` the SHA-256 of `text` as stored here. The hash
+            # is a fingerprint of what was read, computed by CodeAtlas; it is not checked
+            # against an independently recorded hash.
+            "text_source": fields.get("source") or None,
+            "text_sha256": None if text is None else hashlib.sha256(text.encode()).hexdigest(),
         }
+
+    def fetch_cutoff_history(
+        self, key: str, snapshot: dict[str, Any]
+    ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+        """The requirement text history up to the cutoff, as an issue and a changelog.
+
+        Only summary and description are rebuilt, from the frozen issue: an archived issue is
+        replayed forward from its created text, a cached REST issue is rolled back from its
+        fetched text with the old values of later edits. The text at the cutoff must equal
+        `jira_<KEY>_at_cutoff.txt`. Status, priority, assignee, labels and every other field
+        are left out: their values as fetched are not their values at the cutoff. Raises
+        `FrozenHistoryUnavailable` with the reason when the history cannot be rebuilt.
+        """
+        if snapshot.get("text_status") != "reconstructed":
+            raise FrozenHistoryUnavailable(
+                f"cutoff text is {snapshot.get('text_status')}"
+                + (f" ({snapshot['text_note']})" if snapshot.get("text_note") else "")
+            )
+        relative = f"sources/jira_{key}.json"
+        if relative not in self.listed:
+            raise FrozenHistoryUnavailable("no frozen issue history")
+        issue = _json(self.root / relative)
+        fields = issue.get("fields") if isinstance(issue, dict) else None
+        changelog = issue.get("changelog") if isinstance(issue, dict) else None
+        histories = changelog.get("histories") if isinstance(changelog, dict) else None
+        if (
+            not isinstance(issue, dict)
+            or issue.get("key") != key
+            or not isinstance(fields, dict)
+            or not isinstance(fields.get("created"), str)
+            or not isinstance(histories, list)
+            or not all(
+                isinstance(h, dict)
+                and isinstance(h.get("created"), str)
+                and isinstance(h.get("items"), list)
+                for h in histories
+            )
+        ):
+            raise FrozenHistoryUnavailable("frozen issue history is incomplete")
+        source = issue.get("source")
+        if source not in _HISTORY_SOURCES:
+            raise FrozenHistoryUnavailable(f"unknown frozen history source {source!r}")
+        state = snapshot.get("state")
+        if not isinstance(state, dict) or state.get("source") != source:
+            raise FrozenHistoryUnavailable("frozen issue and cutoff state name different sources")
+        # A malformed timestamp in the frozen issue stops the whole case (ConfigError from
+        # `_time`), as for every other frozen file: a corrupt frozen source is never evaluated.
+        if _time(fields["created"]) > self.cutoff:
+            raise FrozenHistoryUnavailable("issue created after the cutoff")
+        text = {name: fields.get(name) or "" for name in _TEXT_FIELDS}
+        if not all(isinstance(value, str) for value in text.values()):
+            raise FrozenHistoryUnavailable("frozen issue text is not plain text")
+        ordered = sorted(
+            enumerate(histories), key=lambda pair: (_time(pair[1]["created"]), pair[0])
+        )
+        edits = [
+            (index, history, item)
+            for index, history in ordered
+            for item in history["items"]
+            if isinstance(item, dict) and item.get("field") in _TEXT_FIELDS
+        ]
+        before = [edit for edit in edits if _time(edit[1]["created"]) <= self.cutoff]
+        archived = source == "apache_mail_archive"
+        if archived:
+            # The created text, then each archived edit, up to the cutoff. The email carries the
+            # new value only, so the old value stays None (unknown) and is never filled in from
+            # the text before it.
+            entries = []
+            for index, history, item in before:
+                field = item["field"]
+                if not isinstance(item.get("toString"), str):
+                    raise FrozenHistoryUnavailable(f"archived {field} edit has no new text")
+                entries.append(_entry(index, history, field, None, item["toString"], archived=True))
+                text[field] = item["toString"]
+        else:
+            # Undo every edit after the cutoff, newest first, with its recorded old value.
+            for _, history, item in reversed(edits):
+                if _time(history["created"]) <= self.cutoff:
+                    break
+                if not isinstance(item.get("fromString"), str):
+                    raise FrozenHistoryUnavailable(
+                        f"{item['field']} edit at {history['created']} has no old text"
+                    )
+                text[item["field"]] = item["fromString"]
+            entries = [
+                _entry(
+                    index,
+                    history,
+                    item["field"],
+                    item.get("fromString"),
+                    item.get("toString"),
+                    archived=False,
+                )
+                for index, history, item in before
+            ]
+        recorded = (snapshot.get("text") or "").rstrip()
+        if recorded not in _cutoff_texts(text["summary"], text["description"]):
+            raise FrozenHistoryUnavailable(
+                "rebuilt text at the cutoff does not match the frozen cutoff text"
+            )
+        bounded = {
+            "key": key,
+            "source": source,  # provenance for the frozen6 completeness gate
+            "fields": {"created": fields["created"], **text},
+        }
+        return bounded, entries
 
     def group_members(self, group: str) -> set[str]:
         if not re.fullmatch(r"[\w.-]+", group):
@@ -214,6 +368,112 @@ class FrozenGitHub:
         return deepcopy(self._reviews)
 
 
+def _verified_squash(
+    merge: object, metadata: dict[str, Any], history: dict[str, Any], git: LocalRepo
+) -> bool:
+    """Explicit squash contract: PR closing identity plus exact reconstructed merged content.
+
+    A one-parent commit is never treated as an ordinary merge. Rebase sequences and
+    conflicted/re-edited squash results are unsupported. Compare every index entry
+    against the recorded merge tree, including path, blob/gitlink id and mode.
+    """
+    if not isinstance(merge, pygit2.Commit) or len(merge.parent_ids) != 1:
+        return False
+    if str(merge.parent_ids[0]) != history["base_at_merge"]:
+        return False
+    number = metadata.get("pr_number")
+    if not isinstance(number, int) or not re.search(
+        rf"(?m)^Closes #{number} from [A-Za-z0-9_.-]+/[^\s]+[ \t]*$", merge.message
+    ):
+        return False
+    try:
+        base = git._repo[pygit2.Oid(hex=history["base_at_merge"])]
+        head = git._repo[pygit2.Oid(hex=history["head_at_merge"])]
+        ancestor = git._repo[pygit2.Oid(hex=history["merge_base_sha"])]
+        if not all(isinstance(c, pygit2.Commit) for c in (base, head, ancestor)):
+            return False
+        index = git._repo.merge_trees(ancestor.tree, base.tree, head.tree)
+        if index.conflicts is not None:
+            return False
+        expected = {(e.path, str(e.id), e.mode) for e in index}
+        actual: set[tuple[str, str, int]] = set()
+        stack = [("", merge.tree)]
+        while stack:
+            prefix, tree = stack.pop()
+            for entry in tree:
+                if not isinstance(entry.name, str):
+                    return False
+                path = prefix + entry.name
+                if entry.type_str == "tree":
+                    child = git._repo[entry.id]
+                    if not isinstance(child, pygit2.Tree):
+                        return False
+                    stack.append((path + "/", child))
+                else:
+                    actual.add((path, str(entry.id), int(entry.filemode)))
+        return expected == actual
+    except (KeyError, ValueError, pygit2.GitError):
+        return False
+
+
+def _corroborated_body_keys(
+    body: object,
+    metadata: dict[str, Any],
+    history: dict[str, Any],
+    git: LocalRepo,
+    policy: Policy,
+    notes: list[str],
+) -> list[str]:
+    """Keys in the frozen PR body that the merge commit message also contains, sorted.
+
+    The merge commit is read from the local repository and must sit on the base branch at the
+    merge (first parent `base_at_merge`, second parent `head_at_merge`). Exactly two
+    parents are required; squash/rebase corroboration is not supported. Without a recorded
+    merge commit no body key counts.
+    """
+    merge_sha = metadata.get("merge_commit_sha")
+    if not isinstance(body, str) or not body or not isinstance(merge_sha, str):
+        return []
+    try:
+        merge = git._repo[pygit2.Oid(hex=merge_sha)]
+    except (KeyError, ValueError, pygit2.GitError) as error:
+        raise ConfigError("Frozen merge commit is unavailable in the local repository.") from error
+    if not isinstance(merge, pygit2.Commit):
+        return []
+    ordinary = (
+        len(merge.parent_ids) == 2
+        and str(merge.parent_ids[0]) == history["base_at_merge"]
+        and str(merge.parent_ids[1]) == history["head_at_merge"]
+    )
+    squash = _verified_squash(merge, metadata, history, git)
+    if not ordinary and not squash:
+        notes.append(
+            "PR-body keys ignored: merge commit does not follow the historical base "
+            "and head topology; "
+            "no independently corroborated squash relationship"
+        )
+        return []
+    if squash:
+        notes.append(
+            "PR-body squash corroboration v1: exact base parent, recorded PR closing number, "
+            "and conflict-free three-way merge tree equality; no second parent claimed"
+        )
+    pattern = re.compile(policy.workitem_key_pattern)
+    in_body = set(pattern.findall(body))
+    keys = sorted(in_body & set(pattern.findall(merge.message)))
+    if keys:
+        notes.append(
+            f"PR-level key(s) {', '.join(keys)} taken from the PR body, corroborated by merge "
+            f"commit {merge_sha[:12]}; they link the PR but no commit"
+        )
+    if in_body - set(keys):
+        notes.append(
+            f"PR body key(s) {', '.join(sorted(in_body - set(keys)))} ignored: not in the "
+            "merge commit message"
+        )
+    return keys
+
+
 @dataclass(frozen=True)
 class FrozenCase:
     repo: str
@@ -226,6 +486,7 @@ class FrozenCase:
     jira: FrozenJira
     github: FrozenGitHub
     git: LocalRepo
+    notes: tuple[str, ...] = ()
 
 
 def load_frozen_case(case_dir: Path, repo_path: Path) -> FrozenCase:
@@ -415,17 +676,25 @@ def load_frozen_case(case_dir: Path, repo_path: Path) -> FrozenCase:
         except (ValueError, KeyError, pygit2.GitError) as error:
             raise ConfigError("Frozen commit is unavailable in the local repository.") from error
     pr["base"]["sha"], pr["head"]["sha"] = history["base_at_merge"], history["head_at_merge"]
-    pr["title"], pr["body"] = links.get("title_at_merge") or "", ""
+    notes: list[str] = []
+    body_keys = _corroborated_body_keys(pr.get("body"), metadata, history, git, policy, notes)
+    # The body as fetched may have been edited after the merge, so only keys the historical
+    # merge commit also carries are kept. They are PR-level links (no commit), so they never
+    # explain a commit for C9.
+    pr["title"], pr["body"] = links.get("title_at_merge") or "", "\n".join(body_keys)
     found = find_keys(
         branch=pr["head"].get("ref"),
         pr_title=pr["title"],
-        pr_body="",
+        pr_body=pr["body"],
         commits=commits,
         pattern=policy.workitem_key_pattern,
         retrieved_at=cutoff,
     )
     if {item.key for item in found} != {item.get("key") for item in links["links"]}:
-        raise ConfigError("Frozen requirement links cannot be reproduced from historical sources.")
+        raise ConfigError(
+            "Frozen requirement links cannot be reproduced from historical sources. "
+            + "; ".join(notes)
+        )
     jira = FrozenJira(root, set(files), cutoff, contract_v4=contract_v4)
     for key in {item.key for item in found}:
         if contract_v4:
@@ -448,4 +717,5 @@ def load_frozen_case(case_dir: Path, repo_path: Path) -> FrozenCase:
         jira,
         FrozenGitHub(repo, number, pr, commits, reviews),
         git,
+        tuple(notes),
     )

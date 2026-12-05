@@ -30,6 +30,7 @@ from codeatlas.schema import (
     RequirementVersion,
     ResolvedPerson,
     SemanticCandidate,
+    SemanticRunSummary,
     TraceLink,
 )
 
@@ -64,6 +65,8 @@ _OMIT_WHEN_NONE: dict[type[BaseModel], frozenset[str]] = {
         {"effective_policy_hash", "semantic_run", "c9_rule_version", "frozen_jira_cutoff"}
     ),
     SemanticCandidate: frozenset({"codet5_rank", "gate"}),
+    Criterion: frozenset({"source", "cutoff", "text_sha256", "timeline_complete", "provenance"}),
+    SemanticRunSummary: frozenset({"criteria_source"}),
 }
 
 

@@ -17,12 +17,15 @@ not modify the working tree, does not fetch.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     import pygit2
+
+    from codeatlas.collect.git.preflight import GitEvidenceCheck
 
 
 @dataclass(frozen=True)
@@ -195,6 +198,37 @@ class LocalRepo:
                 elif item.type_str == "blob":
                     paths.append(path)
         return sorted(paths)
+
+    def check_git_evidence(
+        self,
+        *,
+        commits: Iterable[str],
+        base_sha: str,
+        merge_base_sha: str,
+        head_sha: str,
+        codeowners_paths: Iterable[str],
+        adr_folder: str,
+        policy_path: str,
+    ) -> GitEvidenceCheck:
+        """Every object the collection reads that this clone lacks (CF2; never reads a blob)."""
+        from codeatlas.collect.git.preflight import check_git_evidence
+
+        return check_git_evidence(
+            self._repo,
+            commits=commits,
+            base_sha=base_sha,
+            merge_base_sha=merge_base_sha,
+            head_sha=head_sha,
+            codeowners_paths=codeowners_paths,
+            adr_folder=adr_folder,
+            policy_path=policy_path,
+        )
+
+    def check_commit_diff(self, sha: str) -> GitEvidenceCheck:
+        """Objects of one commit's first-parent diff that this clone lacks (reads no blob)."""
+        from codeatlas.collect.git.preflight import check_commit_diff
+
+        return check_commit_diff(self._repo, sha)
 
     def resolve(self, ref: str) -> str:
         """Full SHA of a branch name, tag or (short) SHA, so a run can be pinned to it."""

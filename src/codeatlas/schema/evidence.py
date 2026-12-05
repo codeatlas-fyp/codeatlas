@@ -190,12 +190,27 @@ class CodeEdge(Model):
     confident: bool
 
 
+CriterionSource = Literal["frozen_cutoff_snapshot"]
+
+
 class Criterion(Model):
     criterion_id: str  # "SBX-3:v2:ac1"
     key: str
     version_no: int
     text: str
     derived_from_description: bool
+    # Provenance, set only for criteria split from a frozen cutoff snapshot (no RequirementVersion
+    # exists for them). None for criteria of a RequirementVersion and in every older bundle; left
+    # out of the canonical bytes when None, so those bundles keep their hash.
+    source: CriterionSource | None = None
+    cutoff: UtcDatetime | None = None
+    # SHA-256 of the exact text that was split: a fingerprint of what was used, computed by
+    # CodeAtlas; it is not a check against an independently recorded hash.
+    text_sha256: str | None = None
+    # A cutoff snapshot never establishes the requirement's complete edit timeline, so the only
+    # value this field may hold is False.
+    timeline_complete: Literal[False] | None = None
+    provenance: str | None = None
 
 
 SemanticGate = Literal["accept", "review", "abstain"]
@@ -248,6 +263,8 @@ class SemanticRunSummary(Model):
     accept_threshold: float | None
     review_threshold: float | None
     gates: list[CriterionGate]
+    # Where the ranked criteria came from; None in older bundles (left out of canonical bytes).
+    criteria_source: Literal["frozen_cutoff_snapshot", "requirement_version", "mixed"] | None = None
 
 
 class TraceLink(Model):

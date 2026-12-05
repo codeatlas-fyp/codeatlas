@@ -12,6 +12,8 @@ from typing import Annotated
 import typer
 
 from codeatlas import __version__
+from codeatlas.analyze.criteria import EXTRACTOR_VERSION as CRITERIA_EXTRACTOR
+from codeatlas.analyze.criteria import EXTRACTOR_VERSIONS as CRITERIA_EXTRACTORS
 from codeatlas.bundle.replay import replay as replay_bundle
 from codeatlas.bundle.store import BundleStore, bundle_folder, load_bundle, load_verdict
 from codeatlas.collect.frozen import load_frozen_case
@@ -21,6 +23,7 @@ from codeatlas.collect.jira.client import JiraClient
 from codeatlas.collect.jira.recorder import FixtureJiraSource
 from codeatlas.config import Settings, load_change, load_identity_map, load_policy
 from codeatlas.errors import CodeAtlasError, ConfigError
+from codeatlas.evaluate.rules.c9_versions import SELECTABLE_VERSIONS as C9_RULE_VERSIONS
 from codeatlas.logging import EventLog
 from codeatlas.pipeline import (
     ChangeSources,
@@ -157,8 +160,39 @@ def collect_frozen(
         Path, typer.Option(help="Offline local Git repository with pinned commits.")
     ],
     store: Annotated[Path, typer.Option(help="Output bundle store.")],
+    frozen_history: Annotated[
+        bool,
+        typer.Option(
+            "--frozen-history",
+            help="Rebuild each key's text history and decide C1/C6 per key (frozen6, TECH-006). "
+            "Off: the frozen4 bundle and verdict, unchanged.",
+        ),
+    ] = False,
+    # Experimental, hidden, not for official runs (pending Areej): criteria from cutoff text.
+    cutoff_criteria: Annotated[bool, typer.Option(hidden=True)] = False,
+    criteria_extractor: Annotated[str, typer.Option(hidden=True)] = CRITERIA_EXTRACTOR,
+    # Experimental, hidden, not for official runs (pending Areej): C9@5 marks changes whose
+    # evidence is missing as undetermined. The default stays C9@4.
+    c9_rule_version: Annotated[str, typer.Option(hidden=True)] = "4",
 ) -> None:
     """Evaluate verified historical evidence without live Jira or GitHub calls."""
+    if criteria_extractor not in CRITERIA_EXTRACTORS:
+        known = ", ".join(sorted(CRITERIA_EXTRACTORS))
+        raise typer.BadParameter(
+            f"unknown criteria extractor {criteria_extractor!r} (known: {known})",
+            param_hint="--criteria-extractor",
+        )
+    if criteria_extractor != CRITERIA_EXTRACTOR and not cutoff_criteria:
+        raise typer.BadParameter(
+            "--criteria-extractor has no effect without --cutoff-criteria",
+            param_hint="--criteria-extractor",
+        )
+    if c9_rule_version not in C9_RULE_VERSIONS:
+        known = ", ".join(C9_RULE_VERSIONS)
+        raise typer.BadParameter(
+            f"unknown C9 rule version {c9_rule_version!r} (known: {known})",
+            param_hint="--c9-rule-version",
+        )
     log = EventLog(uuid.uuid4().hex)
     try:
         frozen = load_frozen_case(case, repo_path)
@@ -171,10 +205,18 @@ def collect_frozen(
             identity_map_source=frozen.identity_map_source,
             run_id=log.run_id,
             collected_at=frozen.cutoff,
-            notes=["Offline frozen evidence; status and membership depend on recorded sources."],
+            notes=[
+                "Offline frozen evidence; status and membership depend on recorded sources.",
+                *frozen.notes,
+            ],
             target=PullRequestTarget(repo=frozen.repo, number=frozen.number),
             bm25_only=True,
             require_unchanged_jira=True,
+            frozen_history=frozen_history,
+            cutoff_criteria=cutoff_criteria,
+            criteria_extractor=criteria_extractor,
+            c9_rule_version=c9_rule_version,
+            strict_git_evidence=True,
         )
         bundle_hash, verdict = collect_and_evaluate(
             request,

@@ -26,7 +26,7 @@ commit.
 | TECH-003 C9 satisfied by an unverified suggestion | **Open by design** | Not changed. C9@4 labels such results PROVISIONAL next to the verdict. | Existing C9@4 tests. Whether an unverified suggestion may clear C9 is a versioned policy decision for FYP-2. |
 | TECH-004 smoke test without a fresh worker job | Mostly fixed | `scripts/smoke_test.py --evaluate PR` submits a new evaluation, waits for the worker and replays the new bundle; CI runs it on the built image with separate API and worker containers (`56c5e02`, `db00c5e`). | Worker failure and non-replaying bundles fail the check (`tests/unit/test_deploy.py`); CI `docker` job. Open: the release record does not yet name the image digest, and the check runs in fixture mode, so it does not prove live Jira/GitHub access. |
 | TECH-005 challenge eligibility filter | Fixed in `codeatlas-eval` | See the eval pull request. | — |
-| TECH-006 frozen v4 vs reference C1/C6 | **Open, not included** | `FrozenCutoffRule` (`-frozen4`) is unchanged. PR #60's `-frozen5` reconstruction is not included: the focused review reproduced a mixed-history false VIOLATED in it. | Frozen runs keep the conservative frozen-v4 behaviour; keyed frozen cases cannot reach PASS. |
+| TECH-006 frozen v4 vs reference C1/C6 | **Open, not included** (follow-up: `feature/frozen6-c1-c6`) | `FrozenCutoffRule` (`-frozen4`) is unchanged. PR #60's `-frozen5` reconstruction is not included: the focused review reproduced a mixed-history false VIOLATED in it. The proposed per-key `-frozen6` (opt-in `collect-frozen --frozen-history`) is described in `docs/specs/frozen-c1-c6-history.md` and waits for design review. | Frozen runs keep the conservative frozen-v4 behaviour; keyed frozen cases cannot reach PASS. |
 | TECH-007 challenge deciding-rule overlap | Fixed in `codeatlas-eval` | See the eval pull request. | — |
 | TECH-008 interrupted case publication | Fixed | Deterministic run id per job, `complete()` idempotent for the same bundle (`a7fc51f`); every bundle an attempt saves is removed if the attempt fails, including when the verdict write fails (`5c6f4d3`), unless an evaluation links to it or a newer attempt holding the job's lease may still publish it (`aad7671`). | Lost lease after storing; verdict write failure leaves no corrupt-looking case, job and catalog agree, and a retry publishes one replayable case; repeated attempts build the same bundle; a stale attempt that lost its lease keeps the bundle the newer attempt then publishes (`tests/unit/test_case_publication.py`). Not tested: a live PostgreSQL race. |
 | TECH-009 unauthorized approval shown as approved | Fixed | Reviewer views count only approver-group approvals (`88eee13`). | Unauthorized-only is never shown approved (bands, rows, timeline, evidence note, case summary); an authorized approval still is (`tests/unit/test_reviewer_approval_status.py`). React routes link to these views. |
@@ -82,6 +82,20 @@ merge commit, and the demo revision moves off `aefd533` only then.
   and C9 inputs can differ.
 - The demo revision moves from `aefd533` only after the team agrees and a clean-clone check passes on the merge
   commit.
+
+## After the release: PR-body keys in the frozen loader (pending Areej)
+
+The frozen loader used to refuse AR-02 (apache/arrow #12863), whose keys ARROW-13798 and ARROW-14596 appear
+only in the PR body and the merge commit. A key in the frozen PR body now counts only when the merge commit
+message also contains it and that commit's first parent is `base_at_merge`; it becomes a PR-level work-item ref
+(`found_in: pr_body`, no commit), so it never explains a commit for C9. A body key the merge commit does not
+repeat is ignored and named in the collection notes.
+
+This changes loader output, so it waits for Areej's sign-off. Checked on all 28 real cases against `95f1997`:
+AR-02 now loads (REVIEW; C9 VIOLATED, C2 SATISFIED, C5 NOT_APPLICABLE, C1/C6 INSUFFICIENT under frozen-v4),
+which matches the reference verdict. Ten Airflow bundles gain one corroborated `pr_body` ref and a note, so
+their bundle hashes change; no rule result or verdict changes. All other cases are identical. Tests:
+`tests/integration/test_frozen_body_keys.py`. `pipeline.py` is not touched.
 
 ## Notes for the demo
 
