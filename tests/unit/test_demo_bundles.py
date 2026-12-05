@@ -39,7 +39,7 @@ def test_demo_bundle_renders_on_every_page(bundle_hash: str) -> None:
     client = TestClient(create_app(WebSettings(bundle_dir=DEMO)))
     keys = client.get(f"/api/cases/{bundle_hash}").json()["summary"]["keys"]
     pages = [
-        "/",
+        "/classic",
         f"/cases/{bundle_hash}",
         f"/cases/{bundle_hash}/links",
         f"/cases/{bundle_hash}/replay",
