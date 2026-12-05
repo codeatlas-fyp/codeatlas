@@ -59,12 +59,25 @@ def _serve(settings: WebSettings) -> Iterator[str]:
 
 
 @pytest.fixture
-def live_url() -> Iterator[str]:
+def react_build(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A stand-in React index, so /app answers as it does in the built image."""
+    from codeatlas.web import pages
+
+    static = tmp_path / "static"
+    (static / "application").mkdir(parents=True)
+    (static / "application" / "index.html").write_text(
+        '<!doctype html><title>CodeAtlas</title><div id="root"></div>', encoding="utf-8"
+    )
+    monkeypatch.setattr(pages, "STATIC_DIR", static)
+
+
+@pytest.fixture
+def live_url(react_build: None) -> Iterator[str]:
     yield from _serve(WebSettings(bundle_dir=FIXTURES, commit="abc1234"))
 
 
 @pytest.fixture
-def auth_url() -> Iterator[str]:
+def auth_url(react_build: None) -> Iterator[str]:
     yield from _serve(
         WebSettings(bundle_dir=FIXTURES, web_user="demo", web_password=SecretStr("demo-pass-123"))
     )
@@ -74,6 +87,9 @@ def test_smoke_passes_on_a_good_build(live_url: str) -> None:
     passed = smoke.run(smoke.Client(live_url), __version__, "abc1234", attempts=3, delay=0.1)
     assert any("replay" in line for line in passed)
     assert any("/health ok" in line for line in passed)
+    assert "/ redirects to the application" in passed
+    assert "/app serves the React application" in passed
+    assert "classic case list page renders with security headers" in passed
 
 
 def test_smoke_main_exit_codes(live_url: str, capsys: pytest.CaptureFixture[str]) -> None:
