@@ -8,7 +8,8 @@
   GET the case -> GET replay (must match). Also probes /api/evaluation-stages and
   /api/cases/{hash}/view, which exist only once the view API is merged (reported, not required).
 
-  Reads CODEATLAS_WEB_USER and CODEATLAS_WEB_PASSWORD from .env for Basic Auth and never prints
+  Reads CODEATLAS_WEB_USER and CODEATLAS_WEB_PASSWORD from .env.compose (override with -EnvFile)
+  for Basic Auth and never prints
   them. Sends Origin and JSON on every write, as the API requires. Run it after
   ./scripts/dev.ps1 with CODEATLAS_SOURCE_MODE=fixtures.
 
@@ -29,7 +30,7 @@ param(
 )
 $ErrorActionPreference = "Stop"
 # $PSScriptRoot is empty inside param() defaults on Windows PowerShell 5.1, so resolve it here.
-if (-not $EnvFile) { $EnvFile = Join-Path (Split-Path -Parent $PSScriptRoot) ".env" }
+if (-not $EnvFile) { $EnvFile = Join-Path (Split-Path -Parent $PSScriptRoot) ".env.compose" }
 
 $settings = @{}
 if (Test-Path $EnvFile) {
