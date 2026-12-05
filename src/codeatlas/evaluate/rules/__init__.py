@@ -15,6 +15,8 @@ from codeatlas.evaluate.rules.c5_owner_did_not_approve import (
 from codeatlas.evaluate.rules.c6_superseded_version import SupersededVersion
 from codeatlas.evaluate.rules.c7_test_evidence import FrozenTestEvidenceStub, TestEvidenceStub
 from codeatlas.evaluate.rules.c8_priority_authority import PriorityWithoutAuthority
+from codeatlas.evaluate.rules.c9_attribution_aware import C9AttributionAware
+from codeatlas.evaluate.rules.c9_evidence_aware import C9EvidenceAware
 from codeatlas.evaluate.rules.c9_unexplained_change import (
     C9Advisory,
     C9LabelledSuggestions,
@@ -32,9 +34,12 @@ def default_rules(
     complete_file_inventory: bool = False,
     semantic_run: bool = False,
     advisory_c9: bool = False,
+    evidence_aware_c9: bool = False,
+    attribution_aware_c9: bool = False,
     labelled_c9: bool = False,
     frozen_cutoff: bool = False,
     frozen_history: bool = False,
+    conservative_frozen_timing: bool = False,
 ) -> tuple[Rule, ...]:
     """The rules every evaluation runs, in no particular order (order never matters)."""
     rules: tuple[Rule, ...] = (
@@ -54,12 +59,16 @@ def default_rules(
         if advisory_c9
         else (C9SemanticRun() if semantic_run else C9UnexplainedChange()),
     )
+    if evidence_aware_c9:  # opt-in C9@5 (hidden collect option, pending Areej)
+        rules = tuple(C9EvidenceAware() if rule.case == "C9" else rule for rule in rules)
+    if attribution_aware_c9:  # explicit C9@6 only; defaults and legacy versions unchanged
+        rules = tuple(C9AttributionAware() if rule.case == "C9" else rule for rule in rules)
     if frozen_cutoff:
         # frozen6 (TECH-006) only for bundles carrying the schema-6 history marker; every other
         # frozen bundle keeps frozen4, so stored verdicts replay unchanged.
         history_cases = {"C1", "C6"} if frozen_history else set()
         return tuple(
-            FrozenHistoryRule(rule)
+            FrozenHistoryRule(rule, conservative_timing=conservative_frozen_timing)
             if rule.case in history_cases
             else FrozenCutoffRule(rule)
             if rule.case in {"C1", "C3", "C4", "C6", "C8"}

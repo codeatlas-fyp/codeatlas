@@ -203,13 +203,20 @@ class FrozenJira:
                 for change in changes
             ):
                 raise ConfigError("Frozen Jira transitions are invalid or after the cutoff.")
+        text = body.rstrip("\n") if status in {"reconstructed", "created_text_only"} else None
         return {
             "key": key,
             "cutoff": self.cutoff.isoformat(),
-            "text": body.rstrip("\n") if status in {"reconstructed", "created_text_only"} else None,
+            "text": text,
             "text_status": status,
             "text_note": fields.get("reconstruction_note", ""),
             "state": state,
+            # Provenance (frozen fix B3b): `text_source` is the header's `source:` line (None if
+            # absent or empty), and `text_sha256` the SHA-256 of `text` as stored here. The hash
+            # is a fingerprint of what was read, computed by CodeAtlas; it is not checked
+            # against an independently recorded hash.
+            "text_source": fields.get("source") or None,
+            "text_sha256": None if text is None else hashlib.sha256(text.encode()).hexdigest(),
         }
 
     def fetch_cutoff_history(
@@ -361,6 +368,54 @@ class FrozenGitHub:
         return deepcopy(self._reviews)
 
 
+def _verified_squash(
+    merge: object, metadata: dict[str, Any], history: dict[str, Any], git: LocalRepo
+) -> bool:
+    """Explicit squash contract: PR closing identity plus exact reconstructed merged content.
+
+    A one-parent commit is never treated as an ordinary merge. Rebase sequences and
+    conflicted/re-edited squash results are unsupported. Compare every index entry
+    against the recorded merge tree, including path, blob/gitlink id and mode.
+    """
+    if not isinstance(merge, pygit2.Commit) or len(merge.parent_ids) != 1:
+        return False
+    if str(merge.parent_ids[0]) != history["base_at_merge"]:
+        return False
+    number = metadata.get("pr_number")
+    if not isinstance(number, int) or not re.search(
+        rf"(?m)^Closes #{number} from [A-Za-z0-9_.-]+/[^\s]+[ \t]*$", merge.message
+    ):
+        return False
+    try:
+        base = git._repo[pygit2.Oid(hex=history["base_at_merge"])]
+        head = git._repo[pygit2.Oid(hex=history["head_at_merge"])]
+        ancestor = git._repo[pygit2.Oid(hex=history["merge_base_sha"])]
+        if not all(isinstance(c, pygit2.Commit) for c in (base, head, ancestor)):
+            return False
+        index = git._repo.merge_trees(ancestor.tree, base.tree, head.tree)
+        if index.conflicts is not None:
+            return False
+        expected = {(e.path, str(e.id), e.mode) for e in index}
+        actual: set[tuple[str, str, int]] = set()
+        stack = [("", merge.tree)]
+        while stack:
+            prefix, tree = stack.pop()
+            for entry in tree:
+                if not isinstance(entry.name, str):
+                    return False
+                path = prefix + entry.name
+                if entry.type_str == "tree":
+                    child = git._repo[entry.id]
+                    if not isinstance(child, pygit2.Tree):
+                        return False
+                    stack.append((path + "/", child))
+                else:
+                    actual.add((path, str(entry.id), int(entry.filemode)))
+        return expected == actual
+    except (KeyError, ValueError, pygit2.GitError):
+        return False
+
+
 def _corroborated_body_keys(
     body: object,
     metadata: dict[str, Any],
@@ -372,7 +427,9 @@ def _corroborated_body_keys(
     """Keys in the frozen PR body that the merge commit message also contains, sorted.
 
     The merge commit is read from the local repository and must sit on the base branch at the
-    merge (first parent `base_at_merge`). Without a recorded merge commit no body key counts.
+    merge (first parent `base_at_merge`, second parent `head_at_merge`). Exactly two
+    parents are required; squash/rebase corroboration is not supported. Without a recorded
+    merge commit no body key counts.
     """
     merge_sha = metadata.get("merge_commit_sha")
     if not isinstance(body, str) or not body or not isinstance(merge_sha, str):
@@ -381,12 +438,26 @@ def _corroborated_body_keys(
         merge = git._repo[pygit2.Oid(hex=merge_sha)]
     except (KeyError, ValueError, pygit2.GitError) as error:
         raise ConfigError("Frozen merge commit is unavailable in the local repository.") from error
-    if (
-        not isinstance(merge, pygit2.Commit)
-        or not merge.parent_ids
-        or (str(merge.parent_ids[0]) != history["base_at_merge"])
-    ):
-        raise ConfigError("Frozen merge commit does not follow the historical base.")
+    if not isinstance(merge, pygit2.Commit):
+        return []
+    ordinary = (
+        len(merge.parent_ids) == 2
+        and str(merge.parent_ids[0]) == history["base_at_merge"]
+        and str(merge.parent_ids[1]) == history["head_at_merge"]
+    )
+    squash = _verified_squash(merge, metadata, history, git)
+    if not ordinary and not squash:
+        notes.append(
+            "PR-body keys ignored: merge commit does not follow the historical base "
+            "and head topology; "
+            "no independently corroborated squash relationship"
+        )
+        return []
+    if squash:
+        notes.append(
+            "PR-body squash corroboration v1: exact base parent, recorded PR closing number, "
+            "and conflict-free three-way merge tree equality; no second parent claimed"
+        )
     pattern = re.compile(policy.workitem_key_pattern)
     in_body = set(pattern.findall(body))
     keys = sorted(in_body & set(pattern.findall(merge.message)))
@@ -620,7 +691,10 @@ def load_frozen_case(case_dir: Path, repo_path: Path) -> FrozenCase:
         retrieved_at=cutoff,
     )
     if {item.key for item in found} != {item.get("key") for item in links["links"]}:
-        raise ConfigError("Frozen requirement links cannot be reproduced from historical sources.")
+        raise ConfigError(
+            "Frozen requirement links cannot be reproduced from historical sources. "
+            + "; ".join(notes)
+        )
     jira = FrozenJira(root, set(files), cutoff, contract_v4=contract_v4)
     for key in {item.key for item in found}:
         if contract_v4:

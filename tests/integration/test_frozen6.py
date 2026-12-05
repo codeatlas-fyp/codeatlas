@@ -135,7 +135,17 @@ def test_complete_rest_history_without_late_edits_satisfies_c1_and_c6(frozen_cas
     _history(case, source=REST, edit_at=BEFORE_COMMITS)
     bundle, folder, checks = _run(case, repo, tmp_path / "out")
     history = bundle.frozen_jira_cutoff["SBX-4"]["history"]  # type: ignore[index]
-    assert history == {
+    assert {
+        k: history[k]
+        for k in (
+            "schema",
+            "status",
+            "source",
+            "changelog_complete",
+            "text_edits",
+            "chain_resolved",
+        )
+    } == {
         "schema": 6,
         "status": "rebuilt",
         "source": REST,
@@ -143,6 +153,9 @@ def test_complete_rest_history_without_late_edits_satisfies_c1_and_c6(frozen_cas
         "text_edits": 1,
         "chain_resolved": True,
     }
+    assert history["timing_policy"] == "notification-upper-bound-v1"
+    assert history["timing_evidence"][0]["observed_notification_time"] is None
+    assert history["timing_evidence"][0]["verified_edit_time"] is not None
     # No fabricated history: only the dated edit is stored, no RequirementVersion or facts.
     assert not bundle.versions and not bundle.lifecycle
     [event] = bundle.change_events
@@ -165,8 +178,15 @@ def test_edit_after_the_commits_violates_c1_and_c6(frozen_case, tmp_path, source
     case, repo = frozen_case
     _history(case, source=source, edit_at=AFTER_COMMITS)
     bundle, folder, checks = _run(case, repo, tmp_path / "out")
-    assert checks["C1"].outcome == "VIOLATED" and checks["C6"].outcome == "VIOLATED"
-    assert any(i.startswith("jira:SBX-4:history:") for i in checks["C6"].evidence_ids)
+    expected = "INSUFFICIENT_EVIDENCE" if source == ARCHIVE else "VIOLATED"
+    assert checks["C1"].outcome == expected and checks["C6"].outcome == expected
+    if source == REST:
+        assert any(i.startswith("jira:SBX-4:history:") for i in checks["C6"].evidence_ids)
+    else:
+        history = bundle.frozen_jira_cutoff["SBX-4"]["history"]
+        assert history["chain_resolved"] is None
+        assert history["timing_evidence"][0]["verified_edit_time"] is None
+        assert history["timing_evidence"][0]["ordering_confidence"] == "unknown"
     assert not bundle.versions and not bundle.lifecycle
     if source == ARCHIVE:  # the email has the new text only; the old one is never filled in
         assert [event.from_value for event in bundle.change_events] == [None]
@@ -197,7 +217,7 @@ def test_archive_history_never_proves_no_edit(frozen_case, tmp_path):
     _, _, checks = _run(case, repo, tmp_path / "out")
     for name in ("C1", "C6"):
         assert checks[name].outcome == "INSUFFICIENT_EVIDENCE"
-        assert "mail archive cannot show" in checks[name].message
+        assert "ordering are unknown" in checks[name].message
 
 
 @pytest.mark.parametrize("complete", [None, False])

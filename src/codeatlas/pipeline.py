@@ -31,6 +31,7 @@ from codeatlas.analyze import semantic_run as semantic_run_analysis
 from codeatlas.analyze.lifecycle import JiraHistory, LifecycleContext, TextForms, reconstruct
 from codeatlas.bundle.hashing import effective_policy_hash, sha256_hex, verdict_hash
 from codeatlas.bundle.store import BundleStore, load_bundle
+from codeatlas.collect import cutoff_text
 from codeatlas.collect.frozen import FrozenHistoryUnavailable
 from codeatlas.collect.git.repo import DiffHunk, FileDelta
 from codeatlas.collect.jira.adf import adf_to_text, wiki_to_text
@@ -39,11 +40,13 @@ from codeatlas.errors import (
     CollectionError,
     ConfigError,
     EvidenceValidationError,
+    GitEvidenceIncomplete,
     HistoricalCutoffUnavailable,
 )
 from codeatlas.evaluate.links import bundle_links
 from codeatlas.evaluate.rules import default_rules, has_frozen_history, ruleset_version
 from codeatlas.evaluate.rules.base import NOTE_APPROVERS_UNKNOWN, Rule
+from codeatlas.evaluate.rules.c9_versions import SELECTABLE_VERSIONS as C9_RULE_VERSIONS
 from codeatlas.evaluate.verdict import decide, run_rules
 from codeatlas.logging import EventLog
 from codeatlas.schema import (
@@ -135,12 +138,24 @@ class CollectRequest:
     target: PullRequestTarget | None = None
     embedding_model: str | None = None  # ignored since CA-02: models come from model_registry
     bm25_only: bool = False  # skip the embedding model (offline runs and tests)
+    # Frozen runs: split the verified cutoff text into criteria (no RequirementVersion is made).
+    # Off by default and set by no command: turning it on changes C9 on frozen cases (pending).
+    cutoff_criteria: bool = False
+    # Splitter for those cutoff criteria; the bundle records the version actually used.
+    criteria_extractor: str = criteria_analysis.EXTRACTOR_VERSION
+    # C9 version the bundle records: "4" (the default) or "5" (C9@5, undetermined when evidence
+    # is missing). Experimental, only through a hidden collect-frozen option (pending Areej).
+    c9_rule_version: str = "4"
     policy_source: str | None = None
     require_unchanged_jira: bool = False
     identity_map_source: str | None = None
     # TECH-006: rebuild each key's frozen summary/description history so C1/C6 can be decided per
     # key (frozen6). Off by default: frozen runs without it keep the frozen4 bundles and verdicts.
     frozen_history: bool = False
+    # CF2: check before any analysis that the clone holds every git object the analysis reads,
+    # and fail (GitEvidenceIncomplete, exit 3) instead of dropping a commit whose diff cannot be
+    # read. collect-frozen sets it; the live default stays tolerant (pending Areej, Q6).
+    strict_git_evidence: bool = False
 
 
 def evaluate_bundle(
@@ -160,10 +175,18 @@ def evaluate_bundle(
             legacy_c5="pr_author_login" not in bundle.model_fields_set,
             complete_file_inventory="changed_files" in bundle.model_fields_set,
             semantic_run=bundle.semantic_run is not None,
+            evidence_aware_c9=bundle.c9_rule_version == "5",
+            attribution_aware_c9=bundle.c9_rule_version == "6",
             advisory_c9=bundle.c9_rule_version == "3",
             labelled_c9=bundle.c9_rule_version == "4",
             frozen_cutoff=bundle.frozen_jira_cutoff is not None,
             frozen_history=has_frozen_history(bundle),
+            conservative_frozen_timing=any(
+                isinstance(s, dict)
+                and isinstance(s.get("history"), dict)
+                and s["history"].get("timing_policy") == "notification-upper-bound-v1"
+                for s in (bundle.frozen_jira_cutoff or {}).values()
+            ),
         )
         if rules is None
         else rules
@@ -457,20 +480,66 @@ def _governance(
     return snapshot, changes, notes
 
 
-def _commits_by_file(commits: list[Commit], git: GitSource) -> dict[str, list[str]]:
-    """File path -> SHAs of the PR commits that touched it (diff against each first parent)."""
+def _git_preflight(change: _Change, git: GitSource) -> None:
+    """Fail before any analysis if the clone lacks a git object the analysis reads (CF2)."""
+    check = getattr(git, "check_git_evidence", None)
+    if not callable(check):
+        raise ConfigError("strict git evidence needs a local clone that can check its objects")
+    result = check(
+        commits=[c.sha for c in change.commits],
+        base_sha=change.ref.base_sha,
+        merge_base_sha=change.ref.merge_base_sha,
+        head_sha=change.ref.head_sha,
+        codeowners_paths=CODEOWNERS_PATHS,
+        adr_folder=ADR_FOLDER,
+        policy_path=POLICY_PATH,
+    )
+    if result.missing:
+        raise GitEvidenceIncomplete(result.missing)
+
+
+def _strict_unreadable(sha: str, git: GitSource, error: Exception, *, root_ok: bool) -> None:
+    """Strict git evidence: raise for a PR commit whose own diff or file could not be read.
+
+    The commit's objects are checked without reading a blob; a root commit (no first parent to
+    diff against) is not missing evidence and returns when `root_ok`.
+    """
+    check = getattr(git, "check_commit_diff", None)
+    if callable(check):
+        result = check(sha)
+        if result.missing:
+            raise GitEvidenceIncomplete(result.missing) from error
+        if root_ok and sha in result.root_commits:
+            return
+    raise GitEvidenceIncomplete(
+        [], detail=f"the first-parent diff of PR commit {sha[:12]} could not be read"
+    ) from error
+
+
+def _commits_by_file(
+    commits: list[Commit], git: GitSource, *, strict: bool = False
+) -> dict[str, list[str]]:
+    """File path -> SHAs of the PR commits that touched it (diff against each first parent).
+
+    With `strict`, a commit whose diff cannot be read raises GitEvidenceIncomplete instead of
+    being skipped (a root commit is still skipped).
+    """
     touched: dict[str, list[str]] = {}
     for commit in sorted(commits, key=lambda c: (c.committed_at, c.sha)):
         try:
             hunks = git.diff_hunks(f"{commit.sha}^", commit.sha)
-        except (KeyError, ValueError):
+        except (KeyError, ValueError) as error:
+            if strict:
+                _strict_unreadable(commit.sha, git, error, root_ok=True)
             continue  # root commit, or a commit missing from the clone
         for path in sorted({h.file_path for h in hunks}):
             touched.setdefault(path, []).append(commit.sha)
     return touched
 
 
-def _commits_by_entity(commits: list[Commit], git: GitSource) -> dict[tuple[str, str], list[str]]:
+def _commits_by_entity(
+    commits: list[Commit], git: GitSource, *, strict: bool = False
+) -> dict[tuple[str, str], list[str]]:
     """(file, entity id) -> SHAs of the PR commits whose own diff changed that entity.
 
     Each commit is diffed against its first parent with no context lines, and every hunk is
@@ -478,6 +547,10 @@ def _commits_by_entity(commits: list[Commit], git: GitSource) -> dict[tuple[str,
     side (lines added). Before this, every commit that touched a file was attributed to every
     changed function in it, so a keyed commit to one function could "explain" an unkeyed
     change to another function in the same file and hide a C9 finding (TECH-001, CA-21).
+
+    With `strict`, a commit whose diff cannot be read raises GitEvidenceIncomplete instead of
+    being skipped (a root commit is still skipped), and so does a file of it whose objects are
+    missing.
     """
     touched: dict[tuple[str, str], list[str]] = {}
     parsed: dict[tuple[str, str], tuple[list[CodeEntity], list[str]] | None] = {}
@@ -499,7 +572,9 @@ def _commits_by_entity(commits: list[Commit], git: GitSource) -> dict[tuple[str,
         parent = f"{commit.sha}^"
         try:
             hunks = git.diff_hunks(parent, commit.sha, context_lines=0)
-        except (KeyError, ValueError):
+        except (KeyError, ValueError) as error:
+            if strict:
+                _strict_unreadable(commit.sha, git, error, root_ok=True)
             continue  # root commit, or a commit missing from the clone
         hit: set[tuple[str, str]] = set()
         for hunk in hunks:
@@ -515,7 +590,9 @@ def _commits_by_entity(commits: list[Commit], git: GitSource) -> dict[tuple[str,
             for sha, start, count in sides:
                 try:
                     found = entities_at(sha, hunk.file_path)
-                except (KeyError, ValueError):
+                except (KeyError, ValueError) as error:
+                    if strict:
+                        _strict_unreadable(commit.sha, git, error, root_ok=False)
                     found = None
                 if found is None:
                     continue
@@ -605,7 +682,13 @@ def _split_by_entity(span: tuple[int, int], entities: list[CodeEntity]) -> list[
 
 
 def _code(
-    change: ChangeRef, hunks: list[DiffHunk], commits: list[Commit], git: GitSource, at: datetime
+    change: ChangeRef,
+    hunks: list[DiffHunk],
+    commits: list[Commit],
+    git: GitSource,
+    at: datetime,
+    *,
+    strict: bool = False,
 ) -> tuple[list[CodeEntity], list[ChangedEntity], list[CodeEdge], dict[str, bytes]]:
     """Entities of every Python file at head, the entity each hunk falls in, imports and calls.
 
@@ -620,9 +703,8 @@ def _code(
     for hunk in hunks:
         if hunk.file_path.endswith(".py"):
             by_file.setdefault(hunk.file_path, []).append(hunk)
-    touched = _commits_by_file(commits, git)
-    touched_entities = _commits_by_entity(commits, git)
-    all_shas = [c.sha for c in commits]
+    touched = _commits_by_file(commits, git, strict=strict)
+    touched_entities = _commits_by_entity(commits, git, strict=strict)
 
     entities: list[CodeEntity] = []
     changed: list[ChangedEntity] = []
@@ -641,7 +723,10 @@ def _code(
         text_lines = source.decode("utf-8", errors="replace").splitlines()
         file_entities = code_analysis.extract_entities(file_path=path, source=source)
         entities += file_entities
-        file_shas = touched.get(path, all_shas)
+        # Only the commits whose own first-parent diff touched this file (CF1): a file that no
+        # listed commit touched gets none, never every PR commit, so its unkeyed change stays
+        # unexplained instead of borrowing a keyed commit.
+        file_shas = touched.get(path, [])
         for change_type in sorted({h.change_type for h in file_hunks}):
             mapped = code_analysis.map_hunks_to_entities(
                 file_path=path,
@@ -660,7 +745,7 @@ def _code(
             # When no commit's own diff maps to it (a commit missing from the clone, a function
             # renamed between commits), its attribution is unresolved: it carries no commits,
             # never the file's commits, so a keyed neighbour cannot explain it (TECH-001).
-            # Hunks outside any function keep the file's commits.
+            # Hunks outside any function keep the file's commits (possibly none, see above).
             changed += [
                 item.model_copy(
                     update={"commit_shas": list(touched_entities.get((path, item.entity_id), []))}
@@ -710,6 +795,47 @@ def _criteria(versions: list[RequirementVersion]) -> list[Criterion]:
             requirement_key=version.key, version_no=version.version_no, description=text
         )
     return out
+
+
+def _cutoff_criteria(
+    source: JiraSource,
+    snapshots: dict[str, dict[str, Any]] | None,
+    notes: list[str],
+    extractor_version: str = criteria_analysis.EXTRACTOR_VERSION,
+) -> list[Criterion]:
+    """Criteria from each key's verified frozen cutoff text, with provenance.
+
+    Reads the snapshots the frozen skip stored; builds no RequirementVersion and no lifecycle.
+    A loader that implements `CutoffTextSource` is asked directly; otherwise the stored v4
+    snapshot is wrapped. Every key either gets criteria or a note saying why not.
+    """
+    if not snapshots:
+        return []
+    read = getattr(source, "cutoff_requirement_text", None)
+    records, malformed = [], {}
+    for key, snapshot in sorted(snapshots.items()):
+        try:  # a malformed snapshot costs its own key's criteria, never the run
+            record = read(key) if callable(read) else cutoff_text.from_v4_snapshot(snapshot)
+            if record.ticket_key != key:
+                raise ValueError(f"snapshot key is {record.ticket_key}")
+            records.append(record)
+        except ValueError as error:
+            malformed[key] = f"malformed snapshot ({error})"
+    result = cutoff_text.cutoff_criteria(records, extractor_version=extractor_version)
+    for key, reason in sorted((result.skipped | malformed).items()):
+        notes.append(f"{key}: no criteria from the cutoff snapshot: {reason}")
+    for key, record in sorted(result.used.items()):
+        count = sum(1 for c in result.criteria if c.key == key)
+        notes.append(
+            f"{key}: {count} criteria split from the verified cutoff snapshot (cutoff "
+            f"{record.cutoff.isoformat()}, text sha256 {(record.text_sha256 or '')[:12]}); no "
+            "requirement version was built and the Jira edit timeline is incomplete; semantic "
+            "candidates for them are ranking suggestions, not proof of implementation; ranking "
+            "for this key uses the cutoff-text criteria with BM25 only; the earlier note "
+            "'semantic ranking unavailable without a historical version identity' concerns "
+            "requirement versions, which are not built"
+        )
+    return result.criteria
 
 
 def _people(
@@ -767,7 +893,12 @@ def _frozen_text_history(
             raise FrozenHistoryUnavailable("no frozen history adapter")
         issue, changelog = read_history(key, snapshot)
     except FrozenHistoryUnavailable as error:
-        snapshot["history"] = {"schema": 6, "status": "unavailable", "reason": str(error)}
+        snapshot["history"] = {
+            "schema": 6,
+            "status": "unavailable",
+            "reason": str(error),
+            "timing_policy": "notification-upper-bound-v1",
+        }
         return None
     context = LifecycleContext(
         policy=request.policy,
@@ -785,6 +916,26 @@ def _frozen_text_history(
         "source": issue.get("source"),
         "changelog_complete": complete if isinstance(complete, bool) else None,
         "text_edits": sum(len(entry["items"]) for entry in changelog),
+        "timing_policy": "notification-upper-bound-v1",
+        "timing_evidence": [
+            {
+                "event_id": event.evidence_id,
+                "observed_notification_time": event.at.isoformat()
+                if issue.get("source") == "apache_mail_archive"
+                else None,
+                "verified_edit_time": event.at.isoformat()
+                if issue.get("source") != "apache_mail_archive"
+                else None,
+                "inferred_interval": None,
+                "ordering_confidence": "unknown"
+                if issue.get("source") == "apache_mail_archive"
+                else "source-recorded-event-time",
+                "time_bound": "edit-not-after-notification"
+                if issue.get("source") == "apache_mail_archive"
+                else "source-recorded-event-time",
+            }
+            for event in rebuilt.events
+        ],
         # Every old value matched the text before it; only then can "no edit" be trusted. An
         # archive email carries no old value, so for the archive the chain is unknown (None).
         "chain_resolved": None
@@ -801,6 +952,8 @@ def collect_bundle(
     sources: ChangeSources | None = None,
 ) -> EvidenceBundle:
     """Run every collection stage; raises `CollectionError` (exit 3) if a source fails."""
+    if request.c9_rule_version not in C9_RULE_VERSIONS:
+        raise ConfigError(f"Unknown C9 rule version: {request.c9_rule_version}")
     at = request.collected_at
     notes = list(request.notes)
     with log.stage("resolve_change"):
@@ -814,6 +967,9 @@ def collect_bundle(
         else:
             raise ConfigError("give either a change file or a pull request to collect")
         notes.extend(change.collection_notes)
+    if request.strict_git_evidence and request.target is not None and sources is not None:
+        with log.stage("git_preflight"):
+            _git_preflight(change, sources.git)
 
     events: list[ChangeEvent] = []
     versions: list[RequirementVersion] = []
@@ -950,11 +1106,25 @@ def collect_bundle(
             notes += governance_notes
         with log.stage("code"):
             entities, changed, edges, head_sources = _code(
-                change.ref, hunks, change.commits, sources.git, at
+                change.ref,
+                hunks,
+                change.commits,
+                sources.git,
+                at,
+                strict=request.strict_git_evidence,
             )
             notes += _attribution_notes(changed, change.commits)
         with log.stage("criteria"):
             criteria = _criteria(versions)
+            if request.cutoff_criteria:
+                if request.criteria_extractor not in criteria_analysis.EXTRACTOR_VERSIONS:
+                    raise ConfigError(f"Unknown criteria extractor: {request.criteria_extractor}")
+                found = _cutoff_criteria(source, frozen_cutoff, notes, request.criteria_extractor)
+                if found:  # record the splitter(s) the bundle's criteria really came from
+                    used = {request.criteria_extractor}
+                    used |= {criteria_analysis.EXTRACTOR_VERSION} if criteria else set()
+                    extractor_versions["criteria"] = ",".join(sorted(used))
+                criteria += found
             if keys and not criteria:
                 notes.append("no acceptance criteria found in the linked requirements")
         with log.stage("semantic"):
@@ -971,6 +1141,14 @@ def collect_bundle(
             model_ids = run.model_ids
             model_file_hashes = run.model_file_hashes
             semantic_run = run.summary if criteria else None
+            if semantic_run is not None and any(c.source for c in criteria):
+                semantic_run = semantic_run.model_copy(
+                    update={
+                        "criteria_source": "frozen_cutoff_snapshot"
+                        if all(c.source for c in criteria)
+                        else "mixed"
+                    }
+                )
             notes += [
                 f"semantic ranker {ranker.name} {ranker.state}: {ranker.reason}"
                 for ranker in run.summary.rankers
@@ -979,7 +1157,7 @@ def collect_bundle(
         people = _people(change.commits, change.reviews, request.identity_map)
 
     with log.stage("freeze"):
-        return EvidenceBundle(
+        bundle = EvidenceBundle(
             schema_version="0",
             change=change.ref,
             pr_author_login=change.pr_author_login,
@@ -1014,6 +1192,9 @@ def collect_bundle(
             c9_rule_version="4",
             frozen_jira_cutoff=frozen_cutoff,
         )
+    if request.c9_rule_version != "4":  # opt-in only; the default bundle is built above
+        bundle = bundle.model_copy(update={"c9_rule_version": request.c9_rule_version})
+    return bundle
 
 
 def collect_and_evaluate(
