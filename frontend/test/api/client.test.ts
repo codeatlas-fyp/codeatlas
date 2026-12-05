@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { ApiError, errorMessage, readError, request } from "../../src/api/client";
-import { getCase, getSetup, listCases, listEvaluations } from "../../src/api/endpoints";
+import { getCaseView, getEvaluationStages, getReplay, getSetup, listCases, listEvaluations, replayJsonPath } from "../../src/api/endpoints";
 import bundleCorrupt from "../fixtures/error-bundle-corrupt.json";
 import requestRejected from "../fixtures/error-request-rejected.json";
 import { calledPaths, json, stubApi } from "../support/api";
@@ -117,9 +117,10 @@ describe("endpoints", () => {
   it("call the documented paths and encode path segments", async () => {
     const spy = stubApi({
       "/api/setup": json({}), "/api/cases": json([]), "/api/evaluations": json([]),
-      "/api/cases/a%2Fb%3Fc": json({}),
+      "/api/cases/a%2Fb%3Fc/view": json({}), "/api/cases/a%2Fb%3Fc/replay": json({}), "/api/evaluation-stages": json({}),
     });
-    await getSetup(); await listCases(); await listEvaluations(); await getCase("a/b?c");
-    expect(calledPaths(spy)).toEqual(["/api/setup", "/api/cases", "/api/evaluations", "/api/cases/a%2Fb%3Fc"]);
+    await getSetup(); await listCases(); await listEvaluations(); await getCaseView("a/b?c"); await getReplay("a/b?c"); await getEvaluationStages();
+    expect(calledPaths(spy)).toEqual(["/api/setup", "/api/cases", "/api/evaluations", "/api/cases/a%2Fb%3Fc/view", "/api/cases/a%2Fb%3Fc/replay", "/api/evaluation-stages"]);
+    expect(replayJsonPath("a/b?c")).toBe("/api/cases/a%2Fb%3Fc/replay");
   });
 });
