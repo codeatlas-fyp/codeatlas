@@ -60,6 +60,15 @@ def react_application() -> Response:
     return FileResponse(index, media_type="text/html")
 
 
+@router.get("/app/{path:path}", include_in_schema=False)
+def react_application_route(path: str) -> Response:
+    """SPA fallback: every /app/... deep link (e.g. /app/cases/<hash>/links) gets the same
+    React index, so a refresh or a bookmark works. React's router reads the path. Built assets
+    are served from /static/application/, never from here.
+    """
+    return react_application()
+
+
 def _page(request: Request, name: str, status_code: int = 200, **context: Any) -> HTMLResponse:
     """Render a page; every page also gets the sidebar's case list."""
     store: CaseStore = request.app.state.store
