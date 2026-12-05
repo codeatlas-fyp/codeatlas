@@ -34,6 +34,7 @@ from codeatlas.evaluate.verdict import decide
 from codeatlas.logging import EventLog
 from codeatlas.pipeline import ChangeSources, collect_and_evaluate, collect_bundle, evaluate_bundle
 from codeatlas.schema import CheckResult, EvidenceBundle
+from tests.cli_output import plain_cli_output
 from tests.frozen_cutoff_builder import snapshot
 from tests.integration.test_cutoff_criteria import V4Jira, _cli, _FixedUuid
 from tests.integration.test_frozen_case import _make_v4
@@ -490,7 +491,7 @@ def test_unknown_c9_option_fails_clearly(frozen_case: tuple[Path, Path], tmp_pat
     case, repo = frozen_case
     code, output, folder = _cli(case, repo, tmp_path / "store", "--c9-rule-version", "99")
     assert code == 2 and folder is None
-    flat = " ".join(output.replace(chr(0x2502), " ").split())  # the message is wrapped in a box
+    flat = plain_cli_output(output)
     assert "unknown C9 rule version '99' (known: 4, 5, 6)" in flat
 
 

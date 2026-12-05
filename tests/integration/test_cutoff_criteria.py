@@ -33,6 +33,7 @@ from codeatlas.pipeline import (
     evaluate_bundle,
 )
 from codeatlas.schema import EvidenceBundle
+from tests.cli_output import plain_cli_output
 from tests.frozen_cutoff_builder import WIKI_TEXT, snapshot
 from tests.integration.test_frozen_case import _make_v4
 from tests.integration.test_frozen_case import frozen_case as frozen_case  # noqa: F401
@@ -378,7 +379,7 @@ def test_non_default_extractor_without_the_switch_fails(
         case, repo, tmp_path / "store", "--criteria-extractor", "criteria@0.2.0"
     )
     assert code == 2 and folder is None
-    flat = " ".join(output.replace(chr(0x2502), " ").split())  # the message is wrapped in a box
+    flat = plain_cli_output(output)
     assert "--criteria-extractor has no effect without --cutoff-criteria" in flat
 
 
