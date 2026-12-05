@@ -44,6 +44,9 @@ docker compose ps -a               # migrate exited 0, db healthy, api healthy, 
 - Bundles are stored in the `bundle-data` Docker volume, which starts empty. Cases appear after the
   first evaluation.
 - `./scripts/dev.ps1 -Mode fixtures` overrides the mode for one run without editing `.env`.
+- Check a fixture evaluation end to end with `./scripts/e2e.ps1` (setup, project config, submit,
+  poll, case and replay; exit code 0 means the replay matched). Use `-Base http://127.0.0.1:8000`
+  for a local run.
 - Logs: `docker compose logs migrate api worker --tail 80`. Stop with `docker compose down`
   (add `-v` only if you want to delete the database and the stored bundles).
 
