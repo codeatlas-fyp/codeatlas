@@ -129,7 +129,9 @@ describe("mode badge", () => {
 describe("fixture banner", () => {
   it("shows in fixture mode", async () => {
     renderApp("/cases", { "/api/setup": json(setupFixtures) });
-    expect(await screen.findByRole("status")).toHaveTextContent(FIXTURE_BANNER);
+    // The Cases page has its own status lines, so find the banner by its text.
+    const banner = (await screen.findByText(FIXTURE_BANNER)).closest("[role=status]");
+    expect(banner).toHaveClass("banner");
   });
 
   it("does not show in live mode or when setup fails", async () => {
