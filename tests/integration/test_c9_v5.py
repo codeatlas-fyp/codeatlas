@@ -207,6 +207,7 @@ def test_mix_gives_every_state_and_a_flag_wins(tmp_path: Path) -> None:
         in result.message
     )
     assert f"1 explained: {ROUND_FN} (criterion SBX-4:v1:ac1, cutoff snapshot" in result.message
+    assert result.message.isascii()
     assert decide([result]) == "REVIEW"
     # C9@4 on the same bundle counts the SBX-9 function as unexplained.
     old = c9(bundle, C9LabelledSuggestions())

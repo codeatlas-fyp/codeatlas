@@ -138,7 +138,7 @@ class C9EvidenceAware:
 
         provenance = _summary("explained", explained)
         if unexplained:
-            preview = ", ".join(f"{eid} ({reason[:40]}â€¦)" for eid, reason in unexplained[:_SHOWN])
+            preview = ", ".join(f"{eid} ({reason[:40]}...)" for eid, reason in unexplained[:_SHOWN])
             more = f" (+{len(unexplained) - _SHOWN} more)" if len(unexplained) > _SHOWN else ""
             return CheckResult(
                 case=CASE,
