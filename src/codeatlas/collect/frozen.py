@@ -361,6 +361,48 @@ class FrozenGitHub:
         return deepcopy(self._reviews)
 
 
+def _corroborated_body_keys(
+    body: object,
+    metadata: dict[str, Any],
+    history: dict[str, Any],
+    git: LocalRepo,
+    policy: Policy,
+    notes: list[str],
+) -> list[str]:
+    """Keys in the frozen PR body that the merge commit message also contains, sorted.
+
+    The merge commit is read from the local repository and must sit on the base branch at the
+    merge (first parent `base_at_merge`). Without a recorded merge commit no body key counts.
+    """
+    merge_sha = metadata.get("merge_commit_sha")
+    if not isinstance(body, str) or not body or not isinstance(merge_sha, str):
+        return []
+    try:
+        merge = git._repo[pygit2.Oid(hex=merge_sha)]
+    except (KeyError, ValueError, pygit2.GitError) as error:
+        raise ConfigError("Frozen merge commit is unavailable in the local repository.") from error
+    if (
+        not isinstance(merge, pygit2.Commit)
+        or not merge.parent_ids
+        or (str(merge.parent_ids[0]) != history["base_at_merge"])
+    ):
+        raise ConfigError("Frozen merge commit does not follow the historical base.")
+    pattern = re.compile(policy.workitem_key_pattern)
+    in_body = set(pattern.findall(body))
+    keys = sorted(in_body & set(pattern.findall(merge.message)))
+    if keys:
+        notes.append(
+            f"PR-level key(s) {', '.join(keys)} taken from the PR body, corroborated by merge "
+            f"commit {merge_sha[:12]}; they link the PR but no commit"
+        )
+    if in_body - set(keys):
+        notes.append(
+            f"PR body key(s) {', '.join(sorted(in_body - set(keys)))} ignored: not in the "
+            "merge commit message"
+        )
+    return keys
+
+
 @dataclass(frozen=True)
 class FrozenCase:
     repo: str
@@ -373,6 +415,7 @@ class FrozenCase:
     jira: FrozenJira
     github: FrozenGitHub
     git: LocalRepo
+    notes: tuple[str, ...] = ()
 
 
 def load_frozen_case(case_dir: Path, repo_path: Path) -> FrozenCase:
@@ -562,11 +605,16 @@ def load_frozen_case(case_dir: Path, repo_path: Path) -> FrozenCase:
         except (ValueError, KeyError, pygit2.GitError) as error:
             raise ConfigError("Frozen commit is unavailable in the local repository.") from error
     pr["base"]["sha"], pr["head"]["sha"] = history["base_at_merge"], history["head_at_merge"]
-    pr["title"], pr["body"] = links.get("title_at_merge") or "", ""
+    notes: list[str] = []
+    body_keys = _corroborated_body_keys(pr.get("body"), metadata, history, git, policy, notes)
+    # The body as fetched may have been edited after the merge, so only keys the historical
+    # merge commit also carries are kept. They are PR-level links (no commit), so they never
+    # explain a commit for C9.
+    pr["title"], pr["body"] = links.get("title_at_merge") or "", "\n".join(body_keys)
     found = find_keys(
         branch=pr["head"].get("ref"),
         pr_title=pr["title"],
-        pr_body="",
+        pr_body=pr["body"],
         commits=commits,
         pattern=policy.workitem_key_pattern,
         retrieved_at=cutoff,
@@ -595,4 +643,5 @@ def load_frozen_case(case_dir: Path, repo_path: Path) -> FrozenCase:
         jira,
         FrozenGitHub(repo, number, pr, commits, reviews),
         git,
+        tuple(notes),
     )
