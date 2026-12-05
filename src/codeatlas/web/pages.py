@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Query, Request
-from fastapi.responses import FileResponse, HTMLResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
@@ -69,6 +69,17 @@ def react_application_route(path: str) -> Response:
     return react_application()
 
 
+def app_href(path: str) -> str:
+    """The React screen that matches a classic page, for the classic-view banner.
+
+    /cases/... pages have the same path under /app; the case list and setup map to their
+    React screens; anything else opens the React home.
+    """
+    if path.startswith("/cases/"):
+        return "/app" + path
+    return {"/classic": "/app/cases", "/setup": "/app/connections"}.get(path, "/app")
+
+
 def _page(request: Request, name: str, status_code: int = 200, **context: Any) -> HTMLResponse:
     """Render a page; every page also gets the sidebar's case list."""
     store: CaseStore = request.app.state.store
@@ -77,6 +88,7 @@ def _page(request: Request, name: str, status_code: int = 200, **context: Any) -
     context.setdefault("tab", "")
     context.setdefault("key", "")
     context.update(nav_cases=nav_cases[:SIDEBAR_RECENT], nav_total=len(nav_cases))
+    context.update(app_href=app_href(request.url.path))
     return templates.TemplateResponse(request, name, context, status_code=status_code)
 
 
@@ -102,7 +114,13 @@ def _matches(case: CaseSummary, verdict: str, q: str) -> bool:
     return q.lower() in text
 
 
-@router.get("/", response_class=HTMLResponse)
+@router.get("/", include_in_schema=False)
+def home() -> RedirectResponse:
+    """The React application is the interface; the classic case list lives at /classic."""
+    return RedirectResponse("/app", status_code=307)
+
+
+@router.get("/classic", response_class=HTMLResponse)
 def case_list(
     request: Request,
     store: Store,

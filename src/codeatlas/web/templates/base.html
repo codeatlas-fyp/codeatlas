@@ -14,18 +14,18 @@
 {%- set open_hash = case.summary.bundle_hash if case else bundle_hash|default('') -%}
 <div class="shell">
 <aside class="side" aria-label="Sidebar">
-  <a class="side__brand" href="/">
+  <a class="side__brand" href="/classic">
     <svg width="26" height="26" viewBox="0 0 26 26" fill="none" aria-hidden="true"><circle cx="5" cy="13" r="3.5" stroke="#8098F9" stroke-width="2"/><circle cx="21" cy="5" r="3.5" stroke="#8098F9" stroke-width="2"/><circle cx="21" cy="21" r="3.5" stroke="#8098F9" stroke-width="2"/><path d="M8.2 11.6 17.8 6.4M8.2 14.4l9.6 5.2" stroke="#8098F9" stroke-width="2"/></svg>
     <span class="stack"><span class="side__name">Code<span class="side__accent">Atlas</span></span><span class="mono side__ver">v{{ version }}</span></span>
   </a>
 
   <nav class="side__nav" aria-label="Main">
     <p class="side__h">Workspace</p>
-    <a class="side__a" href="/app"><span>Application</span></a>
+    <a class="side__a" href="/app"><span>New app</span></a>
     <a class="side__a{% if nav_active|default('') == 'setup' %} is-active{% endif %}" href="/setup"{% if nav_active|default('') == 'setup' %} aria-current="page"{% endif %}>
       <span>Connect and evaluate</span>
     </a>
-    <a class="side__a{% if nav_active|default('') == 'cases' %} is-active{% endif %}" href="/"{% if nav_active|default('') == 'cases' %} aria-current="page"{% endif %}>
+    <a class="side__a{% if nav_active|default('') == 'cases' %} is-active{% endif %}" href="/classic"{% if nav_active|default('') == 'cases' %} aria-current="page"{% endif %}>
       <svg class="side__i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
       <span>Cases</span><span class="side__n mono">{{ nav_total }}</span>
     </a>
@@ -71,12 +71,13 @@
   </nav>
 
   <div class="side__foot">
-    <span class="side__ro"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Read-only</span>
-    <span class="small">Shows stored evidence bundles. Never writes to Jira or GitHub.</span>
+    <span class="side__ro"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Safe access</span>
+    <span class="small">CodeAtlas reads Jira and GitHub with read-only access. It never edits your tickets, code or pull requests.</span>
   </div>
 </aside>
 
 <div class="shell__main">
+<p class="classic-banner" role="note">Classic view, kept for reference while the new app reaches parity. <a href="{{ app_href }}">Open in the new app →</a></p>
 {% block body %}{% endblock %}
 </div>
 </div>

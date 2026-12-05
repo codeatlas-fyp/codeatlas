@@ -25,7 +25,7 @@
       <a class="filter{% if verdict == f %} is-active{% endif %}" href="?{{ {'verdict': f, 'q': q, 'order': order}|urlencode }}"{% if verdict == f %} aria-current="true"{% endif %}>{{ 'All' if f == 'ALL' else f }} <span class="filter__n">{{ counts[f] }}</span></a>
       {% endfor %}
     </nav>
-    <form method="get" action="/" class="search" role="search">
+    <form method="get" action="/classic" class="search" role="search">
       <input type="hidden" name="verdict" value="{{ verdict }}">
       <input type="hidden" name="order" value="{{ order }}">
       <label for="q" class="sr-only">Search cases</label>
@@ -63,7 +63,7 @@
       {% endif %}
       {% else %}
       <div class="empty">
-        {% if total %}No cases match. <a href="/">Clear filters</a>{% else %}No cases yet. Evaluate a PR and its bundle appears here.{% endif %}
+        {% if total %}No cases match. <a href="/classic">Clear filters</a>{% else %}No cases yet. Evaluate a PR and its bundle appears here.{% endif %}
       </div>
       {% endfor %}
     </div>
