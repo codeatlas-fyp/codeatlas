@@ -16,6 +16,7 @@ from codeatlas.api.connections import router as connections_router
 from codeatlas.api.evaluations import router as evaluations_router
 from codeatlas.api.routes import router as api_router
 from codeatlas.api.settings import WebSettings
+from codeatlas.api.views import router as views_router
 from codeatlas.db import make_engine, make_session_factory
 from codeatlas.jobs.service import JobService
 from codeatlas.web.pages import STATIC_DIR, render_error
@@ -167,6 +168,7 @@ def create_app(settings: WebSettings | None = None) -> FastAPI:
         )
 
     application.include_router(api_router)
+    application.include_router(views_router)
     application.include_router(connections_router)
     application.include_router(catalog_api.router)
     application.include_router(evaluations_router)

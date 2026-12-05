@@ -89,9 +89,10 @@ allow_indirect_imports = True
 ; the view API may depend on the Jinja pages, so retiring Jinja (plan R1) cannot break the API.
 ; api.app still mounts the page router until R1, so only these modules are listed.
 [importlinter:contract:views-without-web]
-name = K6: the view models do not import web
+name = K6: views and the view API do not import web
 type = forbidden
 source_modules =
     codeatlas.views
+    codeatlas.api.views
 forbidden_modules =
     codeatlas.web
