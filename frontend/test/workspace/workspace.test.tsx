@@ -3,6 +3,7 @@
 import { render, screen } from "@testing-library/react";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import { request as api } from "../../src/api/client";
 import { GraphVisualization } from "../../src/features/workspace/GraphVisualization";
@@ -14,14 +15,21 @@ import { json, stubApi } from "../support/api";
 
 describe("existing workspace", () => {
   it("initial view identifies the real evaluation workflow", () => {
-    const html = renderToStaticMarkup(React.createElement(Workspace));
+    const html = renderToStaticMarkup(<MemoryRouter><Workspace /></MemoryRouter>);
     expect(html).toMatch(/Start an evaluation/);
     expect(html).toMatch(/Select an evaluation to inspect its progress and evidence/);
-    expect(html).toMatch(/Connections and classic view/);
+    expect(html).toMatch(/<a class="btn ghost" href="\/classic">Classic view ↗<\/a>/);
     expect(html).toMatch(/Workspace navigation/);
     expect(html).toMatch(/href="#history"/);
     expect(html).not.toMatch(/href="#evidence"/);
     expect(html).toMatch(/At least two completed evaluations are needed/);
+  });
+
+  it("links to /app screens, never to the classic /setup page", () => {
+    const html = renderToStaticMarkup(<MemoryRouter><Workspace /></MemoryRouter>);
+    expect(html).toMatch(/href="\/connections"[^>]*>Connections<\/a>/);
+    expect(html).not.toMatch(/href="\/setup"/);
+    expect(html).not.toMatch(/Connections and classic view/);
   });
 
   it("comparison labels distinguish missing evidence and severity changes", () => {
@@ -96,7 +104,26 @@ describe("existing workspace", () => {
 
   it("in the browser, shows a failed load's API message as is", async () => {
     stubApi({ "/api/setup": json({ error: { code: "request_rejected", message: { code: "github_auth", message: "GitHub rejected the saved token. Reconnect GitHub and retry." } } }, 409) });
-    render(<Workspace />);
+    render(<MemoryRouter><Workspace /></MemoryRouter>);
     expect(await screen.findByRole("alert")).toHaveTextContent("GitHub rejected the saved token. Reconnect GitHub and retry.");
+  });
+});
+
+describe("workspace result", () => {
+  it("opens the evidence in the React case page", async () => {
+    const hash = "c".repeat(64);
+    stubApi({
+      "/api/setup": json({ project: { jira_project: "P", github_repository: "o/r" }, source_mode: "fixtures" }),
+      "/api/evaluations": json([{ id: "e1", repository: "o/r", pull_request_number: 1, status: "succeeded", stage: "complete", created_at: "2026-12-05T10:00:00Z", verdict: "PASS", error: null, events: [] }]),
+      "/api/evaluations/e1": json({ id: "e1", repository: "o/r", pull_request_number: 1, status: "succeeded", stage: "complete", created_at: "2026-12-05T10:00:00Z", verdict: "PASS", error: null, events: [] }),
+      "/api/evaluations/e1/case": json({ bundle_hash: hash, verdict: { value: "PASS", results: [], ruleset_version: "C1@1" }, bundle: { policy_source: null }, collection_notes: [] }),
+      "/api/evaluation-profiles": json({ configured: false, profiles: [] }),
+      "/api/jira/projects": json([]), "/api/github/repositories": json([]), "/api/github/repositories/o/r/pull-requests": json([]),
+    });
+    render(<MemoryRouter><Workspace /></MemoryRouter>);
+    const history = await screen.findByRole("button", { name: /o\/r · #1/ });
+    history.click();
+    const link = await screen.findByRole("link", { name: "Open detailed evidence" });
+    expect(link).toHaveAttribute("href", `/cases/${hash}`);
   });
 });
