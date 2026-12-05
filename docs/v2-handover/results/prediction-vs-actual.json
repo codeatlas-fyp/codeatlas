@@ -1,0 +1,5 @@
+{
+  "differences": [],
+  "checks": 56,
+  "limitations": "Only C1/C6 and input coverage were point-predicted; no C9/final verdict point prediction was made."
+}

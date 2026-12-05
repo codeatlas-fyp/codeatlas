@@ -1,0 +1,21 @@
+"""Read-only merge-time validation map. Does not run an evaluation."""
+import argparse,json,subprocess
+from pathlib import Path
+APP=Path(r'C:\Users\4STAR\Documents\codeatlas');P=APP.parent/'cf2check/phasee'
+def git(*a):return subprocess.check_output(['git','-C',str(APP),*a],text=True,encoding='utf-8').strip()
+def main():
+ parser=argparse.ArgumentParser();parser.add_argument('merged_develop_sha');parser.add_argument('--no-fetch',action='store_true');a=parser.parse_args();config=json.loads((P/'config/run-config.v2-candidate.json').read_text(encoding='utf-8'));candidate=config['candidate_sha']
+ if not a.no_fetch:subprocess.run(['git','-C',str(APP),'fetch','origin',a.merged_develop_sha],check=True)
+ candidate_tree=git('rev-parse',candidate+'^{tree}');merged_tree=git('rev-parse',a.merged_develop_sha+'^{tree}')
+ if candidate_tree==merged_tree:print('IDENTICAL: validation carries over');return
+ print(git('diff','--stat',candidate,a.merged_develop_sha,'--','src','tests','pyproject.toml','uv.lock'))
+ for path in git('diff','--name-only',candidate,a.merged_develop_sha).splitlines():
+  if path in ('pyproject.toml','uv.lock'):checks='environment rebuild; full K3 checks and readiness pass'
+  elif path.endswith(('cli.py','pipeline.py')):checks='K3 suite; flag smoke checks; affected readiness outcomes'
+  elif 'criteria' in path or path.endswith('collect/frozen.py'):checks='K1/K2 historical-text and packet comparisons; K3; affected readiness'
+  elif '/evaluate/' in path:checks='rule tests; K3; affected rule readiness'
+  elif path.startswith('tests/'):checks='changed tests plus corresponding integration checks'
+  elif path.startswith('src/'):checks='K3 quality gates and affected integration checks'
+  else:checks='review documentation/config impact'
+  print(path+' -> '+checks)
+if __name__=='__main__':main()
