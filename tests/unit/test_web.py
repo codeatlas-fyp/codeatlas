@@ -18,6 +18,7 @@ from codeatlas.api.settings import WebSettings
 from codeatlas.bundle.store import BundleStore, load_bundle, load_verdict
 from codeatlas.pipeline import evaluate_bundle
 from codeatlas.schema import CheckResult, EvidenceBundle
+from codeatlas.web.pages import app_href
 from codeatlas.web.views import hash_groups
 from tests.samples import BUNDLE
 
@@ -84,7 +85,7 @@ def test_every_requirement_page_renders(client: TestClient, bundle_hash: str) ->
 
 
 def test_case_list_shows_verdict_findings_and_links(client: TestClient) -> None:
-    html = client.get("/").text
+    html = client.get("/classic").text
     for bundle_hash in FIXTURE_HASHES:
         assert f'href="/cases/{bundle_hash}"' in html
         assert bundle_hash[:8] in html
@@ -96,11 +97,11 @@ def test_case_list_filters_and_search(client: TestClient) -> None:
     verdict, key = case["verdict"], case["keys"][0]
     other = next(v for v in ("PASS", "FAIL", "REVIEW", "UNKNOWN") if v != verdict)
     row = f'class="row__case" href="/cases/{case["bundle_hash"]}"'  # a table row, not the sidebar
-    assert row in client.get(f"/?verdict={verdict}").text
-    assert row not in client.get(f"/?verdict={other}").text
-    assert row in client.get(f"/?q={key}").text
-    assert "No cases match" in client.get("/?q=nothing-matches-this").text
-    assert client.get("/?verdict=<x>").status_code == 200  # unknown filter falls back to ALL
+    assert row in client.get(f"/classic?verdict={verdict}").text
+    assert row not in client.get(f"/classic?verdict={other}").text
+    assert row in client.get(f"/classic?q={key}").text
+    assert "No cases match" in client.get("/classic?q=nothing-matches-this").text
+    assert client.get("/classic?verdict=<x>").status_code == 200  # unknown filter falls back to ALL
 
 
 def test_api_list_has_spec_fields(client: TestClient) -> None:
@@ -175,7 +176,7 @@ def test_sidebar_links_to_all_five_screens(client: TestClient, bundle_hash: str)
     html = client.get(f"/cases/{bundle_hash}/links").text
     sidebar = html.split('<aside class="side"', 1)[1].split("</aside>", 1)[0]
     for href in (
-        "/",
+        "/classic",
         f"/cases/{bundle_hash}",
         f"/cases/{bundle_hash}/links",
         f"/cases/{bundle_hash}/replay",
@@ -187,8 +188,77 @@ def test_sidebar_links_to_all_five_screens(client: TestClient, bundle_hash: str)
 
 def test_empty_store_renders(tmp_path: Path) -> None:
     client = _client(tmp_path / "missing")
-    assert "No cases yet" in client.get("/").text
+    assert "No cases yet" in client.get("/classic").text
     assert client.get("/api/cases").json() == []
+
+
+# --- one interface: the React app is home, the Jinja pages are the classic view ---------------
+
+
+def test_root_redirects_to_the_react_application(client: TestClient) -> None:
+    response = client.get("/", follow_redirects=False)
+    assert response.status_code == 307
+    assert response.headers["location"] == "/app"
+
+
+def test_classic_case_list_keeps_its_filters(client: TestClient) -> None:
+    html = client.get("/classic?verdict=ALL&order=oldest").text
+    assert 'action="/classic"' in html  # search stays on the classic list
+    assert all(f'href="/cases/{h}"' in html for h in FIXTURE_HASHES)
+
+
+@pytest.mark.parametrize(
+    ("path", "expected"),
+    [
+        ("/classic", "/app/cases"),
+        ("/setup", "/app/connections"),
+        ("/cases/abc", "/app/cases/abc"),
+        ("/cases/abc/requirements/SBX-1", "/app/cases/abc/requirements/SBX-1"),
+        ("/cases/abc/links", "/app/cases/abc/links"),
+        ("/cases/abc/replay", "/app/cases/abc/replay"),
+        ("/somewhere-else", "/app"),
+    ],
+)
+def test_app_href_maps_classic_pages_to_react_routes(path: str, expected: str) -> None:
+    assert app_href(path) == expected
+
+
+def test_classic_pages_carry_the_banner_to_the_matching_react_screen(client: TestClient) -> None:
+    bundle_hash = FIXTURE_HASHES[0]
+    for page, target in (
+        ("/classic", "/app/cases"),
+        ("/setup", "/app/connections"),
+        (f"/cases/{bundle_hash}", f"/app/cases/{bundle_hash}"),
+        (f"/cases/{bundle_hash}/links", f"/app/cases/{bundle_hash}/links"),
+        (f"/cases/{bundle_hash}/replay", f"/app/cases/{bundle_hash}/replay"),
+    ):
+        html = client.get(page).text
+        assert "Classic view, kept for reference while the new app reaches parity." in html
+        assert f'href="{target}">Open in the new app' in html
+
+
+def test_classic_sidebar_links_to_the_classic_list_and_the_new_app(client: TestClient) -> None:
+    html = client.get("/classic").text
+    sidebar = html.split('<aside class="side"', 1)[1].split("</aside>", 1)[0]
+    assert '<a class="side__a" href="/app"><span>New app</span></a>' in sidebar
+    assert 'href="/classic"' in sidebar
+    assert 'href="/"' not in sidebar
+    assert ">Application<" not in sidebar
+
+
+def test_classic_footer_states_safe_read_only_access(client: TestClient) -> None:
+    html = client.get("/classic").text
+    assert "Safe access" in html
+    assert (
+        "CodeAtlas reads Jira and GitHub with read-only access. "
+        "It never edits your tickets, code or pull requests." in html
+    )
+    assert "Shows stored evidence bundles" not in html
+
+
+def test_unknown_case_page_links_back_to_the_classic_list(client: TestClient) -> None:
+    html = client.get("/cases/" + "0" * 64).text
+    assert 'href="/classic">Back to cases' in html
 
 
 # --- errors use one shape ------------------------------------------------------------------
@@ -235,7 +305,7 @@ def test_tampered_bundle_is_listed_and_refused(tampered: tuple[Path, str]) -> No
     client = _client(root)
     cases = client.get("/api/cases").json()
     assert [c["corrupt"] for c in cases] == [False, True]
-    assert "CORRUPT" in client.get("/").text
+    assert "CORRUPT" in client.get("/classic").text
 
     detail = client.get(f"/api/cases/{bad}")
     assert detail.status_code == 422
@@ -257,7 +327,7 @@ def test_script_in_requirement_title_is_shown_as_text(tmp_path: Path) -> None:
     versions = [v.model_copy(update={"summary": evil}) for v in BUNDLE.versions]
     bundle_hash = _store_bundle(tmp_path, BUNDLE.model_copy(update={"versions": versions}))
     client = _client(tmp_path)
-    for path in ("/", f"/cases/{bundle_hash}", f"/cases/{bundle_hash}/links"):
+    for path in ("/classic", f"/cases/{bundle_hash}", f"/cases/{bundle_hash}/links"):
         html = client.get(path).text
         assert evil not in html
         assert "&lt;script&gt;alert(1)&lt;/script&gt;" in html
@@ -278,7 +348,7 @@ def test_app_has_no_write_routes(client: TestClient) -> None:
 
 
 def test_security_headers(client: TestClient) -> None:
-    headers = client.get("/").headers
+    headers = client.get("/classic").headers
     assert headers["x-content-type-options"] == "nosniff"
     assert "script-src 'self'" in headers["content-security-policy"]
 
@@ -286,15 +356,15 @@ def test_security_headers(client: TestClient) -> None:
 def test_basic_auth_guards_everything_but_health() -> None:
     client = _client(FIXTURES, web_user="demo", web_password=SecretStr("s3cret"))
     assert client.get("/health").status_code == 200
-    for path in ("/", "/api/cases", f"/cases/{FIXTURE_HASHES[0]}", "/static/app.css"):
+    for path in ("/", "/classic", "/api/cases", f"/cases/{FIXTURE_HASHES[0]}", "/static/app.css"):
         response = client.get(path)
         assert response.status_code == 401
         assert response.headers["www-authenticate"].startswith("Basic")
     wrong = base64.b64encode(b"demo:nope").decode()
-    assert client.get("/", headers={"Authorization": f"Basic {wrong}"}).status_code == 401
-    assert client.get("/", headers={"Authorization": "Basic !!!"}).status_code == 401
+    assert client.get("/classic", headers={"Authorization": f"Basic {wrong}"}).status_code == 401
+    assert client.get("/classic", headers={"Authorization": "Basic !!!"}).status_code == 401
     good = base64.b64encode(b"demo:s3cret").decode()
-    assert client.get("/", headers={"Authorization": f"Basic {good}"}).status_code == 200
+    assert client.get("/classic", headers={"Authorization": f"Basic {good}"}).status_code == 200
 
 
 # --- view helpers ----------------------------------------------------------------------------

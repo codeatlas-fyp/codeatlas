@@ -1,0 +1,15 @@
+/* ===== Sky and Sage tokens (single source) =====
+   Copied exactly from ui-reference/codeatlas-ui-mockup-sky-sage.html. No purple. */
+:root{
+  --primary:#3B7EA1; --primary-d:#2E6684; --primary-t:#E3EEF4;
+  --page:#F4F8F9; --sidebar:#EAF3F4; --sage:#86BFA3; --sage-t:#E4F1EA;
+  --ink:#16323F; --body:#2F4A57; --muted:#5B7380; --hair:#DCE7EA; --white:#FFFFFF;
+  --pass:#23855A; --pass-t:#E3F2EA;
+  --fail:#C23A52; --fail-t:#F8E4E8;
+  --review:#A35E0C; --review-t:#F8EDDF;
+  --unknown:#6E6478; --unknown-t:#ECE8EF;
+  --ui:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'JetBrains Mono',ui-monospace,Consolas,monospace;
+  --r-shell:28px; --r-card:18px; --r-sm:12px;
+  --sh-card:0 4px 16px rgba(22,50,63,.07); --sh-shell:0 20px 60px rgba(22,50,63,.10);
+}

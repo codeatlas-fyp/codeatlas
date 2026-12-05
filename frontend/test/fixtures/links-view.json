@@ -1,0 +1,237 @@
+{
+  "schema_version": "links-view-v1",
+  "bundle_hash": "42feb53e7a18c71fde15ab58720821d813cfc73af76a15b3f9b07aab9fc71ab2",
+  "requirements": [
+    {
+      "key": "SBX-4",
+      "versions_label": "1 version"
+    }
+  ],
+  "entities": [
+    {
+      "entity_id": "payments.fees.round_fee_to_cents",
+      "label": "fees.round_fee_to_cents()",
+      "location": "payments/fees.py:27â28"
+    }
+  ],
+  "links": [
+    {
+      "key": "SBX-4",
+      "criterion_id": null,
+      "entity_id": "payments.fees.round_fee_to_cents",
+      "state": "OBSERVED",
+      "state_label": "Observed",
+      "reasons": [
+        "commit(s) touching entity carry SBX-4 in message"
+      ],
+      "evidence": [
+        {
+          "evidence_id": "changed:payments/fees.py:27-28:payments.fees.round_fee_to_cents",
+          "kind": "Code",
+          "ref": "payments.fees.round_fee_to_cents",
+          "note": "modified, lines 27â28",
+          "href": null
+        },
+        {
+          "evidence_id": "commit:7fb10cb99b53498760ee064096581631377411a7",
+          "kind": "Ref",
+          "ref": "commit:7fb10cb99b53498760ee064096581631377411a7",
+          "note": "not in this bundle",
+          "href": null
+        }
+      ]
+    }
+  ],
+  "state_counts": {
+    "OBSERVED": 1
+  },
+  "state_labels": {
+    "OBSERVED": "Observed",
+    "DETERMINISTICALLY_DERIVED": "Derived",
+    "SEMANTIC_CANDIDATE": "Candidate",
+    "CONFLICTING": "Conflicting",
+    "UNRESOLVED": "Unresolved"
+  },
+  "criteria": [
+    {
+      "criterion_id": "SBX-4:v1:ac1",
+      "key": "SBX-4",
+      "text": "Given a loan returned N days after its due date, when the return is processed, then a fee of 10 PKR Ã N is added to the member's account.",
+      "source": null,
+      "candidates": [
+        {
+          "rank": 1,
+          "entity_id": "payments.fees.is_fee_waivable",
+          "label": "fees.is_fee_waivable()",
+          "file": "payments/fees.py",
+          "start_line": 17,
+          "end_line": 19,
+          "bm25_rank": 1,
+          "dense_rank": null,
+          "fused_score": 0.0164,
+          "state": "UNRESOLVED",
+          "state_label": "Unresolved"
+        },
+        {
+          "rank": 2,
+          "entity_id": "payments.fees.calculate_late_fee",
+          "label": "fees.calculate_late_fee()",
+          "file": "payments/fees.py",
+          "start_line": 9,
+          "end_line": 14,
+          "bm25_rank": 2,
+          "dense_rank": null,
+          "fused_score": 0.0161,
+          "state": "UNRESOLVED",
+          "state_label": "Unresolved"
+        },
+        {
+          "rank": 3,
+          "entity_id": "loans.Loan.mark_returned",
+          "label": "Loan.mark_returned()",
+          "file": "loans.py",
+          "start_line": 14,
+          "end_line": 16,
+          "bm25_rank": 3,
+          "dense_rank": null,
+          "fused_score": 0.0159,
+          "state": "UNRESOLVED",
+          "state_label": "Unresolved"
+        },
+        {
+          "rank": 4,
+          "entity_id": "payments.fees.round_fee_to_cents",
+          "label": "fees.round_fee_to_cents()",
+          "file": "payments/fees.py",
+          "start_line": 27,
+          "end_line": 28,
+          "bm25_rank": 4,
+          "dense_rank": null,
+          "fused_score": 0.0156,
+          "state": "OBSERVED",
+          "state_label": "Observed"
+        },
+        {
+          "rank": 5,
+          "entity_id": "payments.fees.format_receipt",
+          "label": "fees.format_receipt()",
+          "file": "payments/fees.py",
+          "start_line": 22,
+          "end_line": 24,
+          "bm25_rank": 5,
+          "dense_rank": null,
+          "fused_score": 0.0154,
+          "state": "UNRESOLVED",
+          "state_label": "Unresolved"
+        }
+      ]
+    },
+    {
+      "criterion_id": "SBX-4:v1:ac2",
+      "key": "SBX-4",
+      "text": "Given a loan returned on or before its due date, then no fee is added.",
+      "source": null,
+      "candidates": [
+        {
+          "rank": 1,
+          "entity_id": "payments.fees.is_fee_waivable",
+          "label": "fees.is_fee_waivable()",
+          "file": "payments/fees.py",
+          "start_line": 17,
+          "end_line": 19,
+          "bm25_rank": 1,
+          "dense_rank": null,
+          "fused_score": 0.0164,
+          "state": "UNRESOLVED",
+          "state_label": "Unresolved"
+        },
+        {
+          "rank": 2,
+          "entity_id": "payments.fees.calculate_late_fee",
+          "label": "fees.calculate_late_fee()",
+          "file": "payments/fees.py",
+          "start_line": 9,
+          "end_line": 14,
+          "bm25_rank": 2,
+          "dense_rank": null,
+          "fused_score": 0.0161,
+          "state": "UNRESOLVED",
+          "state_label": "Unresolved"
+        },
+        {
+          "rank": 3,
+          "entity_id": "loans.Loan.mark_returned",
+          "label": "Loan.mark_returned()",
+          "file": "loans.py",
+          "start_line": 14,
+          "end_line": 16,
+          "bm25_rank": 3,
+          "dense_rank": null,
+          "fused_score": 0.0159,
+          "state": "UNRESOLVED",
+          "state_label": "Unresolved"
+        },
+        {
+          "rank": 4,
+          "entity_id": "loans.Loan",
+          "label": "loans.Loan()",
+          "file": "loans.py",
+          "start_line": 6,
+          "end_line": 16,
+          "bm25_rank": 4,
+          "dense_rank": null,
+          "fused_score": 0.0156,
+          "state": "UNRESOLVED",
+          "state_label": "Unresolved"
+        },
+        {
+          "rank": 5,
+          "entity_id": "payments.fees.format_receipt",
+          "label": "fees.format_receipt()",
+          "file": "payments/fees.py",
+          "start_line": 22,
+          "end_line": 24,
+          "bm25_rank": 5,
+          "dense_rank": null,
+          "fused_score": 0.0154,
+          "state": "UNRESOLVED",
+          "state_label": "Unresolved"
+        }
+      ]
+    }
+  ],
+  "top_k": 5,
+  "model_ids": [
+    "bm25@rank-bm25-okapi"
+  ],
+  "c9_rule_version": "4",
+  "c9": {
+    "case": "C9",
+    "name": "Advisory: changed functions without a suggested requirement link",
+    "outcome": "SATISFIED",
+    "severity": "none",
+    "required": false,
+    "group": "satisfied",
+    "tone": "pass",
+    "outcome_label": "Satisfied",
+    "severity_label": "Informational",
+    "message": "PROVISIONAL: all 1 changed non-test entities have a ticket key AND a semantic match, but 1 rest only on an unverified semantic suggestion: payments.fees.round_fee_to_cents (criterion SBX-4:v1:ac1, fused rank 4, gate review; commit 7fb10cb99b53; suggestion not accepted). Suggestions are not confirmed traceability.",
+    "evidence": [
+      {
+        "evidence_id": "changed:payments/fees.py:27-28:payments.fees.round_fee_to_cents",
+        "kind": "Code",
+        "ref": "payments.fees.round_fee_to_cents",
+        "note": "modified, lines 27â28",
+        "href": null
+      },
+      {
+        "evidence_id": "git:commit:7fb10cb99b53498760ee064096581631377411a7",
+        "kind": "Commit",
+        "ref": "7fb10cb",
+        "note": "user-01: feat(payments): add round_fee_to_cents helper for display (SBX-4)",
+        "href": "https://github.com/codeatlas-fyp/codeatlas-sandbox/commit/7fb10cb99b53498760ee064096581631377411a7"
+      }
+    ]
+  },
+  "suggestions_are_unverified": true
+}

@@ -1,0 +1,6 @@
+{
+  "jira": { "connected": true, "mode": "fixture", "display_name": "Fixture Jira" },
+  "github": { "connected": true, "mode": "fixture", "display_name": "Fixture GitHub" },
+  "project": { "id": "p1", "name": "Sandbox", "jira_project": "SBX", "github_repository": "codeatlas-fyp/codeatlas-sandbox", "updated_at": "2026-10-04T04:00:00+00:00" },
+  "source_mode": "fixtures"
+}
