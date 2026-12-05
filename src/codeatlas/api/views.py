@@ -19,13 +19,15 @@ from pydantic import BaseModel, ConfigDict
 from codeatlas.api.cases import CaseError, CaseSummary, frozen_history
 from codeatlas.api.routes import Store
 from codeatlas.schema import CheckResult
-from codeatlas.schema.types import CaseId, Outcome, VerdictValue
+from codeatlas.schema.types import CaseId, LinkState, Outcome, VerdictValue
 from codeatlas.views import (
+    LINK_LABELS,
     VERDICT_RULES,
     CheckView,
     EvidenceChip,
     case_detail,
     history_provenance,
+    links_view,
     requirement_view,
 )
 
@@ -377,5 +379,129 @@ def get_requirement_view(bundle_hash: str, key: str, store: Store) -> Requiremen
             "unresolved_note": view.unresolved_fields_note,
             "history_note": view.history_note,
             "history_provenance": provenance,
+        }
+    )
+
+
+# --- G3: links view ------------------------------------------------------------------------
+
+
+class RequirementNodeOut(_Out):
+    key: str
+    versions_label: str
+
+
+class EntityNodeOut(_Out):
+    entity_id: str
+    label: str
+    location: str | None
+
+
+class LinkOut(_Out):
+    key: str
+    criterion_id: str | None
+    entity_id: str
+    state: LinkState
+    state_label: str
+    reasons: list[str]
+    evidence: list[EvidenceChipOut]
+
+
+class CandidateOut(_Out):
+    rank: int
+    entity_id: str
+    label: str
+    file: str | None
+    start_line: int | None
+    end_line: int | None
+    bm25_rank: int | None
+    dense_rank: int | None
+    fused_score: float
+    state: LinkState  # UNRESOLVED when no trace link exists, as on the page
+    state_label: str
+
+
+class CriterionSuggestionsOut(_Out):
+    criterion_id: str
+    key: str
+    text: str
+    source: Literal["frozen_cutoff_snapshot"] | None
+    candidates: list[CandidateOut]
+
+
+class LinksViewV1(_Out):
+    schema_version: Literal["links-view-v1"] = "links-view-v1"
+    bundle_hash: str
+    requirements: list[RequirementNodeOut]
+    entities: list[EntityNodeOut]
+    links: list[LinkOut]
+    state_counts: dict[LinkState, int]
+    state_labels: dict[LinkState, str]
+    criteria: list[CriterionSuggestionsOut]
+    top_k: int
+    model_ids: list[str]
+    c9_rule_version: Literal["3", "4", "5"] | None
+    c9: CheckOut | None
+    # Semantic suggestions are never proof; React must say so wherever it shows them.
+    suggestions_are_unverified: Literal[True] = True
+
+
+@router.get("/cases/{bundle_hash}/links/view", response_model=LinksViewV1)
+def get_links_view(bundle_hash: str, store: Store) -> LinksViewV1:
+    case, links = store.links(bundle_hash)
+    view = links_view(case, links)
+    sources = {c.criterion_id: c.source for c in case.bundle.criteria}
+    results = _raw_results(case.verdict.results)
+    return LinksViewV1.model_validate(
+        {
+            "bundle_hash": bundle_hash,
+            "requirements": [{"key": n.node_id, "versions_label": n.sub} for n in view.left],
+            "entities": [
+                {"entity_id": n.node_id, "label": n.label, "location": n.sub or None}
+                for n in view.right
+            ],
+            "links": [
+                {
+                    "key": r.key,
+                    "criterion_id": r.criterion_id,
+                    "entity_id": r.entity,
+                    "state": r.state,
+                    "state_label": r.state_label,
+                    "reasons": r.reasons,
+                    "evidence": [_chip(c) for c in r.evidence],
+                }
+                for r in view.links
+            ],
+            "state_counts": view.state_counts,
+            "state_labels": LINK_LABELS,
+            "criteria": [
+                {
+                    "criterion_id": c.criterion_id,
+                    "key": c.key,
+                    "text": c.text,
+                    "source": sources.get(c.criterion_id),
+                    "candidates": [
+                        {
+                            "rank": row.rank,
+                            "entity_id": row.entity_id,
+                            "label": row.entity,
+                            "file": row.file,
+                            "start_line": row.start_line,
+                            "end_line": row.end_line,
+                            "bm25_rank": row.bm25_rank,
+                            "dense_rank": row.dense_rank,
+                            "fused_score": row.fused_score,
+                            "state": row.state,
+                            "state_label": row.state_label,
+                        }
+                        for row in c.rows
+                    ],
+                }
+                for c in view.criteria
+            ],
+            "top_k": view.top_k,
+            "model_ids": view.model_ids,
+            "c9_rule_version": case.bundle.c9_rule_version,
+            "c9": _check(view.c9, results) if view.c9 else None,
         }
     )
