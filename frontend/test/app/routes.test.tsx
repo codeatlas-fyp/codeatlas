@@ -57,6 +57,7 @@ describe("routes", () => {
   it.each([
     [`/cases/${viewHash}/requirements/SBX-4`, "Timeline", "SBX-4: what happened, in order"],
     [`/cases/${viewHash}/links`, "Trace links", "Every link and why"],
+    [`/cases/${viewHash}/graph`, "Graph", "Selected node"],
   ])("%s opens the %s tab with real content", async (path, tab, heading) => {
     renderApp(path, {
       ...caseRoutes(viewHash, json(caseView), json(replayMatch)),
@@ -66,15 +67,6 @@ describe("routes", () => {
     expect(within(tabs).getByRole("link", { name: tab })).toHaveAttribute("aria-current", "page");
     expect(await screen.findByRole("heading", { name: heading })).toBeInTheDocument();
     expect(screen.queryByText("This screen is not built yet")).toBeNull();
-  });
-
-  // Built in this batch's later commits; until then these tabs are placeholders.
-  it.each([
-    [`/cases/${viewHash}/graph`, "Graph"],
-  ])("%s opens the case with the %s tab current", async (path, tab) => {
-    renderApp(path, caseRoutes(viewHash, json(caseView), json(replayMatch)));
-    const tabs = await screen.findByRole("navigation", { name: "Case sections" });
-    expect(within(tabs).getByRole("link", { name: tab })).toHaveAttribute("aria-current", "page");
   });
 
   it.each(["/nope", "/cases/abc/unknown-tab", "/evaluations/1/2/3"])("%s shows Not found", async (path) => {
