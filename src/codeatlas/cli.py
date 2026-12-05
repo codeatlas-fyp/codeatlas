@@ -157,6 +157,14 @@ def collect_frozen(
         Path, typer.Option(help="Offline local Git repository with pinned commits.")
     ],
     store: Annotated[Path, typer.Option(help="Output bundle store.")],
+    frozen_history: Annotated[
+        bool,
+        typer.Option(
+            "--frozen-history",
+            help="Rebuild each key's text history and decide C1/C6 per key (frozen6, TECH-006). "
+            "Off: the frozen4 bundle and verdict, unchanged.",
+        ),
+    ] = False,
 ) -> None:
     """Evaluate verified historical evidence without live Jira or GitHub calls."""
     log = EventLog(uuid.uuid4().hex)
@@ -175,6 +183,7 @@ def collect_frozen(
             target=PullRequestTarget(repo=frozen.repo, number=frozen.number),
             bm25_only=True,
             require_unchanged_jira=True,
+            frozen_history=frozen_history,
         )
         bundle_hash, verdict = collect_and_evaluate(
             request,
