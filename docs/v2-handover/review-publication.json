@@ -1,0 +1,64 @@
+{
+  "prs": [
+    {
+      "kind": "fix",
+      "repo": "codeatlas",
+      "number": 64,
+      "url": "https://github.com/codeatlas-fyp/codeatlas/pull/64",
+      "head": "fix/v2-integration-fixes",
+      "base": "develop",
+      "draft": true
+    },
+    {
+      "kind": "docs",
+      "repo": "codeatlas",
+      "number": 65,
+      "url": "https://github.com/codeatlas-fyp/codeatlas/pull/65",
+      "head": "docs/v2-handover",
+      "base": "develop",
+      "draft": true
+    },
+    {
+      "kind": "eval",
+      "repo": "codeatlas-eval",
+      "number": 12,
+      "url": "https://github.com/codeatlas-fyp/codeatlas-eval/pull/12",
+      "head": "fix/v2-governance-scorer-guards",
+      "base": "fix/challenge-scorer-full-denominator",
+      "draft": true
+    }
+  ],
+  "code_heads": {
+    "fix/v2-integration-fixes": "e85589ab518078c65815ea57195b837b974a578b",
+    "fix/v2-governance-scorer-guards": "8f09dc82d745077241d8f52a86cb77fa682d862e"
+  },
+  "audit": "PASS under revised Saleha policy; synthetic email allowed only tests/docs; four config-read expressions individually classified(b)",
+  "trial_merges": "PASS exact trees including test-only patch28",
+  "quality": [
+    {
+      "name": "ruff",
+      "result": "PASS"
+    },
+    {
+      "name": "format",
+      "result": "PASS"
+    },
+    {
+      "name": "mypy src attempt1",
+      "result": "TIMEOUT",
+      "seconds": 180
+    },
+    {
+      "name": "mypy src attempt2",
+      "result": "TIMEOUT",
+      "seconds": 240
+    },
+    {
+      "name": "import contracts",
+      "result": "PASS",
+      "exit": 0
+    }
+  ],
+  "copy_rule": "Original39 source copies were byte-verified before commit. INDEX section1 intentionally updated only in docs branch after PR assignment. Manifest tracks final published bytes.",
+  "docs_worktree": "D:/cf2check-work/docs-v2-handover; original D:/cf2check-work/docs preserved"
+}

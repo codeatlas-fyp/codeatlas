@@ -1,0 +1,176 @@
+[
+  {
+    "set": "fix-pr",
+    "sha": "9905095247f8a02246cf92550d2fd258803bd587",
+    "path": "C:\\Users\\4STAR\\Documents\\cf2check\\phasee\\release-candidate\\fix-pr\\01-9905095247f8.patch",
+    "sha256": "8ebf13ddc25cc06479537227511c94bdaa36ee61af25fc7b8fdd648a7f4a2553"
+  },
+  {
+    "set": "fix-pr",
+    "sha": "8287089d133acb85dde84ec492b001d5736a2a28",
+    "path": "C:\\Users\\4STAR\\Documents\\cf2check\\phasee\\release-candidate\\fix-pr\\02-8287089d133a.patch",
+    "sha256": "59bda01d654c78db1ee7557acefcb8c2d0dde495acc129c04181566d7db949d9"
+  },
+  {
+    "set": "fix-pr",
+    "sha": "73118a34a7fe68215bb720976b4147f37e71364b",
+    "path": "C:\\Users\\4STAR\\Documents\\cf2check\\phasee\\release-candidate\\fix-pr\\03-73118a34a7fe.patch",
+    "sha256": "1e2270d677eaa3703e527d7a6c4b7d619aadcd0445ea2445b2766c790359a93f"
+  },
+  {
+    "set": "fix-pr",
+    "sha": "4f892e24781042cf7d266f4100624dfbcced52b9",
+    "path": "C:\\Users\\4STAR\\Documents\\cf2check\\phasee\\release-candidate\\fix-pr\\04-4f892e247810.patch",
+    "sha256": "c94f15dccf54cb928bad882b1a7a095d2a6092aaa88b88cbce6cbde6feaacc18"
+  },
+  {
+    "set": "fix-pr",
+    "sha": "4780838446ff00dad55261234c7699d6a5ab5596",
+    "path": "C:\\Users\\4STAR\\Documents\\cf2check\\phasee\\release-candidate\\fix-pr\\05-4780838446ff.patch",
+    "sha256": "9b3405975b28fbf80dc912f6a54aeb5a53ceeb23b954cb1aeb90f36b85c52f24"
+  },
+  {
+    "set": "fix-pr",
+    "sha": "e09d34703b54a2b63f313b572d2c9c9712662a6f",
+    "path": "C:\\Users\\4STAR\\Documents\\cf2check\\phasee\\release-candidate\\fix-pr\\06-e09d34703b54.patch",
+    "sha256": "48fa0667e55a5d290627d2094d28f5a0f5003bfc995d445915953e9afbb7d9b0"
+  },
+  {
+    "set": "fix-pr",
+    "sha": "ca8010c4afe5e98bb03348ef06ac908de6f59a26",
+    "path": "C:\\Users\\4STAR\\Documents\\cf2check\\phasee\\release-candidate\\fix-pr\\07-ca8010c4afe5.patch",
+    "sha256": "aab4631d4a337f90936966b591c6091dc8e3193fb7587f1c9525709cad36f53f"
+  },
+  {
+    "set": "fix-pr",
+    "sha": "a10cc8f8f2902201db1045f89f71457743b0f88d",
+    "path": "C:\\Users\\4STAR\\Documents\\cf2check\\phasee\\release-candidate\\fix-pr\\08-a10cc8f8f290.patch",
+    "sha256": "2bb664d2da7b2635c7afbf2f000ba65ed6c107571cd3eb5949e91c7be6843af4"
+  },
+  {
+    "set": "fix-pr",
+    "sha": "be8764cbedfd5fbd25c849b4c810f023fcd9fd74",
+    "path": "C:\\Users\\4STAR\\Documents\\cf2check\\phasee\\release-candidate\\fix-pr\\09-be8764cbedfd.patch",
+    "sha256": "71f24885698d3a20f2a4778468b4c9df65faab6ee7ccd91f0dcbc0780b434184"
+  },
+  {
+    "set": "fix-pr",
+    "sha": "0d8c9d3d0ac8075ed400542aef8417fe38532c64",
+    "path": "C:\\Users\\4STAR\\Documents\\cf2check\\phasee\\release-candidate\\fix-pr\\10-0d8c9d3d0ac8.patch",
+    "sha256": "4c064a9c71e868155f4267e51cc274c69e53af22ff03ca8ea556beb4877d95a0"
+  },
+  {
+    "set": "fix-pr",
+    "sha": "23e3259cc57eba2b0e85916aed5bbe865878cd88",
+    "path": "C:\\Users\\4STAR\\Documents\\cf2check\\phasee\\release-candidate\\fix-pr\\11-23e3259cc57e.patch",
+    "sha256": "d3fde7e6ef0d4b08bcd24589e8c0b5a87c33080ab20b10b1721d2954677de0b4"
+  },
+  {
+    "set": "fix-pr",
+    "sha": "e7732704823867179bb55089b65810db8e0bb651",
+    "path": "C:\\Users\\4STAR\\Documents\\cf2check\\phasee\\release-candidate\\fix-pr\\12-e77327048238.patch",
+    "sha256": "1b63774846efa94f662240b2112958a3c01556cb2b3a18f31c0bbb76fbe07671"
+  },
+  {
+    "set": "fix-pr",
+    "sha": "c3b3d7cda1c18d85a329f00f8c2632caedb76d44",
+    "path": "C:\\Users\\4STAR\\Documents\\cf2check\\phasee\\release-candidate\\fix-pr\\13-c3b3d7cda1c1.patch",
+    "sha256": "916a766463d324a5914a0e0de39c872096a73d10d106306385cdd53232fa661c"
+  },
+  {
+    "set": "fix-pr",
+    "sha": "b6fc8d0e0006709781258e087cb44865c9a672e8",
+    "path": "C:\\Users\\4STAR\\Documents\\cf2check\\phasee\\release-candidate\\fix-pr\\14-b6fc8d0e0006.patch",
+    "sha256": "32cfc04f2295a7325e0a80dfdfed81e69a42d50d15834349c2392c503772a5e1"
+  },
+  {
+    "set": "fix-pr",
+    "sha": "572d63146f7e359ef01d0dbe3e592f12fe962347",
+    "path": "C:\\Users\\4STAR\\Documents\\cf2check\\phasee\\release-candidate\\fix-pr\\15-572d63146f7e.patch",
+    "sha256": "2c4b2f4b1f891c7d1caa83968d39d6423777432d6ff27c01d8d31269d6af261f"
+  },
+  {
+    "set": "fix-pr",
+    "sha": "be3aa6b090a76183888bf78279dddcd414f4a1ad",
+    "path": "C:\\Users\\4STAR\\Documents\\cf2check\\phasee\\release-candidate\\fix-pr\\16-be3aa6b090a7.patch",
+    "sha256": "73020d2c364f582c712244c17b399877170f4465c0135b7f03d6a95604fb879e"
+  },
+  {
+    "set": "fix-pr",
+    "sha": "c0763be413996f8ceccbd343fe1ac83f337e5b77",
+    "path": "C:\\Users\\4STAR\\Documents\\cf2check\\phasee\\release-candidate\\fix-pr\\17-c0763be41399.patch",
+    "sha256": "1b2078d6f0c80156ed301224b13d5cc107b40cd4bae647b76080b258b01ca24c"
+  },
+  {
+    "set": "fix-pr",
+    "sha": "7aabf795456bbc2bd4628bf3b00a8fafd73b5d77",
+    "path": "C:\\Users\\4STAR\\Documents\\cf2check\\phasee\\release-candidate\\fix-pr\\18-7aabf795456b.patch",
+    "sha256": "335b13d75aa7dd5ca39cf63adae07aae89a199f1c2804d6abbbf733f9c22e1bb"
+  },
+  {
+    "set": "fix-pr",
+    "sha": "489b75c534f907b28c8c09e0d697e651c01a1487",
+    "path": "C:\\Users\\4STAR\\Documents\\cf2check\\phasee\\release-candidate\\fix-pr\\19-489b75c534f9.patch",
+    "sha256": "a425309238fdef496b7bb605610b717ed8e94bd020ee8e7fd0caf0c1490100df"
+  },
+  {
+    "set": "fix-pr",
+    "sha": "ad64d059342de0a950bf3a9055fc8cad0a55cb8b",
+    "path": "C:\\Users\\4STAR\\Documents\\cf2check\\phasee\\release-candidate\\fix-pr\\20-ad64d059342d.patch",
+    "sha256": "eb100e3fb1b0af28bce0cada2d7f0981eae84e18deea46621c1e5056e648dd79"
+  },
+  {
+    "set": "fix-pr",
+    "sha": "2df287418f593c28df52b85969a49c24f50695e2",
+    "path": "C:\\Users\\4STAR\\Documents\\cf2check\\phasee\\release-candidate\\fix-pr\\21-2df287418f59.patch",
+    "sha256": "a958487488467539a0afc0bfdb6134ebb3c684033cfcd010a65b0c307bbd9470"
+  },
+  {
+    "set": "fix-pr",
+    "sha": "558c1bfeade8e439a1f6720680ae1bbf68a44a57",
+    "path": "C:\\Users\\4STAR\\Documents\\cf2check\\phasee\\release-candidate\\fix-pr\\22-558c1bfeade8.patch",
+    "sha256": "2f6cae2692c496b22ea07bc615a400b11deab69f821c19f15c78b837a3d007d5"
+  },
+  {
+    "set": "fix-pr",
+    "sha": "fbb09c99c0edb6a489a6596daedc90930cc921ed",
+    "path": "C:\\Users\\4STAR\\Documents\\cf2check\\phasee\\release-candidate\\fix-pr\\23-fbb09c99c0ed.patch",
+    "sha256": "5c754f8c0b3799df3d1cb3e592529b716d25af73c2d310cc0b86143477bc90c5"
+  },
+  {
+    "set": "fix-pr",
+    "sha": "73997410cc9ec22da1775463945b1c36707f38e1",
+    "path": "C:\\Users\\4STAR\\Documents\\cf2check\\phasee\\release-candidate\\fix-pr\\24-73997410cc9e.patch",
+    "sha256": "30bda75431389cf0e5cb31307896e31cabd84f22d0f6e1e2beb2710431fce083"
+  },
+  {
+    "set": "fix-pr",
+    "sha": "0c5ca5bd8ad6e7d5f5c165c5a40109d3a050bf4b",
+    "path": "C:\\Users\\4STAR\\Documents\\cf2check\\phasee\\release-candidate\\fix-pr\\25-0c5ca5bd8ad6.patch",
+    "sha256": "8eec25cae2dfe73aa1c9807c85b9ee49b00c41271cc8728a3b473bc02fc63634"
+  },
+  {
+    "set": "fix-pr",
+    "sha": "5406d6f9cc2522b1529b13a7f9e53eecdacf938d",
+    "path": "C:\\Users\\4STAR\\Documents\\cf2check\\phasee\\release-candidate\\fix-pr\\26-5406d6f9cc25.patch",
+    "sha256": "de315e08884afe69956f386462b175474c1d1228dec43f6af2adbd3c544aa498"
+  },
+  {
+    "set": "fix-pr",
+    "sha": "3bd4450ed52f86bcb33674363bee0da4977ea0c1",
+    "path": "C:\\Users\\4STAR\\Documents\\cf2check\\phasee\\release-candidate\\fix-pr\\27-3bd4450ed52f.patch",
+    "sha256": "8047819f03899546aa74fc489fc6130c284afa77db4ab3d96aac843bc2ed4764"
+  },
+  {
+    "set": "eval-pr",
+    "sha": "8f09dc82d745077241d8f52a86cb77fa682d862e",
+    "path": "C:\\Users\\4STAR\\Documents\\cf2check\\phasee\\release-candidate\\eval-pr\\01-8f09dc82d745.patch",
+    "sha256": "2752cf573f82cb445f124918174acf15c376df556e8069d5684e02eb689189f6"
+  },
+  {
+    "set": "fix-pr",
+    "sha": "e85589ab518078c65815ea57195b837b974a578b",
+    "path": "C:\\Users\\4STAR\\Documents\\cf2check\\phasee\\release-candidate\\fix-pr\\28-e85589ab5180.patch",
+    "sha256": "59193055c555c4d66c05f075dd73a033bbc835bde8dd2ace1f26c721581136f7"
+  }
+]

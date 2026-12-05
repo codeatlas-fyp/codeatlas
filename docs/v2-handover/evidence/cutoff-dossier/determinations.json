@@ -1,0 +1,26 @@
+[
+  {
+    "case": "AF-03",
+    "determination": "ESTABLISHED",
+    "old_count": 17,
+    "candidate_count": 7,
+    "official_packet": "UNCHANGED_PENDING_AREEJ_APPROVAL",
+    "reason": "Exact-issue Description Updated notification is at/before cutoff. Under Areej's stated rule its current description is in force; the standalone previous-value block is superseded text. Distinct Created notification corroborates the older description. After-cutoff notifications and mentions are listed separately and are not used to move a late edit before cutoff."
+  },
+  {
+    "case": "AF-R03",
+    "determination": "ESTABLISHED",
+    "old_count": 1,
+    "candidate_count": 1,
+    "official_packet": "UNCHANGED_PENDING_AREEJ_APPROVAL",
+    "reason": "Exact-issue Description Updated notification is at/before cutoff. Under Areej's stated rule its current description is in force; the standalone previous-value block is superseded text. Distinct Created notification corroborates the older description. After-cutoff notifications and mentions are listed separately and are not used to move a late edit before cutoff."
+  },
+  {
+    "case": "AR-05",
+    "determination": "ESTABLISHED",
+    "old_count": 1,
+    "candidate_count": 3,
+    "official_packet": "UNCHANGED_PENDING_AREEJ_APPROVAL",
+    "reason": "REST cache has no description change events; creation notifications for the exact issue, at/before cutoff, carry the same two numbered requests. The apparent post-cutoff description update belongs to ARROW-16240 and is excluded. The exact-issue summary update is at/before cutoff and independently recorded in REST history. The list split preserves the question in item 2 rather than resolving it."
+  }
+]

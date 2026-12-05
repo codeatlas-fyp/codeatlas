@@ -1,0 +1,116 @@
+"""One gated readiness/official evaluation; no scoring and no writes to the dataset."""
+from __future__ import annotations
+import argparse,concurrent.futures,hashlib,json,os,subprocess,sys,time,re,shutil,threading
+from datetime import UTC,datetime
+from pathlib import Path
+import platform
+import run_cases as legacy
+P=legacy.PHASE;EV=legacy.EVAL;LOCK=threading.Lock()
+def sha(path):return hashlib.sha256(path.read_bytes()).hexdigest()
+def git(path,*args):return subprocess.check_output(['git','--no-optional-locks','-C',str(path),*args],text=True,encoding='utf-8').strip()
+def write(path,value):
+ path.parent.mkdir(parents=True,exist_ok=True);path.write_text(json.dumps(value,indent=2,ensure_ascii=False)+'\n',encoding='utf-8',newline='\n')
+def allowed(path):
+ path=path.resolve()
+ if not (path.is_relative_to(P.resolve()) or path.is_relative_to(Path(r'D:\cf2check-work').resolve())):raise ValueError('Outputs must be under phasee or the private D workspace')
+ return path
+def case_digest(case):
+ h=hashlib.sha256()
+ for f in sorted(case.rglob('*')):
+  rel=f.relative_to(case)
+  if not f.is_file() or any(x in ('silver','run','run_v2') for x in rel.parts) or f.name=='adjudicated.yaml' or 'label' in f.name.lower():continue
+  h.update(rel.as_posix().encode());h.update(b'\0');h.update(f.read_bytes())
+ return h.hexdigest()
+def validate(args,config):
+ source=Path(config['source_tree']);assert git(source,'rev-parse','HEAD')==args.sha
+ assert not git(source,'status','--short'),'Candidate source must be clean'
+ assert git(source,'rev-parse','HEAD^{tree}')==config['tree_sha']
+ assert sha(args.config)==args.config_sha256
+ assert sha(P/'tools/check_record_schema.py')==config['schema_checker_sha256'],'Schema checker changed after configuration freeze'
+ assert sha(Path(config['runner_path']))==config['runner_sha256'],'Runner changed after configuration freeze'
+ for name in ('pyproject.toml','uv.lock'):assert sha(source/name)==config['dependency_hashes'][name]
+ if args.mode=='official':
+  permit=P/'APPROVED_OFFICIAL_RUN.txt';assert permit.is_file() and permit.read_text().strip()==args.sha,'Official approval missing or wrong SHA'
+ assert config['c9_version']=='4' and config['extractor'] in ('criteria@0.1.0','criteria@0.2.0','criteria@0.2.1')
+ assert len(config['case_ids'])==28 and 'AF-D01' not in config['case_ids']
+ return source
+def run_case(cid,args,config):
+ source=validate(args,config);case=EV/'eval/cases'/cid;repo=config['case_repos'][cid];repo_path=Path(config['repos'][repo]['path'])
+ out=args.out/'cases'/cid;record=out/'run.json'
+ if record.exists() and (out/'provenance.json').exists():
+  old=json.loads(record.read_text(encoding='utf-8'));prov=json.loads((out/'provenance.json').read_text(encoding='utf-8'))
+  if prov.get('config_sha256') in [args.config_sha256,*config.get('compatible_prior_configs',[])] and old.get('case_id')==cid and prov.get('sha')==args.sha and prov.get('case_folder_sha256')==config['case_hashes'][cid] and prov.get('flags')==config['flags']:
+   if old.get('status')!='ok' or (args.store/old['bundle_hash']/'bundle.json').is_file():
+    print(cid,'RESUME_VALID_RECORD',flush=True);return old
+  raise RuntimeError('Existing record has another configuration; preserve it under its own revision')
+ if out.exists():out.rename(args.out/('incomplete-'+cid+'-'+str(time.time_ns())))
+ for drive in ('C','D'):
+  subprocess.run([str(legacy.PYTHON),'-I','-B',str(P/'tools/diskwatch.py'),drive],check=True,env=legacy.scrubbed_env())
+ assert case_digest(case)==config['case_hashes'][cid],'Case input changed'
+ if shutil.disk_usage(args.out).free<1024**3:raise RuntimeError('Disk below 1 GiB')
+ checked=[]
+ for pin in config['repos'][repo]['pinned_shas']:
+  r=subprocess.run(['git','-C',str(repo_path),'cat-file','-t',pin],capture_output=True,text=True)
+  checked.append({'sha':pin,'present':r.returncode==0 and r.stdout.strip()=='commit'})
+ flags=['--frozen-history','--cutoff-criteria','--criteria-extractor',config['extractor'],'--c9-rule-version','4']
+ bootstrap=f"import sys; sys.path.insert(0,{str(source/'src')!r}); from codeatlas.cli import app; app(prog_name='codeatlas')"
+ cmd=[str(legacy.PYTHON),'-I','-B','-c',bootstrap,'collect-frozen','--case',str(case),'--repo-path',str(repo_path),'--store',str(args.store),*flags]
+ env=legacy.scrubbed_env();start=datetime.now(UTC);t=time.perf_counter();attempts=[];stdout=stderr='';rc=None
+ for attempt in range(2):
+  try:
+   result=subprocess.run(cmd,cwd=P/'tools',env=env,capture_output=True,text=True,encoding='utf-8',errors='replace',timeout=1200)
+   stdout,stderr,rc=result.stdout,result.stderr,result.returncode
+  except subprocess.TimeoutExpired as e:
+   def txt(x):return x.decode('utf-8',errors='replace') if isinstance(x,bytes) else x or ''
+   stdout,stderr,rc=txt(e.stdout),txt(e.stderr),124
+  attempts.append({'attempt':attempt+1,'exit':rc})
+  out.mkdir(parents=True,exist_ok=True)
+  (out/f'attempt-{attempt+1}.log').write_text(f'# exit code {rc}\n# stderr\n{stderr}\n# stdout\n{stdout}',encoding='utf-8')
+  if rc not in (3221225794,-1073741502) or attempt==1:break
+ wall=round((time.perf_counter()-t)*1000);end=datetime.now(UTC)
+ text=(case/'case.yaml').read_text(encoding='utf-8');match=re.search(r'^bundle\s+([0-9a-f]{64})\s*$',stdout,re.M)
+ recorddata={'case_id':cid,'set':'scored','status':'ok' if match else 'failed','exit_code':rc,'command':' '.join(cmd),
+ 'codeatlas_sha':args.sha,'python':config['python_version'],'os':platform.platform(),'policy_file':legacy.v1.case_field(text,'policy_file'),
+ 'policy_sha256':legacy.v1.case_field(text,'policy_sha256'),'decision_cutoff_utc':legacy.v1.case_field(text,'decision_cutoff_utc'),
+ 'started_at_utc':start.strftime('%Y-%m-%dT%H:%M:%SZ'),'finished_at_utc':end.strftime('%Y-%m-%dT%H:%M:%SZ'),
+ 'wall_ms':wall,'stage_timings_ms':legacy.v1.stage_timings(stderr)}
+ bundle=verdict=None
+ if match:
+  folder=args.store/match[1];bundle=json.loads((folder/'bundle.json').read_text(encoding='utf-8'));verdict=json.loads((folder/'verdict.json').read_text(encoding='utf-8'))
+  recorddata['bundle_hash']=match[1];recorddata.update(legacy.v1.summarise(bundle,verdict))
+ else:
+  error=next((s for s in stderr.splitlines() if s.startswith('error (')),f'no bundle produced (exit {rc})')
+  recorddata['error']=error;recorddata['error_source']=''
+ (out/'run.log').write_text(f'# exit code {rc}\n# stderr\n{stderr}\n# stdout\n{stdout}',encoding='utf-8')
+ write(record,recorddata)
+ provenance={'case_id':cid,'mode':args.mode,'label':'READINESS RUN, NOT the official V2, not scored' if args.mode=='readiness' else 'approved official run; not scored here',
+ 'sha':args.sha,'tree_sha':config['tree_sha'],'config_sha256':args.config_sha256,'argv':cmd,'flags':flags,
+ 'ruleset':verdict['ruleset_version'] if verdict else None,'extractor_versions':bundle.get('extractor_versions') if bundle else None,
+ 'c9_rule_version':bundle.get('c9_rule_version') if bundle else None,'bundle_hash':match[1] if match else None,
+ 'verdict_hash':verdict.get('verdict_hash') if verdict else None,'store':str(args.store),'repo_path':str(repo_path),'repo_head':git(repo_path,'rev-parse','HEAD'),
+ 'pinned_shas_checked':checked,'preflight':'passed' if match else 'failed' if rc==3 else 'unknown','case_folder_sha256':config['case_hashes'][cid],
+ 'start_utc':start.isoformat(),'end_utc':end.isoformat(),'duration_seconds':wall/1000,'exit_code':rc,'attempts':attempts}
+ write(out/'provenance.json',provenance)
+ schema=subprocess.run([str(legacy.PYTHON),'-I','-B',str(P/'tools/check_record_schema.py'),str(args.out),'--out',str(args.out/'schema-check.json')],capture_output=True,text=True,env=legacy.scrubbed_env())
+ if schema.returncode:raise RuntimeError('Record schema failed: '+cid+' '+schema.stdout+' '+schema.stderr)
+ with LOCK:print(cid,recorddata['status'],rc,(recorddata.get('verdict') or {}).get('value'),wall/1000,flush=True)
+ return recorddata
+def main():
+ parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--mode',choices=['readiness','official'],required=True);parser.add_argument('--sha',required=True);parser.add_argument('--config',type=Path,required=True);parser.add_argument('--config-sha256',required=True);parser.add_argument('--out',type=Path,required=True);parser.add_argument('--store',type=Path,required=True);parser.add_argument('--workers',type=int,choices=[1],default=1);args=parser.parse_args()
+ args.out=allowed(args.out);args.store=allowed(args.store);config=json.loads(args.config.read_text(encoding='utf-8'));source=validate(args,config)
+ if args.out.exists() and (args.out/'run-config.json').exists():
+  existing=args.out/'run-config.json'
+  if json.loads(existing.read_text(encoding='utf-8'))!=config:
+   prior=sha(existing);assert prior in config.get('compatible_prior_configs',[]),'Output execution configuration differs'
+   (args.out/('run-config.'+prior+'.json')).write_bytes(existing.read_bytes())
+ args.out.mkdir(parents=True,exist_ok=True);args.store.mkdir(parents=True,exist_ok=True)
+ proof=subprocess.check_output([str(legacy.PYTHON),'-I','-B','-c',f"import sys;sys.path.insert(0,{str(source/'src')!r});import codeatlas;print(codeatlas.__file__)"],text=True,env=legacy.scrubbed_env()).strip()
+ assert str(source).lower() in proof.lower();write(args.out/'run-config.json',config)
+ groups={}
+ for cid in config['case_ids']:groups.setdefault(config['case_repos'][cid],[]).append(cid)
+ def group(ids):return [run_case(cid,args,config) for cid in ids]
+ try:
+  for ids in groups.values():group(ids)
+ finally:
+  manifest={f.relative_to(args.out).as_posix():sha(f) for f in sorted(args.out.rglob('*')) if f.is_file() and f.name!='manifest.json'};write(args.out/'manifest.json',{'files':manifest,'store_path':str(args.store),'config_sha256':args.config_sha256,'store_files':{f.relative_to(args.store).as_posix():sha(f) for f in sorted(args.store.rglob('*')) if f.is_file()}})
+if __name__=='__main__':main()

@@ -1,0 +1,1865 @@
+[
+  {
+    "case": "AF-01",
+    "status": "ok",
+    "exit": 2,
+    "preflight": "passed",
+    "criteria_per_key": {
+      "AIRFLOW-5653": 3
+    },
+    "candidates": 15,
+    "C1": "INSUFFICIENT_EVIDENCE",
+    "C6": "INSUFFICIENT_EVIDENCE",
+    "history": {
+      "AIRFLOW-5653": {
+        "chain_resolved": null,
+        "changelog_complete": null,
+        "schema": 6,
+        "source": "apache_mail_archive",
+        "status": "rebuilt",
+        "text_edits": 1,
+        "timing_evidence": [
+          {
+            "event_id": "jira:AIRFLOW-5653:history:b6b2b96231sjqnx98s8ggkxbwkofv1vt:summary",
+            "inferred_interval": null,
+            "observed_notification_time": "2019-10-14T10:17:00+00:00",
+            "ordering_confidence": "unknown",
+            "time_bound": "edit-not-after-notification",
+            "verified_edit_time": null
+          }
+        ],
+        "timing_policy": "notification-upper-bound-v1"
+      }
+    },
+    "C9": "VIOLATED",
+    "C9_message": "1 changed entity(ies) flagged by the advisory traceability heuristic: airflow.models.taskinstance.TaskInstance._run_raw_task (entity not in top-5 semantic candidates \u2026)",
+    "changed_functions": 1,
+    "missing_attribution": 0,
+    "missing_attribution_entities": [],
+    "all_rules": {
+      "C1": "INSUFFICIENT_EVIDENCE",
+      "C2": "SATISFIED",
+      "C3": "INSUFFICIENT_EVIDENCE",
+      "C4": "INSUFFICIENT_EVIDENCE",
+      "C5": "NOT_APPLICABLE",
+      "C6": "INSUFFICIENT_EVIDENCE",
+      "C7": "INSUFFICIENT_EVIDENCE",
+      "C8": "INSUFFICIENT_EVIDENCE",
+      "C9": "VIOLATED"
+    },
+    "insufficient_reasons": {
+      "C1": "AIRFLOW-5653: archive notification time bounds the edit from above only; independent edit time and ordering are unknown; archive completeness unproven",
+      "C3": "AIRFLOW-5653: historical workflow categories and approval identity are unavailable; status: source apache_mail_archive carries no history of this field; not taken from the issue as fetched",
+      "C4": "AIRFLOW-5653: historical assignee transitions do not establish stable Jira account identities; assignee: source apache_mail_archive carries no history of this field; not taken from the issue as fetched",
+      "C6": "AIRFLOW-5653: archive notification time bounds the edit from above only; independent edit time and ordering are unknown; archive completeness unproven",
+      "C7": "Historical requirement labels are unavailable in the frozen case.",
+      "C8": "AIRFLOW-5653: historical workflow categories and approval identity are unavailable; priority: source apache_mail_archive carries no history of this field; not taken from the issue as fetched"
+    },
+    "verdict": "REVIEW",
+    "bundle_hash": "aa52846b42678a04dbb14918fdccac9389a57246c0ddcbfaa6f6a650e6a56963",
+    "replay": true,
+    "notes": [
+      "AIRFLOW-5653: 1 summary/description edit(s) up to the cutoff read from frozen evidence for C1/C6; no requirement version or lifecycle facts are stored",
+      "AIRFLOW-5653: 3 criteria split from the verified cutoff snapshot (cutoff 2019-10-14T18:35:29+00:00, text sha256 8f37b373a509); no requirement version was built and the Jira edit timeline is incomplete; semantic candidates for them are ranking suggestions, not proof of implementation; ranking for this key uses the cutoff-text criteria with BM25 only; the earlier note 'semantic ranking unavailable without a historical version identity' concerns requirement versions, which are not built",
+      "AIRFLOW-5653: cutoff text and state are snapshots; lifecycle history is incomplete",
+      "AIRFLOW-5653: semantic ranking unavailable without a historical version identity",
+      "Offline frozen evidence; status and membership depend on recorded sources.",
+      "PR-body keys ignored: merge commit does not follow the historical base and head topology; no independently corroborated squash relationship",
+      "no CODEOWNERS at base c082065f3be0",
+      "semantic ranker codet5p unavailable: disabled (bm25_only)",
+      "semantic ranker minilm unavailable: disabled (bm25_only)"
+    ]
+  },
+  {
+    "case": "AF-02",
+    "status": "ok",
+    "exit": 2,
+    "preflight": "passed",
+    "criteria_per_key": {
+      "AIRFLOW-5683": 4
+    },
+    "candidates": 20,
+    "C1": "INSUFFICIENT_EVIDENCE",
+    "C6": "INSUFFICIENT_EVIDENCE",
+    "history": {
+      "AIRFLOW-5683": {
+        "chain_resolved": null,
+        "changelog_complete": null,
+        "schema": 6,
+        "source": "apache_mail_archive",
+        "status": "rebuilt",
+        "text_edits": 2,
+        "timing_evidence": [
+          {
+            "event_id": "jira:AIRFLOW-5683:history:9bfmp1pskr6n0wrdcon31q44v2gl5x21:description",
+            "inferred_interval": null,
+            "observed_notification_time": "2019-10-31T11:02:00+00:00",
+            "ordering_confidence": "unknown",
+            "time_bound": "edit-not-after-notification",
+            "verified_edit_time": null
+          },
+          {
+            "event_id": "jira:AIRFLOW-5683:history:hwrkrnksv3d9lf4bf3mv1dxkb2tcfkyq:summary",
+            "inferred_interval": null,
+            "observed_notification_time": "2019-10-31T11:02:00+00:00",
+            "ordering_confidence": "unknown",
+            "time_bound": "edit-not-after-notification",
+            "verified_edit_time": null
+          }
+        ],
+        "timing_policy": "notification-upper-bound-v1"
+      }
+    },
+    "C9": "VIOLATED",
+    "C9_message": "12 changed entity(ies) flagged by the advisory traceability heuristic: airflow.operators.subdag_operator.SubDagOperator._reset_dag_run_and_task_instances (entity not in top-5 semantic candidates \u2026), airflow.operators.subdag_operator.SubDagOperator.pre_execute (entity not in top-5 semantic candidates \u2026), airflow.operators.subdag_operator.SubDagOperator.pre_execute (entity not in top-5 semantic candidates \u2026) (+9 more)",
+    "changed_functions": 18,
+    "missing_attribution": 0,
+    "missing_attribution_entities": [],
+    "all_rules": {
+      "C1": "INSUFFICIENT_EVIDENCE",
+      "C2": "SATISFIED",
+      "C3": "INSUFFICIENT_EVIDENCE",
+      "C4": "INSUFFICIENT_EVIDENCE",
+      "C5": "NOT_APPLICABLE",
+      "C6": "INSUFFICIENT_EVIDENCE",
+      "C7": "INSUFFICIENT_EVIDENCE",
+      "C8": "INSUFFICIENT_EVIDENCE",
+      "C9": "VIOLATED"
+    },
+    "insufficient_reasons": {
+      "C1": "AIRFLOW-5683: archive notification time bounds the edit from above only; independent edit time and ordering are unknown; archive completeness unproven",
+      "C3": "AIRFLOW-5683: historical workflow categories and approval identity are unavailable; status: source apache_mail_archive carries no history of this field; not taken from the issue as fetched",
+      "C4": "AIRFLOW-5683: historical assignee transitions do not establish stable Jira account identities; assignee: source apache_mail_archive carries no history of this field; not taken from the issue as fetched",
+      "C6": "AIRFLOW-5683: archive notification time bounds the edit from above only; independent edit time and ordering are unknown; archive completeness unproven",
+      "C7": "Historical requirement labels are unavailable in the frozen case.",
+      "C8": "AIRFLOW-5683: historical workflow categories and approval identity are unavailable; priority: source apache_mail_archive carries no history of this field; not taken from the issue as fetched"
+    },
+    "verdict": "REVIEW",
+    "bundle_hash": "2e7c09620ab8b11bb35572c800f70ebb3e533b03f3a3006d1edb3c84ee119605",
+    "replay": true,
+    "notes": [
+      "14 review(s) have no recorded commit; they never count as approval of the head",
+      "AIRFLOW-5683: 2 summary/description edit(s) up to the cutoff read from frozen evidence for C1/C6; no requirement version or lifecycle facts are stored",
+      "AIRFLOW-5683: 4 criteria split from the verified cutoff snapshot (cutoff 2019-11-06T06:12:38+00:00, text sha256 b41179d05a2b); no requirement version was built and the Jira edit timeline is incomplete; semantic candidates for them are ranking suggestions, not proof of implementation; ranking for this key uses the cutoff-text criteria with BM25 only; the earlier note 'semantic ranking unavailable without a historical version identity' concerns requirement versions, which are not built",
+      "AIRFLOW-5683: cutoff text and state are snapshots; lifecycle history is incomplete",
+      "AIRFLOW-5683: semantic ranking unavailable without a historical version identity",
+      "Offline frozen evidence; status and membership depend on recorded sources.",
+      "PR-body keys ignored: merge commit does not follow the historical base and head topology; no independently corroborated squash relationship",
+      "no CODEOWNERS at base b4c7538b8609",
+      "semantic ranker codet5p unavailable: disabled (bm25_only)",
+      "semantic ranker minilm unavailable: disabled (bm25_only)"
+    ]
+  },
+  {
+    "case": "AF-03",
+    "status": "ok",
+    "exit": 2,
+    "preflight": "passed",
+    "criteria_per_key": {
+      "AIRFLOW-5744": 7
+    },
+    "candidates": 35,
+    "C1": "INSUFFICIENT_EVIDENCE",
+    "C6": "INSUFFICIENT_EVIDENCE",
+    "history": {
+      "AIRFLOW-5744": {
+        "chain_resolved": null,
+        "changelog_complete": null,
+        "schema": 6,
+        "source": "apache_mail_archive",
+        "status": "rebuilt",
+        "text_edits": 1,
+        "timing_evidence": [
+          {
+            "event_id": "jira:AIRFLOW-5744:history:l91f3oqql59ty4css6rsy079bpllp26c:description",
+            "inferred_interval": null,
+            "observed_notification_time": "2019-12-11T19:53:00+00:00",
+            "ordering_confidence": "unknown",
+            "time_bound": "edit-not-after-notification",
+            "verified_edit_time": null
+          }
+        ],
+        "timing_policy": "notification-upper-bound-v1"
+      }
+    },
+    "C9": "SATISFIED",
+    "C9_message": "PROVISIONAL: all 2 changed non-test entities have a ticket key AND a semantic match, but 2 rest only on an unverified semantic suggestion: airflow.contrib.hooks.spark_submit_hook.SparkSubmitHook._build_spark_submit_command (criterion AIRFLOW-5744:v1:ac2, fused rank 1, gate review; commit 14b3e52ce08c; suggestion not accepted); airflow.contrib.hooks.spark_submit_hook.SparkSubmitHook._build_spark_submit_command (criterion AIRFLOW-5744:v1:ac2, fused rank 1, gate review; commit 14b3e52ce08c; suggestion not accepted). Suggestions are not confirmed traceability.",
+    "changed_functions": 3,
+    "missing_attribution": 0,
+    "missing_attribution_entities": [],
+    "all_rules": {
+      "C1": "INSUFFICIENT_EVIDENCE",
+      "C2": "SATISFIED",
+      "C3": "INSUFFICIENT_EVIDENCE",
+      "C4": "INSUFFICIENT_EVIDENCE",
+      "C5": "NOT_APPLICABLE",
+      "C6": "INSUFFICIENT_EVIDENCE",
+      "C7": "INSUFFICIENT_EVIDENCE",
+      "C8": "INSUFFICIENT_EVIDENCE",
+      "C9": "SATISFIED"
+    },
+    "insufficient_reasons": {
+      "C1": "AIRFLOW-5744: archive notification time bounds the edit from above only; independent edit time and ordering are unknown; archive completeness unproven",
+      "C3": "AIRFLOW-5744: historical workflow categories and approval identity are unavailable; status: source apache_mail_archive carries no history of this field; not taken from the issue as fetched",
+      "C4": "AIRFLOW-5744: historical assignee transitions do not establish stable Jira account identities; assignee: source apache_mail_archive carries no history of this field; not taken from the issue as fetched",
+      "C6": "AIRFLOW-5744: archive notification time bounds the edit from above only; independent edit time and ordering are unknown; archive completeness unproven",
+      "C7": "Historical requirement labels are unavailable in the frozen case.",
+      "C8": "AIRFLOW-5744: historical workflow categories and approval identity are unavailable; priority: source apache_mail_archive carries no history of this field; not taken from the issue as fetched"
+    },
+    "verdict": "UNKNOWN",
+    "bundle_hash": "923bcc21175f4170aa7555ddb30068b847d2f2ef62c10b3c6d3597ffd2da0270",
+    "replay": true,
+    "notes": [
+      "AIRFLOW-5744: 1 summary/description edit(s) up to the cutoff read from frozen evidence for C1/C6; no requirement version or lifecycle facts are stored",
+      "AIRFLOW-5744: 7 criteria split from the verified cutoff snapshot (cutoff 2019-12-12T17:16:36+00:00, text sha256 e0b73a28ef92); no requirement version was built and the Jira edit timeline is incomplete; semantic candidates for them are ranking suggestions, not proof of implementation; ranking for this key uses the cutoff-text criteria with BM25 only; the earlier note 'semantic ranking unavailable without a historical version identity' concerns requirement versions, which are not built",
+      "AIRFLOW-5744: cutoff text and state are snapshots; lifecycle history is incomplete",
+      "AIRFLOW-5744: semantic ranking unavailable without a historical version identity",
+      "Offline frozen evidence; status and membership depend on recorded sources.",
+      "PR-body keys ignored: merge commit does not follow the historical base and head topology; no independently corroborated squash relationship",
+      "no CODEOWNERS at base 0f9983f47202",
+      "semantic ranker codet5p unavailable: disabled (bm25_only)",
+      "semantic ranker minilm unavailable: disabled (bm25_only)"
+    ]
+  },
+  {
+    "case": "AF-04",
+    "status": "ok",
+    "exit": 2,
+    "preflight": "passed",
+    "criteria_per_key": {
+      "AIRFLOW-5714": 3
+    },
+    "candidates": 15,
+    "C1": "INSUFFICIENT_EVIDENCE",
+    "C6": "INSUFFICIENT_EVIDENCE",
+    "history": {
+      "AIRFLOW-5714": {
+        "chain_resolved": null,
+        "changelog_complete": null,
+        "schema": 6,
+        "source": "apache_mail_archive",
+        "status": "rebuilt",
+        "text_edits": 0,
+        "timing_evidence": [],
+        "timing_policy": "notification-upper-bound-v1"
+      }
+    },
+    "C9": "SATISFIED",
+    "C9_message": "PROVISIONAL: all 2 changed non-test entities have a ticket key AND a semantic match, but 2 rest only on an unverified semantic suggestion: airflow.jobs.scheduler_job.SchedulerJob.manage_slas (criterion AIRFLOW-5714:v1:ac2, fused rank 1, gate review; commit 104927f8291d; suggestion not accepted); airflow.jobs.scheduler_job.SchedulerJob.manage_slas (criterion AIRFLOW-5714:v1:ac2, fused rank 1, gate review; commit 104927f8291d; suggestion not accepted). Suggestions are not confirmed traceability.",
+    "changed_functions": 3,
+    "missing_attribution": 0,
+    "missing_attribution_entities": [],
+    "all_rules": {
+      "C1": "INSUFFICIENT_EVIDENCE",
+      "C2": "SATISFIED",
+      "C3": "INSUFFICIENT_EVIDENCE",
+      "C4": "INSUFFICIENT_EVIDENCE",
+      "C5": "NOT_APPLICABLE",
+      "C6": "INSUFFICIENT_EVIDENCE",
+      "C7": "INSUFFICIENT_EVIDENCE",
+      "C8": "INSUFFICIENT_EVIDENCE",
+      "C9": "SATISFIED"
+    },
+    "insufficient_reasons": {
+      "C1": "AIRFLOW-5714: archive notification time bounds the edit from above only; independent edit time and ordering are unknown; archive completeness unproven",
+      "C3": "AIRFLOW-5714: historical workflow categories and approval identity are unavailable; status: source apache_mail_archive carries no history of this field; not taken from the issue as fetched",
+      "C4": "AIRFLOW-5714: historical assignee transitions do not establish stable Jira account identities; assignee: source apache_mail_archive carries no history of this field; not taken from the issue as fetched",
+      "C6": "AIRFLOW-5714: archive notification time bounds the edit from above only; independent edit time and ordering are unknown; archive completeness unproven",
+      "C7": "Historical requirement labels are unavailable in the frozen case.",
+      "C8": "AIRFLOW-5714: historical workflow categories and approval identity are unavailable; priority: source apache_mail_archive carries no history of this field; not taken from the issue as fetched"
+    },
+    "verdict": "UNKNOWN",
+    "bundle_hash": "49dba9a976eb2c026e31a124a189e115307a94a8e77af164bc3fa29c48bcecca",
+    "replay": true,
+    "notes": [
+      "AIRFLOW-5714: 0 summary/description edit(s) up to the cutoff read from frozen evidence for C1/C6; no requirement version or lifecycle facts are stored",
+      "AIRFLOW-5714: 3 criteria split from the verified cutoff snapshot (cutoff 2019-10-22T18:37:22+00:00, text sha256 22e9723abd38); no requirement version was built and the Jira edit timeline is incomplete; semantic candidates for them are ranking suggestions, not proof of implementation; ranking for this key uses the cutoff-text criteria with BM25 only; the earlier note 'semantic ranking unavailable without a historical version identity' concerns requirement versions, which are not built",
+      "AIRFLOW-5714: cutoff text and state are snapshots; lifecycle history is incomplete",
+      "AIRFLOW-5714: semantic ranking unavailable without a historical version identity",
+      "Offline frozen evidence; status and membership depend on recorded sources.",
+      "PR-body keys ignored: merge commit does not follow the historical base and head topology; no independently corroborated squash relationship",
+      "no CODEOWNERS at base 3cfe4a1c9dc4",
+      "semantic ranker codet5p unavailable: disabled (bm25_only)",
+      "semantic ranker minilm unavailable: disabled (bm25_only)"
+    ]
+  },
+  {
+    "case": "AF-05",
+    "status": "ok",
+    "exit": 2,
+    "preflight": "passed",
+    "criteria_per_key": {
+      "AIRFLOW-3632": 3
+    },
+    "candidates": 15,
+    "C1": "INSUFFICIENT_EVIDENCE",
+    "C6": "INSUFFICIENT_EVIDENCE",
+    "history": {
+      "AIRFLOW-3632": {
+        "chain_resolved": null,
+        "changelog_complete": null,
+        "schema": 6,
+        "source": "apache_mail_archive",
+        "status": "rebuilt",
+        "text_edits": 0,
+        "timing_evidence": [],
+        "timing_policy": "notification-upper-bound-v1"
+      }
+    },
+    "C9": "VIOLATED",
+    "C9_message": "3 changed entity(ies) flagged by the advisory traceability heuristic: airflow.utils.strings.to_boolean (entity not in top-5 semantic candidates \u2026), airflow.www.api.experimental.endpoints.trigger_dag (entity not in top-5 semantic candidates \u2026), airflow.www.api.experimental.endpoints.trigger_dag (entity not in top-5 semantic candidates \u2026)",
+    "changed_functions": 10,
+    "missing_attribution": 0,
+    "missing_attribution_entities": [],
+    "all_rules": {
+      "C1": "INSUFFICIENT_EVIDENCE",
+      "C2": "SATISFIED",
+      "C3": "INSUFFICIENT_EVIDENCE",
+      "C4": "INSUFFICIENT_EVIDENCE",
+      "C5": "NOT_APPLICABLE",
+      "C6": "INSUFFICIENT_EVIDENCE",
+      "C7": "INSUFFICIENT_EVIDENCE",
+      "C8": "INSUFFICIENT_EVIDENCE",
+      "C9": "VIOLATED"
+    },
+    "insufficient_reasons": {
+      "C1": "AIRFLOW-3632: archive notification time bounds the edit from above only; independent edit time and ordering are unknown; archive completeness unproven",
+      "C3": "AIRFLOW-3632: historical workflow categories and approval identity are unavailable; status: source apache_mail_archive carries no history of this field; not taken from the issue as fetched",
+      "C4": "AIRFLOW-3632: historical assignee transitions do not establish stable Jira account identities; assignee: source apache_mail_archive carries no history of this field; not taken from the issue as fetched",
+      "C6": "AIRFLOW-3632: archive notification time bounds the edit from above only; independent edit time and ordering are unknown; archive completeness unproven",
+      "C7": "Historical requirement labels are unavailable in the frozen case.",
+      "C8": "AIRFLOW-3632: historical workflow categories and approval identity are unavailable; priority: source apache_mail_archive carries no history of this field; not taken from the issue as fetched"
+    },
+    "verdict": "REVIEW",
+    "bundle_hash": "8faa0c8864d43520a7f0470b7ab802d421700fab5692d1c22b815cf24f97ba69",
+    "replay": true,
+    "notes": [
+      "17 review(s) have no recorded commit; they never count as approval of the head",
+      "AIRFLOW-3632: 0 summary/description edit(s) up to the cutoff read from frozen evidence for C1/C6; no requirement version or lifecycle facts are stored",
+      "AIRFLOW-3632: 3 criteria split from the verified cutoff snapshot (cutoff 2019-11-20T17:27:29+00:00, text sha256 3417fd9f623f); no requirement version was built and the Jira edit timeline is incomplete; semantic candidates for them are ranking suggestions, not proof of implementation; ranking for this key uses the cutoff-text criteria with BM25 only; the earlier note 'semantic ranking unavailable without a historical version identity' concerns requirement versions, which are not built",
+      "AIRFLOW-3632: cutoff text and state are snapshots; lifecycle history is incomplete",
+      "AIRFLOW-3632: semantic ranking unavailable without a historical version identity",
+      "Offline frozen evidence; status and membership depend on recorded sources.",
+      "PR-body keys ignored: merge commit does not follow the historical base and head topology; no independently corroborated squash relationship",
+      "no CODEOWNERS at base 9ed4895263f8",
+      "semantic ranker codet5p unavailable: disabled (bm25_only)",
+      "semantic ranker minilm unavailable: disabled (bm25_only)"
+    ]
+  },
+  {
+    "case": "AF-06",
+    "status": "ok",
+    "exit": 2,
+    "preflight": "passed",
+    "criteria_per_key": {
+      "AIRFLOW-6122": 1
+    },
+    "candidates": 5,
+    "C1": "INSUFFICIENT_EVIDENCE",
+    "C6": "INSUFFICIENT_EVIDENCE",
+    "history": {
+      "AIRFLOW-6122": {
+        "chain_resolved": null,
+        "changelog_complete": null,
+        "schema": 6,
+        "source": "apache_mail_archive",
+        "status": "rebuilt",
+        "text_edits": 0,
+        "timing_evidence": [],
+        "timing_policy": "notification-upper-bound-v1"
+      }
+    },
+    "C9": "VIOLATED",
+    "C9_message": "2 changed entity(ies) flagged by the advisory traceability heuristic: airflow.contrib.hooks.gcp_kms_hook.GoogleCloudKMSHook (entity not in top-5 semantic candidates \u2026), airflow.gcp.hooks.kms.CloudKMSHook (entity not in top-5 semantic candidates \u2026)",
+    "changed_functions": 10,
+    "missing_attribution": 0,
+    "missing_attribution_entities": [],
+    "all_rules": {
+      "C1": "INSUFFICIENT_EVIDENCE",
+      "C2": "SATISFIED",
+      "C3": "INSUFFICIENT_EVIDENCE",
+      "C4": "INSUFFICIENT_EVIDENCE",
+      "C5": "NOT_APPLICABLE",
+      "C6": "INSUFFICIENT_EVIDENCE",
+      "C7": "INSUFFICIENT_EVIDENCE",
+      "C8": "INSUFFICIENT_EVIDENCE",
+      "C9": "VIOLATED"
+    },
+    "insufficient_reasons": {
+      "C1": "AIRFLOW-6122: archive notification time bounds the edit from above only; independent edit time and ordering are unknown; archive completeness unproven",
+      "C3": "AIRFLOW-6122: historical workflow categories and approval identity are unavailable; status: source apache_mail_archive carries no history of this field; not taken from the issue as fetched",
+      "C4": "AIRFLOW-6122: historical assignee transitions do not establish stable Jira account identities; assignee: source apache_mail_archive carries no history of this field; not taken from the issue as fetched",
+      "C6": "AIRFLOW-6122: archive notification time bounds the edit from above only; independent edit time and ordering are unknown; archive completeness unproven",
+      "C7": "Historical requirement labels are unavailable in the frozen case.",
+      "C8": "AIRFLOW-6122: historical workflow categories and approval identity are unavailable; priority: source apache_mail_archive carries no history of this field; not taken from the issue as fetched"
+    },
+    "verdict": "REVIEW",
+    "bundle_hash": "1fdb90827561ef189fccf2ecfb1825e062d7c23c672a9690daaa0e32044e0f39",
+    "replay": true,
+    "notes": [
+      "AIRFLOW-6122: 0 summary/description edit(s) up to the cutoff read from frozen evidence for C1/C6; no requirement version or lifecycle facts are stored",
+      "AIRFLOW-6122: 1 criteria split from the verified cutoff snapshot (cutoff 2019-12-13T11:01:37+00:00, text sha256 0b6586e11db5); no requirement version was built and the Jira edit timeline is incomplete; semantic candidates for them are ranking suggestions, not proof of implementation; ranking for this key uses the cutoff-text criteria with BM25 only; the earlier note 'semantic ranking unavailable without a historical version identity' concerns requirement versions, which are not built",
+      "AIRFLOW-6122: cutoff text and state are snapshots; lifecycle history is incomplete",
+      "AIRFLOW-6122: semantic ranking unavailable without a historical version identity",
+      "Offline frozen evidence; status and membership depend on recorded sources.",
+      "PR-body keys ignored: merge commit does not follow the historical base and head topology; no independently corroborated squash relationship",
+      "no CODEOWNERS at base bdcd7cd9d4e7",
+      "semantic ranker codet5p unavailable: disabled (bm25_only)",
+      "semantic ranker minilm unavailable: disabled (bm25_only)"
+    ]
+  },
+  {
+    "case": "AF-07",
+    "status": "ok",
+    "exit": 2,
+    "preflight": "passed",
+    "criteria_per_key": {
+      "AIRFLOW-3189": 2
+    },
+    "candidates": 10,
+    "C1": "INSUFFICIENT_EVIDENCE",
+    "C6": "INSUFFICIENT_EVIDENCE",
+    "history": {
+      "AIRFLOW-3189": {
+        "chain_resolved": null,
+        "changelog_complete": null,
+        "schema": 6,
+        "source": "apache_mail_archive",
+        "status": "rebuilt",
+        "text_edits": 0,
+        "timing_evidence": [],
+        "timing_policy": "notification-upper-bound-v1"
+      }
+    },
+    "C9": "SATISFIED",
+    "C9_message": "PROVISIONAL: all 2 changed non-test entities have a ticket key AND a semantic match, but 2 rest only on an unverified semantic suggestion: airflow.hooks.dbapi_hook.DbApiHook.get_uri (criterion AIRFLOW-3189:v1:ac1, fused rank 1, gate review; commit 1859f04e2491; suggestion not accepted); airflow.hooks.dbapi_hook.DbApiHook.get_uri (criterion AIRFLOW-3189:v1:ac1, fused rank 1, gate review; commit 1859f04e2491; suggestion not accepted). Suggestions are not confirmed traceability.",
+    "changed_functions": 4,
+    "missing_attribution": 0,
+    "missing_attribution_entities": [],
+    "all_rules": {
+      "C1": "INSUFFICIENT_EVIDENCE",
+      "C2": "SATISFIED",
+      "C3": "INSUFFICIENT_EVIDENCE",
+      "C4": "INSUFFICIENT_EVIDENCE",
+      "C5": "NOT_APPLICABLE",
+      "C6": "INSUFFICIENT_EVIDENCE",
+      "C7": "INSUFFICIENT_EVIDENCE",
+      "C8": "INSUFFICIENT_EVIDENCE",
+      "C9": "SATISFIED"
+    },
+    "insufficient_reasons": {
+      "C1": "AIRFLOW-3189: archive notification time bounds the edit from above only; independent edit time and ordering are unknown; archive completeness unproven",
+      "C3": "AIRFLOW-3189: historical workflow categories and approval identity are unavailable; status: source apache_mail_archive carries no history of this field; not taken from the issue as fetched",
+      "C4": "AIRFLOW-3189: historical assignee transitions do not establish stable Jira account identities; assignee: source apache_mail_archive carries no history of this field; not taken from the issue as fetched",
+      "C6": "AIRFLOW-3189: archive notification time bounds the edit from above only; independent edit time and ordering are unknown; archive completeness unproven",
+      "C7": "Historical requirement labels are unavailable in the frozen case.",
+      "C8": "AIRFLOW-3189: historical workflow categories and approval identity are unavailable; priority: source apache_mail_archive carries no history of this field; not taken from the issue as fetched"
+    },
+    "verdict": "UNKNOWN",
+    "bundle_hash": "85c8e789cb59288d69519b12c7681445347396149c268f08e35c2ea3c717f9ab",
+    "replay": true,
+    "notes": [
+      "AIRFLOW-3189: 0 summary/description edit(s) up to the cutoff read from frozen evidence for C1/C6; no requirement version or lifecycle facts are stored",
+      "AIRFLOW-3189: 2 criteria split from the verified cutoff snapshot (cutoff 2019-12-17T14:25:06+00:00, text sha256 af2aeffc6cee); no requirement version was built and the Jira edit timeline is incomplete; semantic candidates for them are ranking suggestions, not proof of implementation; ranking for this key uses the cutoff-text criteria with BM25 only; the earlier note 'semantic ranking unavailable without a historical version identity' concerns requirement versions, which are not built",
+      "AIRFLOW-3189: cutoff text and state are snapshots; lifecycle history is incomplete",
+      "AIRFLOW-3189: semantic ranking unavailable without a historical version identity",
+      "Offline frozen evidence; status and membership depend on recorded sources.",
+      "PR-body keys ignored: merge commit does not follow the historical base and head topology; no independently corroborated squash relationship",
+      "no CODEOWNERS at base 3a6d5ed0bc48",
+      "semantic ranker codet5p unavailable: disabled (bm25_only)",
+      "semantic ranker minilm unavailable: disabled (bm25_only)"
+    ]
+  },
+  {
+    "case": "AF-08",
+    "status": "ok",
+    "exit": 2,
+    "preflight": "passed",
+    "criteria_per_key": {
+      "AIRFLOW-6316": 2
+    },
+    "candidates": 10,
+    "C1": "INSUFFICIENT_EVIDENCE",
+    "C6": "INSUFFICIENT_EVIDENCE",
+    "history": {
+      "AIRFLOW-6316": {
+        "chain_resolved": null,
+        "changelog_complete": null,
+        "schema": 6,
+        "source": "apache_mail_archive",
+        "status": "rebuilt",
+        "text_edits": 0,
+        "timing_evidence": [],
+        "timing_policy": "notification-upper-bound-v1"
+      }
+    },
+    "C9": "NOT_APPLICABLE",
+    "C9_message": "No non-test code entities changed in this PR.",
+    "changed_functions": 0,
+    "missing_attribution": 0,
+    "missing_attribution_entities": [],
+    "all_rules": {
+      "C1": "INSUFFICIENT_EVIDENCE",
+      "C2": "SATISFIED",
+      "C3": "INSUFFICIENT_EVIDENCE",
+      "C4": "INSUFFICIENT_EVIDENCE",
+      "C5": "NOT_APPLICABLE",
+      "C6": "INSUFFICIENT_EVIDENCE",
+      "C7": "INSUFFICIENT_EVIDENCE",
+      "C8": "INSUFFICIENT_EVIDENCE",
+      "C9": "NOT_APPLICABLE"
+    },
+    "insufficient_reasons": {
+      "C1": "AIRFLOW-6316: archive notification time bounds the edit from above only; independent edit time and ordering are unknown; archive completeness unproven",
+      "C3": "AIRFLOW-6316: historical workflow categories and approval identity are unavailable; status: source apache_mail_archive carries no history of this field; not taken from the issue as fetched",
+      "C4": "AIRFLOW-6316: historical assignee transitions do not establish stable Jira account identities; assignee: source apache_mail_archive carries no history of this field; not taken from the issue as fetched",
+      "C6": "AIRFLOW-6316: archive notification time bounds the edit from above only; independent edit time and ordering are unknown; archive completeness unproven",
+      "C7": "Historical requirement labels are unavailable in the frozen case.",
+      "C8": "AIRFLOW-6316: historical workflow categories and approval identity are unavailable; priority: source apache_mail_archive carries no history of this field; not taken from the issue as fetched"
+    },
+    "verdict": "UNKNOWN",
+    "bundle_hash": "d28adc9bf759ec34e8d66ab811b904b17f298f4c4d94703f98a1b524c5ed86ad",
+    "replay": true,
+    "notes": [
+      "AIRFLOW-6316: 0 summary/description edit(s) up to the cutoff read from frozen evidence for C1/C6; no requirement version or lifecycle facts are stored",
+      "AIRFLOW-6316: 2 criteria split from the verified cutoff snapshot (cutoff 2019-12-22T11:48:29+00:00, text sha256 281f44cbea68); no requirement version was built and the Jira edit timeline is incomplete; semantic candidates for them are ranking suggestions, not proof of implementation; ranking for this key uses the cutoff-text criteria with BM25 only; the earlier note 'semantic ranking unavailable without a historical version identity' concerns requirement versions, which are not built",
+      "AIRFLOW-6316: cutoff text and state are snapshots; lifecycle history is incomplete",
+      "AIRFLOW-6316: semantic ranking unavailable without a historical version identity",
+      "Offline frozen evidence; status and membership depend on recorded sources.",
+      "PR-body keys ignored: merge commit does not follow the historical base and head topology; no independently corroborated squash relationship",
+      "no CODEOWNERS at base a6bc4165ff3d",
+      "semantic ranker codet5p unavailable: disabled (bm25_only)",
+      "semantic ranker minilm unavailable: disabled (bm25_only)"
+    ]
+  },
+  {
+    "case": "AF-R01",
+    "status": "ok",
+    "exit": 2,
+    "preflight": "passed",
+    "criteria_per_key": {
+      "AIRFLOW-6391": 1
+    },
+    "candidates": 5,
+    "C1": "INSUFFICIENT_EVIDENCE",
+    "C6": "INSUFFICIENT_EVIDENCE",
+    "history": {
+      "AIRFLOW-6391": {
+        "chain_resolved": null,
+        "changelog_complete": null,
+        "schema": 6,
+        "source": "apache_mail_archive",
+        "status": "rebuilt",
+        "text_edits": 0,
+        "timing_evidence": [],
+        "timing_policy": "notification-upper-bound-v1"
+      }
+    },
+    "C9": "VIOLATED",
+    "C9_message": "11 changed entity(ies) flagged by the advisory traceability heuristic: airflow.utils.tests.CustomOperator (entity not in top-5 semantic candidates \u2026), airflow.utils.tests.GoogleLink (entity not in top-5 semantic candidates \u2026), airflow.utils.tests.AirflowLink2 (entity not in top-5 semantic candidates \u2026) (+8 more)",
+    "changed_functions": 28,
+    "missing_attribution": 0,
+    "missing_attribution_entities": [],
+    "all_rules": {
+      "C1": "INSUFFICIENT_EVIDENCE",
+      "C2": "VIOLATED",
+      "C3": "INSUFFICIENT_EVIDENCE",
+      "C4": "INSUFFICIENT_EVIDENCE",
+      "C5": "NOT_APPLICABLE",
+      "C6": "INSUFFICIENT_EVIDENCE",
+      "C7": "INSUFFICIENT_EVIDENCE",
+      "C8": "INSUFFICIENT_EVIDENCE",
+      "C9": "VIOLATED"
+    },
+    "insufficient_reasons": {
+      "C1": "AIRFLOW-6391: archive notification time bounds the edit from above only; independent edit time and ordering are unknown; archive completeness unproven",
+      "C3": "AIRFLOW-6391: historical workflow categories and approval identity are unavailable; status: source apache_mail_archive carries no history of this field; not taken from the issue as fetched",
+      "C4": "AIRFLOW-6391: historical assignee transitions do not establish stable Jira account identities; assignee: source apache_mail_archive carries no history of this field; not taken from the issue as fetched",
+      "C6": "AIRFLOW-6391: archive notification time bounds the edit from above only; independent edit time and ordering are unknown; archive completeness unproven",
+      "C7": "Historical requirement labels are unavailable in the frozen case.",
+      "C8": "AIRFLOW-6391: historical workflow categories and approval identity are unavailable; priority: source apache_mail_archive carries no history of this field; not taken from the issue as fetched"
+    },
+    "verdict": "REVIEW",
+    "bundle_hash": "1e48b0c101cc9052e847aece0a8d8f7a71090e8b173e875a89f91cc6fd38538b",
+    "replay": true,
+    "notes": [
+      "1 review(s) have no recorded commit; they never count as approval of the head",
+      "AIRFLOW-6391: 0 summary/description edit(s) up to the cutoff read from frozen evidence for C1/C6; no requirement version or lifecycle facts are stored",
+      "AIRFLOW-6391: 1 criteria split from the verified cutoff snapshot (cutoff 2019-12-29T20:17:57+00:00, text sha256 e9e2955eeaa6); no requirement version was built and the Jira edit timeline is incomplete; semantic candidates for them are ranking suggestions, not proof of implementation; ranking for this key uses the cutoff-text criteria with BM25 only; the earlier note 'semantic ranking unavailable without a historical version identity' concerns requirement versions, which are not built",
+      "AIRFLOW-6391: cutoff text and state are snapshots; lifecycle history is incomplete",
+      "AIRFLOW-6391: semantic ranking unavailable without a historical version identity",
+      "Offline frozen evidence; status and membership depend on recorded sources.",
+      "PR-body keys ignored: merge commit does not follow the historical base and head topology; no independently corroborated squash relationship",
+      "no CODEOWNERS at base 62f60702248a",
+      "semantic ranker codet5p unavailable: disabled (bm25_only)",
+      "semantic ranker minilm unavailable: disabled (bm25_only)"
+    ]
+  },
+  {
+    "case": "AF-R02",
+    "status": "ok",
+    "exit": 2,
+    "preflight": "passed",
+    "criteria_per_key": {
+      "AIRFLOW-6140": 1
+    },
+    "candidates": 5,
+    "C1": "INSUFFICIENT_EVIDENCE",
+    "C6": "INSUFFICIENT_EVIDENCE",
+    "history": {
+      "AIRFLOW-6140": {
+        "chain_resolved": null,
+        "changelog_complete": null,
+        "schema": 6,
+        "source": "apache_mail_archive",
+        "status": "rebuilt",
+        "text_edits": 0,
+        "timing_evidence": [],
+        "timing_policy": "notification-upper-bound-v1"
+      }
+    },
+    "C9": "VIOLATED",
+    "C9_message": "64 changed entity(ies) flagged by the advisory traceability heuristic: airflow.models.baseoperator.BaseOperator._set_relatives (entity not in top-5 semantic candidates \u2026), airflow.models.baseoperator.BaseOperator._set_relatives (entity not in top-5 semantic candidates \u2026), airflow.models.baseoperator.BaseOperator.set_downstream (entity not in top-5 semantic candidates \u2026) (+61 more)",
+    "changed_functions": 71,
+    "missing_attribution": 0,
+    "missing_attribution_entities": [],
+    "all_rules": {
+      "C1": "INSUFFICIENT_EVIDENCE",
+      "C2": "VIOLATED",
+      "C3": "INSUFFICIENT_EVIDENCE",
+      "C4": "INSUFFICIENT_EVIDENCE",
+      "C5": "NOT_APPLICABLE",
+      "C6": "INSUFFICIENT_EVIDENCE",
+      "C7": "INSUFFICIENT_EVIDENCE",
+      "C8": "INSUFFICIENT_EVIDENCE",
+      "C9": "VIOLATED"
+    },
+    "insufficient_reasons": {
+      "C1": "AIRFLOW-6140: archive notification time bounds the edit from above only; independent edit time and ordering are unknown; archive completeness unproven",
+      "C3": "AIRFLOW-6140: historical workflow categories and approval identity are unavailable; status: source apache_mail_archive carries no history of this field; not taken from the issue as fetched",
+      "C4": "AIRFLOW-6140: historical assignee transitions do not establish stable Jira account identities; assignee: source apache_mail_archive carries no history of this field; not taken from the issue as fetched",
+      "C6": "AIRFLOW-6140: archive notification time bounds the edit from above only; independent edit time and ordering are unknown; archive completeness unproven",
+      "C7": "Historical requirement labels are unavailable in the frozen case.",
+      "C8": "AIRFLOW-6140: historical workflow categories and approval identity are unavailable; priority: source apache_mail_archive carries no history of this field; not taken from the issue as fetched"
+    },
+    "verdict": "REVIEW",
+    "bundle_hash": "b0828ec26083e6329f7db89205afc31e926523d6ae7b140a2c0d95e491beeb98",
+    "replay": true,
+    "notes": [
+      "7 review(s) have no recorded commit; they never count as approval of the head",
+      "AIRFLOW-6140: 0 summary/description edit(s) up to the cutoff read from frozen evidence for C1/C6; no requirement version or lifecycle facts are stored",
+      "AIRFLOW-6140: 1 criteria split from the verified cutoff snapshot (cutoff 2019-12-04T20:35:08+00:00, text sha256 591bc10dd26c); no requirement version was built and the Jira edit timeline is incomplete; semantic candidates for them are ranking suggestions, not proof of implementation; ranking for this key uses the cutoff-text criteria with BM25 only; the earlier note 'semantic ranking unavailable without a historical version identity' concerns requirement versions, which are not built",
+      "AIRFLOW-6140: cutoff text and state are snapshots; lifecycle history is incomplete",
+      "AIRFLOW-6140: semantic ranking unavailable without a historical version identity",
+      "Offline frozen evidence; status and membership depend on recorded sources.",
+      "PR-body keys ignored: merge commit does not follow the historical base and head topology; no independently corroborated squash relationship",
+      "no CODEOWNERS at base 60cfbf617353",
+      "semantic ranker codet5p unavailable: disabled (bm25_only)",
+      "semantic ranker minilm unavailable: disabled (bm25_only)"
+    ]
+  },
+  {
+    "case": "AF-R03",
+    "status": "ok",
+    "exit": 2,
+    "preflight": "passed",
+    "criteria_per_key": {
+      "AIRFLOW-6101": 1
+    },
+    "candidates": 5,
+    "C1": "INSUFFICIENT_EVIDENCE",
+    "C6": "INSUFFICIENT_EVIDENCE",
+    "history": {
+      "AIRFLOW-6101": {
+        "chain_resolved": null,
+        "changelog_complete": null,
+        "schema": 6,
+        "source": "apache_mail_archive",
+        "status": "rebuilt",
+        "text_edits": 2,
+        "timing_evidence": [
+          {
+            "event_id": "jira:AIRFLOW-6101:history:mz8r1kpstkcpd7om364sjhm3k61x1mdz:description",
+            "inferred_interval": null,
+            "observed_notification_time": "2019-11-29T11:42:00+00:00",
+            "ordering_confidence": "unknown",
+            "time_bound": "edit-not-after-notification",
+            "verified_edit_time": null
+          },
+          {
+            "event_id": "jira:AIRFLOW-6101:history:qqfplp2twqfovbnbx5j0yxv8y1thtwjr:summary",
+            "inferred_interval": null,
+            "observed_notification_time": "2019-12-19T13:49:00+00:00",
+            "ordering_confidence": "unknown",
+            "time_bound": "edit-not-after-notification",
+            "verified_edit_time": null
+          }
+        ],
+        "timing_policy": "notification-upper-bound-v1"
+      }
+    },
+    "C9": "VIOLATED",
+    "C9_message": "10 changed entity(ies) flagged by the advisory traceability heuristic: airflow.contrib.hooks.gcp_dataflow_hook.DataFlowHook (entity not in top-5 semantic candidates \u2026), airflow.gcp.hooks.dataflow.DataflowHook (entity not in top-5 semantic candidates \u2026), airflow.gcp.hooks.dataflow._fallback_to_project_id_from_variables (entity not in top-5 semantic candidates \u2026) (+7 more)",
+    "changed_functions": 44,
+    "missing_attribution": 0,
+    "missing_attribution_entities": [],
+    "all_rules": {
+      "C1": "INSUFFICIENT_EVIDENCE",
+      "C2": "SATISFIED",
+      "C3": "INSUFFICIENT_EVIDENCE",
+      "C4": "INSUFFICIENT_EVIDENCE",
+      "C5": "NOT_APPLICABLE",
+      "C6": "INSUFFICIENT_EVIDENCE",
+      "C7": "INSUFFICIENT_EVIDENCE",
+      "C8": "INSUFFICIENT_EVIDENCE",
+      "C9": "VIOLATED"
+    },
+    "insufficient_reasons": {
+      "C1": "AIRFLOW-6101: archive notification time bounds the edit from above only; independent edit time and ordering are unknown; archive completeness unproven",
+      "C3": "AIRFLOW-6101: historical workflow categories and approval identity are unavailable; status: source apache_mail_archive carries no history of this field; not taken from the issue as fetched",
+      "C4": "AIRFLOW-6101: historical assignee transitions do not establish stable Jira account identities; assignee: source apache_mail_archive carries no history of this field; not taken from the issue as fetched",
+      "C6": "AIRFLOW-6101: archive notification time bounds the edit from above only; independent edit time and ordering are unknown; archive completeness unproven",
+      "C7": "Historical requirement labels are unavailable in the frozen case.",
+      "C8": "AIRFLOW-6101: historical workflow categories and approval identity are unavailable; priority: source apache_mail_archive carries no history of this field; not taken from the issue as fetched"
+    },
+    "verdict": "REVIEW",
+    "bundle_hash": "a68b807c572c7e8a94c461d91673a4d0b9bce0e494fc6fa1332e4ee1f3631044",
+    "replay": true,
+    "notes": [
+      "AIRFLOW-6101: 1 criteria split from the verified cutoff snapshot (cutoff 2019-12-19T14:51:51+00:00, text sha256 a1559e54cd97); no requirement version was built and the Jira edit timeline is incomplete; semantic candidates for them are ranking suggestions, not proof of implementation; ranking for this key uses the cutoff-text criteria with BM25 only; the earlier note 'semantic ranking unavailable without a historical version identity' concerns requirement versions, which are not built",
+      "AIRFLOW-6101: 2 summary/description edit(s) up to the cutoff read from frozen evidence for C1/C6; no requirement version or lifecycle facts are stored",
+      "AIRFLOW-6101: cutoff text and state are snapshots; lifecycle history is incomplete",
+      "AIRFLOW-6101: semantic ranking unavailable without a historical version identity",
+      "Offline frozen evidence; status and membership depend on recorded sources.",
+      "PR-body keys ignored: merge commit does not follow the historical base and head topology; no independently corroborated squash relationship",
+      "no CODEOWNERS at base 9b79c3963c8e",
+      "semantic ranker codet5p unavailable: disabled (bm25_only)",
+      "semantic ranker minilm unavailable: disabled (bm25_only)"
+    ]
+  },
+  {
+    "case": "AR-01",
+    "status": "ok",
+    "exit": 2,
+    "preflight": "passed",
+    "criteria_per_key": {
+      "ARROW-13922": 2
+    },
+    "candidates": 10,
+    "C1": "SATISFIED",
+    "C6": "SATISFIED",
+    "history": {
+      "ARROW-13922": {
+        "chain_resolved": true,
+        "changelog_complete": true,
+        "schema": 6,
+        "source": "jira_rest_cache",
+        "status": "rebuilt",
+        "text_edits": 2,
+        "timing_evidence": [
+          {
+            "event_id": "jira:ARROW-13922:history:20032609:description",
+            "inferred_interval": null,
+            "observed_notification_time": null,
+            "ordering_confidence": "source-recorded-event-time",
+            "time_bound": "source-recorded-event-time",
+            "verified_edit_time": "2021-09-07T10:00:29+00:00"
+          },
+          {
+            "event_id": "jira:ARROW-13922:history:20585796:summary",
+            "inferred_interval": null,
+            "observed_notification_time": null,
+            "ordering_confidence": "source-recorded-event-time",
+            "time_bound": "source-recorded-event-time",
+            "verified_edit_time": "2022-04-04T07:42:09+00:00"
+          }
+        ],
+        "timing_policy": "notification-upper-bound-v1"
+      }
+    },
+    "C9": "SATISFIED",
+    "C9_message": "PROVISIONAL: all 1 changed non-test entities have a ticket key AND a semantic match, but 1 rest only on an unverified semantic suggestion: python.pyarrow.parquet._ParquetDatasetV2.__init__ (criterion ARROW-13922:v1:ac2, fused rank 3, gate review; commit b98314617672; suggestion not accepted). Suggestions are not confirmed traceability.",
+    "changed_functions": 1,
+    "missing_attribution": 0,
+    "missing_attribution_entities": [],
+    "all_rules": {
+      "C1": "SATISFIED",
+      "C2": "SATISFIED",
+      "C3": "INSUFFICIENT_EVIDENCE",
+      "C4": "INSUFFICIENT_EVIDENCE",
+      "C5": "NOT_APPLICABLE",
+      "C6": "SATISFIED",
+      "C7": "INSUFFICIENT_EVIDENCE",
+      "C8": "INSUFFICIENT_EVIDENCE",
+      "C9": "SATISFIED"
+    },
+    "insufficient_reasons": {
+      "C3": "ARROW-13922: historical workflow categories and approval identity are unavailable",
+      "C4": "ARROW-13922: historical assignee transitions do not establish stable Jira account identities",
+      "C7": "Historical requirement labels are unavailable in the frozen case.",
+      "C8": "ARROW-13922: historical workflow categories and approval identity are unavailable"
+    },
+    "verdict": "UNKNOWN",
+    "bundle_hash": "00655b64e32d65b835f828d62769ddd92a33fa957820eb4cc1a655aa5491d82a",
+    "replay": true,
+    "notes": [
+      "ARROW-13922: 2 criteria split from the verified cutoff snapshot (cutoff 2022-04-05T13:16:56+00:00, text sha256 668f3abb919a); no requirement version was built and the Jira edit timeline is incomplete; semantic candidates for them are ranking suggestions, not proof of implementation; ranking for this key uses the cutoff-text criteria with BM25 only; the earlier note 'semantic ranking unavailable without a historical version identity' concerns requirement versions, which are not built",
+      "ARROW-13922: 2 summary/description edit(s) up to the cutoff read from frozen evidence for C1/C6; no requirement version or lifecycle facts are stored",
+      "ARROW-13922: cutoff text and state are snapshots; lifecycle history is incomplete",
+      "ARROW-13922: semantic ranking unavailable without a historical version identity",
+      "Offline frozen evidence; status and membership depend on recorded sources.",
+      "PR-body squash corroboration v1: exact base parent, recorded PR closing number, and conflict-free three-way merge tree equality; no second parent claimed",
+      "no CODEOWNERS at base e92c77564592",
+      "semantic ranker codet5p unavailable: disabled (bm25_only)",
+      "semantic ranker minilm unavailable: disabled (bm25_only)"
+    ]
+  },
+  {
+    "case": "AR-02",
+    "status": "ok",
+    "exit": 2,
+    "preflight": "passed",
+    "criteria_per_key": {
+      "ARROW-11259": 3,
+      "ARROW-13798": 3,
+      "ARROW-14596": 2
+    },
+    "candidates": 40,
+    "C1": "SATISFIED",
+    "C6": "SATISFIED",
+    "history": {
+      "ARROW-11259": {
+        "chain_resolved": true,
+        "changelog_complete": true,
+        "schema": 6,
+        "source": "jira_rest_cache",
+        "status": "rebuilt",
+        "text_edits": 0,
+        "timing_evidence": [],
+        "timing_policy": "notification-upper-bound-v1"
+      },
+      "ARROW-13798": {
+        "chain_resolved": true,
+        "changelog_complete": true,
+        "schema": 6,
+        "source": "jira_rest_cache",
+        "status": "rebuilt",
+        "text_edits": 1,
+        "timing_evidence": [
+          {
+            "event_id": "jira:ARROW-13798:history:20014582:description",
+            "inferred_interval": null,
+            "observed_notification_time": null,
+            "ordering_confidence": "source-recorded-event-time",
+            "time_bound": "source-recorded-event-time",
+            "verified_edit_time": "2021-08-30T18:01:35+00:00"
+          }
+        ],
+        "timing_policy": "notification-upper-bound-v1"
+      },
+      "ARROW-14596": {
+        "chain_resolved": true,
+        "changelog_complete": true,
+        "schema": 6,
+        "source": "jira_rest_cache",
+        "status": "rebuilt",
+        "text_edits": 0,
+        "timing_evidence": [],
+        "timing_policy": "notification-upper-bound-v1"
+      }
+    },
+    "C9": "VIOLATED",
+    "C9_message": "5 changed entity(ies) flagged by the advisory traceability heuristic: python.pyarrow.compute.field (all 3 commit(s) had no work-item key\u2026), python.pyarrow.compute.field (all 3 commit(s) had no work-item key\u2026), python.pyarrow.compute.field (all 3 commit(s) had no work-item key\u2026) (+2 more)",
+    "changed_functions": 20,
+    "missing_attribution": 0,
+    "missing_attribution_entities": [],
+    "all_rules": {
+      "C1": "SATISFIED",
+      "C2": "SATISFIED",
+      "C3": "INSUFFICIENT_EVIDENCE",
+      "C4": "INSUFFICIENT_EVIDENCE",
+      "C5": "NOT_APPLICABLE",
+      "C6": "SATISFIED",
+      "C7": "INSUFFICIENT_EVIDENCE",
+      "C8": "INSUFFICIENT_EVIDENCE",
+      "C9": "VIOLATED"
+    },
+    "insufficient_reasons": {
+      "C3": "ARROW-11259: historical workflow categories and approval identity are unavailable; ARROW-13798: historical workflow categories and approval identity are unavailable; ARROW-14596: historical workflow categories and approval identity are unavailable",
+      "C4": "ARROW-11259: historical assignee transitions do not establish stable Jira account identities; ARROW-13798: historical assignee transitions do not establish stable Jira account identities; ARROW-14596: historical assignee transitions do not establish stable Jira account identities",
+      "C7": "Historical requirement labels are unavailable in the frozen case.",
+      "C8": "ARROW-11259: historical workflow categories and approval identity are unavailable; ARROW-13798: historical workflow categories and approval identity are unavailable; ARROW-14596: historical workflow categories and approval identity are unavailable"
+    },
+    "verdict": "REVIEW",
+    "bundle_hash": "a87fe1b6dc3487e1e1eb0cf5b58ae17525388972a738d61b7805bc2aeff125f8",
+    "replay": true,
+    "notes": [
+      "8 review(s) have no recorded commit; they never count as approval of the head",
+      "ARROW-11259: 0 summary/description edit(s) up to the cutoff read from frozen evidence for C1/C6; no requirement version or lifecycle facts are stored",
+      "ARROW-11259: 3 criteria split from the verified cutoff snapshot (cutoff 2022-04-18T10:46:22+00:00, text sha256 c0260886a062); no requirement version was built and the Jira edit timeline is incomplete; semantic candidates for them are ranking suggestions, not proof of implementation; ranking for this key uses the cutoff-text criteria with BM25 only; the earlier note 'semantic ranking unavailable without a historical version identity' concerns requirement versions, which are not built",
+      "ARROW-11259: cutoff text and state are snapshots; lifecycle history is incomplete",
+      "ARROW-11259: semantic ranking unavailable without a historical version identity",
+      "ARROW-13798: 1 summary/description edit(s) up to the cutoff read from frozen evidence for C1/C6; no requirement version or lifecycle facts are stored",
+      "ARROW-13798: 3 criteria split from the verified cutoff snapshot (cutoff 2022-04-18T10:46:22+00:00, text sha256 6aaba6371cc1); no requirement version was built and the Jira edit timeline is incomplete; semantic candidates for them are ranking suggestions, not proof of implementation; ranking for this key uses the cutoff-text criteria with BM25 only; the earlier note 'semantic ranking unavailable without a historical version identity' concerns requirement versions, which are not built",
+      "ARROW-13798: cutoff text and state are snapshots; lifecycle history is incomplete",
+      "ARROW-13798: semantic ranking unavailable without a historical version identity",
+      "ARROW-14596: 0 summary/description edit(s) up to the cutoff read from frozen evidence for C1/C6; no requirement version or lifecycle facts are stored",
+      "ARROW-14596: 2 criteria split from the verified cutoff snapshot (cutoff 2022-04-18T10:46:22+00:00, text sha256 8519c52bf202); no requirement version was built and the Jira edit timeline is incomplete; semantic candidates for them are ranking suggestions, not proof of implementation; ranking for this key uses the cutoff-text criteria with BM25 only; the earlier note 'semantic ranking unavailable without a historical version identity' concerns requirement versions, which are not built",
+      "ARROW-14596: cutoff text and state are snapshots; lifecycle history is incomplete",
+      "ARROW-14596: semantic ranking unavailable without a historical version identity",
+      "Offline frozen evidence; status and membership depend on recorded sources.",
+      "PR-body squash corroboration v1: exact base parent, recorded PR closing number, and conflict-free three-way merge tree equality; no second parent claimed",
+      "PR-level key(s) ARROW-13798, ARROW-14596 taken from the PR body, corroborated by merge commit e0668e2024a7; they link the PR but no commit",
+      "no CODEOWNERS at base 83dda5c31223",
+      "semantic ranker codet5p unavailable: disabled (bm25_only)",
+      "semantic ranker minilm unavailable: disabled (bm25_only)"
+    ]
+  },
+  {
+    "case": "AR-03",
+    "status": "ok",
+    "exit": 2,
+    "preflight": "passed",
+    "criteria_per_key": {
+      "ARROW-16018": 3
+    },
+    "candidates": 15,
+    "C1": "SATISFIED",
+    "C6": "SATISFIED",
+    "history": {
+      "ARROW-16018": {
+        "chain_resolved": true,
+        "changelog_complete": true,
+        "schema": 6,
+        "source": "jira_rest_cache",
+        "status": "rebuilt",
+        "text_edits": 1,
+        "timing_evidence": [
+          {
+            "event_id": "jira:ARROW-16018:history:20558237:description",
+            "inferred_interval": null,
+            "observed_notification_time": null,
+            "ordering_confidence": "source-recorded-event-time",
+            "time_bound": "source-recorded-event-time",
+            "verified_edit_time": "2022-03-24T10:48:19+00:00"
+          }
+        ],
+        "timing_policy": "notification-upper-bound-v1"
+      }
+    },
+    "C9": "NOT_APPLICABLE",
+    "C9_message": "No non-test code entities changed in this PR.",
+    "changed_functions": 3,
+    "missing_attribution": 0,
+    "missing_attribution_entities": [],
+    "all_rules": {
+      "C1": "SATISFIED",
+      "C2": "SATISFIED",
+      "C3": "INSUFFICIENT_EVIDENCE",
+      "C4": "INSUFFICIENT_EVIDENCE",
+      "C5": "NOT_APPLICABLE",
+      "C6": "SATISFIED",
+      "C7": "INSUFFICIENT_EVIDENCE",
+      "C8": "INSUFFICIENT_EVIDENCE",
+      "C9": "NOT_APPLICABLE"
+    },
+    "insufficient_reasons": {
+      "C3": "ARROW-16018: historical workflow categories and approval identity are unavailable",
+      "C4": "ARROW-16018: historical assignee transitions do not establish stable Jira account identities",
+      "C7": "Historical requirement labels are unavailable in the frozen case.",
+      "C8": "ARROW-16018: historical workflow categories and approval identity are unavailable"
+    },
+    "verdict": "UNKNOWN",
+    "bundle_hash": "dd6997a0219a6f448edde6731a10ff38970d8183374cac7e03230cc0154e1fb3",
+    "replay": true,
+    "notes": [
+      "2 review(s) have no recorded commit; they never count as approval of the head",
+      "ARROW-16018: 1 summary/description edit(s) up to the cutoff read from frozen evidence for C1/C6; no requirement version or lifecycle facts are stored",
+      "ARROW-16018: 3 criteria split from the verified cutoff snapshot (cutoff 2022-05-26T13:30:02+00:00, text sha256 37deff1d57ae); no requirement version was built and the Jira edit timeline is incomplete; semantic candidates for them are ranking suggestions, not proof of implementation; ranking for this key uses the cutoff-text criteria with BM25 only; the earlier note 'semantic ranking unavailable without a historical version identity' concerns requirement versions, which are not built",
+      "ARROW-16018: cutoff text and state are snapshots; lifecycle history is incomplete",
+      "ARROW-16018: semantic ranking unavailable without a historical version identity",
+      "Offline frozen evidence; status and membership depend on recorded sources.",
+      "PR-body squash corroboration v1: exact base parent, recorded PR closing number, and conflict-free three-way merge tree equality; no second parent claimed",
+      "no CODEOWNERS at base 5eaae545a468",
+      "semantic ranker codet5p unavailable: disabled (bm25_only)",
+      "semantic ranker minilm unavailable: disabled (bm25_only)"
+    ]
+  },
+  {
+    "case": "AR-04",
+    "status": "ok",
+    "exit": 2,
+    "preflight": "passed",
+    "criteria_per_key": {
+      "ARROW-15824": 2
+    },
+    "candidates": 10,
+    "C1": "SATISFIED",
+    "C6": "SATISFIED",
+    "history": {
+      "ARROW-15824": {
+        "chain_resolved": true,
+        "changelog_complete": true,
+        "schema": 6,
+        "source": "jira_rest_cache",
+        "status": "rebuilt",
+        "text_edits": 0,
+        "timing_evidence": [],
+        "timing_policy": "notification-upper-bound-v1"
+      }
+    },
+    "C9": "NOT_APPLICABLE",
+    "C9_message": "No non-test code entities changed in this PR.",
+    "changed_functions": 0,
+    "missing_attribution": 0,
+    "missing_attribution_entities": [],
+    "all_rules": {
+      "C1": "SATISFIED",
+      "C2": "SATISFIED",
+      "C3": "INSUFFICIENT_EVIDENCE",
+      "C4": "INSUFFICIENT_EVIDENCE",
+      "C5": "NOT_APPLICABLE",
+      "C6": "SATISFIED",
+      "C7": "INSUFFICIENT_EVIDENCE",
+      "C8": "INSUFFICIENT_EVIDENCE",
+      "C9": "NOT_APPLICABLE"
+    },
+    "insufficient_reasons": {
+      "C3": "ARROW-15824: historical workflow categories and approval identity are unavailable",
+      "C4": "ARROW-15824: historical assignee transitions do not establish stable Jira account identities",
+      "C7": "Historical requirement labels are unavailable in the frozen case.",
+      "C8": "ARROW-15824: historical workflow categories and approval identity are unavailable"
+    },
+    "verdict": "UNKNOWN",
+    "bundle_hash": "a0eadb328f5fb8a3cb5afa240abed66cc8cb8e3e5bbe03813b13737153b5cdfd",
+    "replay": true,
+    "notes": [
+      "2 review(s) have no recorded commit; they never count as approval of the head",
+      "ARROW-15824: 0 summary/description edit(s) up to the cutoff read from frozen evidence for C1/C6; no requirement version or lifecycle facts are stored",
+      "ARROW-15824: 2 criteria split from the verified cutoff snapshot (cutoff 2022-04-13T13:25:19+00:00, text sha256 e63c7b7b495b); no requirement version was built and the Jira edit timeline is incomplete; semantic candidates for them are ranking suggestions, not proof of implementation; ranking for this key uses the cutoff-text criteria with BM25 only; the earlier note 'semantic ranking unavailable without a historical version identity' concerns requirement versions, which are not built",
+      "ARROW-15824: cutoff text and state are snapshots; lifecycle history is incomplete",
+      "ARROW-15824: semantic ranking unavailable without a historical version identity",
+      "Offline frozen evidence; status and membership depend on recorded sources.",
+      "PR-body squash corroboration v1: exact base parent, recorded PR closing number, and conflict-free three-way merge tree equality; no second parent claimed",
+      "no CODEOWNERS at base ccaef092c297",
+      "semantic ranker codet5p unavailable: disabled (bm25_only)",
+      "semantic ranker minilm unavailable: disabled (bm25_only)"
+    ]
+  },
+  {
+    "case": "AR-05",
+    "status": "ok",
+    "exit": 2,
+    "preflight": "passed",
+    "criteria_per_key": {
+      "ARROW-16122": 3
+    },
+    "candidates": 15,
+    "C1": "VIOLATED",
+    "C6": "VIOLATED",
+    "history": {
+      "ARROW-16122": {
+        "chain_resolved": true,
+        "changelog_complete": true,
+        "schema": 6,
+        "source": "jira_rest_cache",
+        "status": "rebuilt",
+        "text_edits": 1,
+        "timing_evidence": [
+          {
+            "event_id": "jira:ARROW-16122:history:20625070:summary",
+            "inferred_interval": null,
+            "observed_notification_time": null,
+            "ordering_confidence": "source-recorded-event-time",
+            "time_bound": "source-recorded-event-time",
+            "verified_edit_time": "2022-04-21T07:48:40+00:00"
+          }
+        ],
+        "timing_policy": "notification-upper-bound-v1"
+      }
+    },
+    "C9": "VIOLATED",
+    "C9_message": "9 changed entity(ies) flagged by the advisory traceability heuristic: python.pyarrow.parquet.write_to_dataset (all 18 commit(s) had no work-item key\u2026), python.pyarrow.parquet.write_to_dataset (all 18 commit(s) had no work-item key\u2026), python.pyarrow.parquet.write_to_dataset (all 18 commit(s) had no work-item key\u2026) (+6 more)",
+    "changed_functions": 15,
+    "missing_attribution": 0,
+    "missing_attribution_entities": [],
+    "all_rules": {
+      "C1": "VIOLATED",
+      "C2": "SATISFIED",
+      "C3": "INSUFFICIENT_EVIDENCE",
+      "C4": "INSUFFICIENT_EVIDENCE",
+      "C5": "NOT_APPLICABLE",
+      "C6": "VIOLATED",
+      "C7": "INSUFFICIENT_EVIDENCE",
+      "C8": "INSUFFICIENT_EVIDENCE",
+      "C9": "VIOLATED"
+    },
+    "insufficient_reasons": {
+      "C3": "ARROW-16122: historical workflow categories and approval identity are unavailable",
+      "C4": "ARROW-16122: historical assignee transitions do not establish stable Jira account identities",
+      "C7": "Historical requirement labels are unavailable in the frozen case.",
+      "C8": "ARROW-16122: historical workflow categories and approval identity are unavailable"
+    },
+    "verdict": "REVIEW",
+    "bundle_hash": "f6a57721843bcf94235d94a2b978a2a094f65de87132248618233eedf84ec519",
+    "replay": true,
+    "notes": [
+      "21 review(s) have no recorded commit; they never count as approval of the head",
+      "ARROW-16122: 1 summary/description edit(s) up to the cutoff read from frozen evidence for C1/C6; no requirement version or lifecycle facts are stored",
+      "ARROW-16122: 3 criteria split from the verified cutoff snapshot (cutoff 2022-04-21T07:49:24+00:00, text sha256 51e518bc6b79); no requirement version was built and the Jira edit timeline is incomplete; semantic candidates for them are ranking suggestions, not proof of implementation; ranking for this key uses the cutoff-text criteria with BM25 only; the earlier note 'semantic ranking unavailable without a historical version identity' concerns requirement versions, which are not built",
+      "ARROW-16122: cutoff text and state are snapshots; lifecycle history is incomplete",
+      "ARROW-16122: semantic ranking unavailable without a historical version identity",
+      "Offline frozen evidence; status and membership depend on recorded sources.",
+      "PR-body squash corroboration v1: exact base parent, recorded PR closing number, and conflict-free three-way merge tree equality; no second parent claimed",
+      "no CODEOWNERS at base 4f08a9b6d0f1",
+      "semantic ranker codet5p unavailable: disabled (bm25_only)",
+      "semantic ranker minilm unavailable: disabled (bm25_only)"
+    ]
+  },
+  {
+    "case": "AR-06",
+    "status": "ok",
+    "exit": 2,
+    "preflight": "passed",
+    "criteria_per_key": {
+      "ARROW-16294": 5
+    },
+    "candidates": 25,
+    "C1": "SATISFIED",
+    "C6": "SATISFIED",
+    "history": {
+      "ARROW-16294": {
+        "chain_resolved": true,
+        "changelog_complete": true,
+        "schema": 6,
+        "source": "jira_rest_cache",
+        "status": "rebuilt",
+        "text_edits": 0,
+        "timing_evidence": [],
+        "timing_policy": "notification-upper-bound-v1"
+      }
+    },
+    "C9": "NOT_APPLICABLE",
+    "C9_message": "No non-test code entities changed in this PR.",
+    "changed_functions": 4,
+    "missing_attribution": 0,
+    "missing_attribution_entities": [],
+    "all_rules": {
+      "C1": "SATISFIED",
+      "C2": "SATISFIED",
+      "C3": "INSUFFICIENT_EVIDENCE",
+      "C4": "INSUFFICIENT_EVIDENCE",
+      "C5": "NOT_APPLICABLE",
+      "C6": "SATISFIED",
+      "C7": "INSUFFICIENT_EVIDENCE",
+      "C8": "INSUFFICIENT_EVIDENCE",
+      "C9": "NOT_APPLICABLE"
+    },
+    "insufficient_reasons": {
+      "C3": "ARROW-16294: historical workflow categories and approval identity are unavailable",
+      "C4": "ARROW-16294: historical assignee transitions do not establish stable Jira account identities",
+      "C7": "Historical requirement labels are unavailable in the frozen case.",
+      "C8": "ARROW-16294: historical workflow categories and approval identity are unavailable"
+    },
+    "verdict": "UNKNOWN",
+    "bundle_hash": "b6c117bae401872c4a74af3bce37a8341e50bdbac106983e718f8fe18aa648e9",
+    "replay": true,
+    "notes": [
+      "4 review(s) have no recorded commit; they never count as approval of the head",
+      "ARROW-16294: 0 summary/description edit(s) up to the cutoff read from frozen evidence for C1/C6; no requirement version or lifecycle facts are stored",
+      "ARROW-16294: 5 criteria split from the verified cutoff snapshot (cutoff 2022-04-27T21:03:24+00:00, text sha256 9047f8c96946); no requirement version was built and the Jira edit timeline is incomplete; semantic candidates for them are ranking suggestions, not proof of implementation; ranking for this key uses the cutoff-text criteria with BM25 only; the earlier note 'semantic ranking unavailable without a historical version identity' concerns requirement versions, which are not built",
+      "ARROW-16294: cutoff text and state are snapshots; lifecycle history is incomplete",
+      "ARROW-16294: semantic ranking unavailable without a historical version identity",
+      "Offline frozen evidence; status and membership depend on recorded sources.",
+      "PR-body squash corroboration v1: exact base parent, recorded PR closing number, and conflict-free three-way merge tree equality; no second parent claimed",
+      "no CODEOWNERS at base f03f090d0c9f",
+      "semantic ranker codet5p unavailable: disabled (bm25_only)",
+      "semantic ranker minilm unavailable: disabled (bm25_only)"
+    ]
+  },
+  {
+    "case": "AR-07",
+    "status": "ok",
+    "exit": 2,
+    "preflight": "passed",
+    "criteria_per_key": {
+      "ARROW-16468": 1
+    },
+    "candidates": 5,
+    "C1": "SATISFIED",
+    "C6": "SATISFIED",
+    "history": {
+      "ARROW-16468": {
+        "chain_resolved": true,
+        "changelog_complete": true,
+        "schema": 6,
+        "source": "jira_rest_cache",
+        "status": "rebuilt",
+        "text_edits": 0,
+        "timing_evidence": [],
+        "timing_policy": "notification-upper-bound-v1"
+      }
+    },
+    "C9": "NOT_APPLICABLE",
+    "C9_message": "No non-test code entities changed in this PR.",
+    "changed_functions": 1,
+    "missing_attribution": 0,
+    "missing_attribution_entities": [],
+    "all_rules": {
+      "C1": "SATISFIED",
+      "C2": "SATISFIED",
+      "C3": "INSUFFICIENT_EVIDENCE",
+      "C4": "INSUFFICIENT_EVIDENCE",
+      "C5": "NOT_APPLICABLE",
+      "C6": "SATISFIED",
+      "C7": "INSUFFICIENT_EVIDENCE",
+      "C8": "INSUFFICIENT_EVIDENCE",
+      "C9": "NOT_APPLICABLE"
+    },
+    "insufficient_reasons": {
+      "C3": "ARROW-16468: historical workflow categories and approval identity are unavailable",
+      "C4": "ARROW-16468: historical assignee transitions do not establish stable Jira account identities",
+      "C7": "Historical requirement labels are unavailable in the frozen case.",
+      "C8": "ARROW-16468: historical workflow categories and approval identity are unavailable"
+    },
+    "verdict": "UNKNOWN",
+    "bundle_hash": "0157be128da9e5fe07c8a05896857176aa4b45d49201522ad353a22dd1269d40",
+    "replay": true,
+    "notes": [
+      "ARROW-16468: 0 summary/description edit(s) up to the cutoff read from frozen evidence for C1/C6; no requirement version or lifecycle facts are stored",
+      "ARROW-16468: 1 criteria split from the verified cutoff snapshot (cutoff 2022-05-12T10:01:41+00:00, text sha256 833af89eea1a); no requirement version was built and the Jira edit timeline is incomplete; semantic candidates for them are ranking suggestions, not proof of implementation; ranking for this key uses the cutoff-text criteria with BM25 only; the earlier note 'semantic ranking unavailable without a historical version identity' concerns requirement versions, which are not built",
+      "ARROW-16468: cutoff text and state are snapshots; lifecycle history is incomplete",
+      "ARROW-16468: semantic ranking unavailable without a historical version identity",
+      "Offline frozen evidence; status and membership depend on recorded sources.",
+      "PR-body squash corroboration v1: exact base parent, recorded PR closing number, and conflict-free three-way merge tree equality; no second parent claimed",
+      "no CODEOWNERS at base 8411fedeb851",
+      "semantic ranker codet5p unavailable: disabled (bm25_only)",
+      "semantic ranker minilm unavailable: disabled (bm25_only)"
+    ]
+  },
+  {
+    "case": "AR-08",
+    "status": "ok",
+    "exit": 2,
+    "preflight": "passed",
+    "criteria_per_key": {
+      "ARROW-16302": 2
+    },
+    "candidates": 10,
+    "C1": "SATISFIED",
+    "C6": "SATISFIED",
+    "history": {
+      "ARROW-16302": {
+        "chain_resolved": true,
+        "changelog_complete": true,
+        "schema": 6,
+        "source": "jira_rest_cache",
+        "status": "rebuilt",
+        "text_edits": 2,
+        "timing_evidence": [
+          {
+            "event_id": "jira:ARROW-16302:history:20632143:description",
+            "inferred_interval": null,
+            "observed_notification_time": null,
+            "ordering_confidence": "source-recorded-event-time",
+            "time_bound": "source-recorded-event-time",
+            "verified_edit_time": "2022-04-24T22:59:56+00:00"
+          },
+          {
+            "event_id": "jira:ARROW-16302:history:20632145:summary",
+            "inferred_interval": null,
+            "observed_notification_time": null,
+            "ordering_confidence": "source-recorded-event-time",
+            "time_bound": "source-recorded-event-time",
+            "verified_edit_time": "2022-04-24T23:01:46+00:00"
+          }
+        ],
+        "timing_policy": "notification-upper-bound-v1"
+      }
+    },
+    "C9": "VIOLATED",
+    "C9_message": "1 changed entity(ies) flagged by the advisory traceability heuristic: python.pyarrow.dataset.partitioning (all 1 commit(s) had no work-item key\u2026)",
+    "changed_functions": 7,
+    "missing_attribution": 0,
+    "missing_attribution_entities": [],
+    "all_rules": {
+      "C1": "SATISFIED",
+      "C2": "SATISFIED",
+      "C3": "INSUFFICIENT_EVIDENCE",
+      "C4": "INSUFFICIENT_EVIDENCE",
+      "C5": "NOT_APPLICABLE",
+      "C6": "SATISFIED",
+      "C7": "INSUFFICIENT_EVIDENCE",
+      "C8": "INSUFFICIENT_EVIDENCE",
+      "C9": "VIOLATED"
+    },
+    "insufficient_reasons": {
+      "C3": "ARROW-16302: historical workflow categories and approval identity are unavailable",
+      "C4": "ARROW-16302: historical assignee transitions do not establish stable Jira account identities",
+      "C7": "Historical requirement labels are unavailable in the frozen case.",
+      "C8": "ARROW-16302: historical workflow categories and approval identity are unavailable"
+    },
+    "verdict": "REVIEW",
+    "bundle_hash": "6757dad7dca7f0333632a3f6ce03ef607b5f924ab57031677685d012f82f3f67",
+    "replay": true,
+    "notes": [
+      "24 review(s) have no recorded commit; they never count as approval of the head",
+      "ARROW-16302: 2 criteria split from the verified cutoff snapshot (cutoff 2022-05-27T00:08:08+00:00, text sha256 9bbafdbb3a2a); no requirement version was built and the Jira edit timeline is incomplete; semantic candidates for them are ranking suggestions, not proof of implementation; ranking for this key uses the cutoff-text criteria with BM25 only; the earlier note 'semantic ranking unavailable without a historical version identity' concerns requirement versions, which are not built",
+      "ARROW-16302: 2 summary/description edit(s) up to the cutoff read from frozen evidence for C1/C6; no requirement version or lifecycle facts are stored",
+      "ARROW-16302: cutoff text and state are snapshots; lifecycle history is incomplete",
+      "ARROW-16302: semantic ranking unavailable without a historical version identity",
+      "Offline frozen evidence; status and membership depend on recorded sources.",
+      "PR-body squash corroboration v1: exact base parent, recorded PR closing number, and conflict-free three-way merge tree equality; no second parent claimed",
+      "no CODEOWNERS at base f3e09b9b6e4a",
+      "semantic ranker codet5p unavailable: disabled (bm25_only)",
+      "semantic ranker minilm unavailable: disabled (bm25_only)"
+    ]
+  },
+  {
+    "case": "AR-R01",
+    "status": "ok",
+    "exit": 2,
+    "preflight": "passed",
+    "criteria_per_key": {
+      "ARROW-15779": 3
+    },
+    "candidates": 15,
+    "C1": "SATISFIED",
+    "C6": "SATISFIED",
+    "history": {
+      "ARROW-15779": {
+        "chain_resolved": true,
+        "changelog_complete": true,
+        "schema": 6,
+        "source": "jira_rest_cache",
+        "status": "rebuilt",
+        "text_edits": 0,
+        "timing_evidence": [],
+        "timing_policy": "notification-upper-bound-v1"
+      }
+    },
+    "C9": "VIOLATED",
+    "C9_message": "6 changed entity(ies) flagged by the advisory traceability heuristic: python.setup.build_ext (all 3 commit(s) had no work-item key\u2026), python.setup.build_ext.initialize_options (all 2 commit(s) had no work-item key\u2026), python.setup.build_ext (all 3 commit(s) had no work-item key\u2026) (+3 more)",
+    "changed_functions": 8,
+    "missing_attribution": 0,
+    "missing_attribution_entities": [],
+    "all_rules": {
+      "C1": "SATISFIED",
+      "C2": "VIOLATED",
+      "C3": "INSUFFICIENT_EVIDENCE",
+      "C4": "INSUFFICIENT_EVIDENCE",
+      "C5": "NOT_APPLICABLE",
+      "C6": "SATISFIED",
+      "C7": "INSUFFICIENT_EVIDENCE",
+      "C8": "INSUFFICIENT_EVIDENCE",
+      "C9": "VIOLATED"
+    },
+    "insufficient_reasons": {
+      "C3": "ARROW-15779: historical workflow categories and approval identity are unavailable",
+      "C4": "ARROW-15779: historical assignee transitions do not establish stable Jira account identities",
+      "C7": "Historical requirement labels are unavailable in the frozen case.",
+      "C8": "ARROW-15779: historical workflow categories and approval identity are unavailable"
+    },
+    "verdict": "REVIEW",
+    "bundle_hash": "542fddd57c08b8d6a548e69e5dec373dc4d0488bdba36e2106f22fadb52efb26",
+    "replay": true,
+    "notes": [
+      "132 review(s) have no recorded commit; they never count as approval of the head",
+      "ARROW-15779: 0 summary/description edit(s) up to the cutoff read from frozen evidence for C1/C6; no requirement version or lifecycle facts are stored",
+      "ARROW-15779: 3 criteria split from the verified cutoff snapshot (cutoff 2022-05-20T23:50:01+00:00, text sha256 51d579068ffe); no requirement version was built and the Jira edit timeline is incomplete; semantic candidates for them are ranking suggestions, not proof of implementation; ranking for this key uses the cutoff-text criteria with BM25 only; the earlier note 'semantic ranking unavailable without a historical version identity' concerns requirement versions, which are not built",
+      "ARROW-15779: cutoff text and state are snapshots; lifecycle history is incomplete",
+      "ARROW-15779: semantic ranking unavailable without a historical version identity",
+      "Offline frozen evidence; status and membership depend on recorded sources.",
+      "PR-body squash corroboration v1: exact base parent, recorded PR closing number, and conflict-free three-way merge tree equality; no second parent claimed",
+      "no CODEOWNERS at base cc2265a35871",
+      "semantic ranker codet5p unavailable: disabled (bm25_only)",
+      "semantic ranker minilm unavailable: disabled (bm25_only)"
+    ]
+  },
+  {
+    "case": "SP-01",
+    "status": "ok",
+    "exit": 2,
+    "preflight": "passed",
+    "criteria_per_key": {
+      "SPARK-39314": 1
+    },
+    "candidates": 5,
+    "C1": "VIOLATED",
+    "C6": "SATISFIED",
+    "history": {
+      "SPARK-39314": {
+        "chain_resolved": true,
+        "changelog_complete": true,
+        "schema": 6,
+        "source": "jira_rest_cache",
+        "status": "rebuilt",
+        "text_edits": 1,
+        "timing_evidence": [
+          {
+            "event_id": "jira:SPARK-39314:history:20703642:summary",
+            "inferred_interval": null,
+            "observed_notification_time": null,
+            "ordering_confidence": "source-recorded-event-time",
+            "time_bound": "source-recorded-event-time",
+            "verified_edit_time": "2022-05-28T09:33:17+00:00"
+          }
+        ],
+        "timing_policy": "notification-upper-bound-v1"
+      }
+    },
+    "C9": "VIOLATED",
+    "C9_message": "2 changed entity(ies) flagged by the advisory traceability heuristic: python.pyspark.pandas.namespace.concat (all 1 commit(s) had no work-item key\u2026), python.pyspark.pandas.namespace.concat (all 1 commit(s) had no work-item key\u2026)",
+    "changed_functions": 11,
+    "missing_attribution": 0,
+    "missing_attribution_entities": [],
+    "all_rules": {
+      "C1": "VIOLATED",
+      "C2": "SATISFIED",
+      "C3": "INSUFFICIENT_EVIDENCE",
+      "C4": "INSUFFICIENT_EVIDENCE",
+      "C5": "NOT_APPLICABLE",
+      "C6": "SATISFIED",
+      "C7": "INSUFFICIENT_EVIDENCE",
+      "C8": "INSUFFICIENT_EVIDENCE",
+      "C9": "VIOLATED"
+    },
+    "insufficient_reasons": {
+      "C3": "SPARK-39314: historical workflow categories and approval identity are unavailable",
+      "C4": "SPARK-39314: historical assignee transitions do not establish stable Jira account identities",
+      "C7": "Historical requirement labels are unavailable in the frozen case.",
+      "C8": "SPARK-39314: historical workflow categories and approval identity are unavailable"
+    },
+    "verdict": "REVIEW",
+    "bundle_hash": "f5f879d908e6528bfa5d82a6123ce127df5985d630abc2f7e044c536cf0a7931",
+    "replay": true,
+    "notes": [
+      "Offline frozen evidence; status and membership depend on recorded sources.",
+      "PR-body squash corroboration v1: exact base parent, recorded PR closing number, and conflict-free three-way merge tree equality; no second parent claimed",
+      "SPARK-39314: 1 criteria split from the verified cutoff snapshot (cutoff 2022-06-02T03:36:43+00:00, text sha256 d2c4ebea4d7f); no requirement version was built and the Jira edit timeline is incomplete; semantic candidates for them are ranking suggestions, not proof of implementation; ranking for this key uses the cutoff-text criteria with BM25 only; the earlier note 'semantic ranking unavailable without a historical version identity' concerns requirement versions, which are not built",
+      "SPARK-39314: 1 summary/description edit(s) up to the cutoff read from frozen evidence for C1/C6; no requirement version or lifecycle facts are stored",
+      "SPARK-39314: cutoff text and state are snapshots; lifecycle history is incomplete",
+      "SPARK-39314: semantic ranking unavailable without a historical version identity",
+      "no CODEOWNERS at base 1d4ab7c7ded0",
+      "semantic ranker codet5p unavailable: disabled (bm25_only)",
+      "semantic ranker minilm unavailable: disabled (bm25_only)"
+    ]
+  },
+  {
+    "case": "SP-02",
+    "status": "ok",
+    "exit": 2,
+    "preflight": "passed",
+    "criteria_per_key": {
+      "SPARK-39443": 1
+    },
+    "candidates": 5,
+    "C1": "SATISFIED",
+    "C6": "SATISFIED",
+    "history": {
+      "SPARK-39443": {
+        "chain_resolved": true,
+        "changelog_complete": true,
+        "schema": 6,
+        "source": "jira_rest_cache",
+        "status": "rebuilt",
+        "text_edits": 0,
+        "timing_evidence": [],
+        "timing_policy": "notification-upper-bound-v1"
+      }
+    },
+    "C9": "VIOLATED",
+    "C9_message": "2 changed entity(ies) flagged by the advisory traceability heuristic: python.pyspark.sql.functions.first (all 2 commit(s) had no work-item key\u2026), python.pyspark.sql.functions.col (all 1 commit(s) had no work-item key\u2026)",
+    "changed_functions": 2,
+    "missing_attribution": 0,
+    "missing_attribution_entities": [],
+    "all_rules": {
+      "C1": "SATISFIED",
+      "C2": "SATISFIED",
+      "C3": "INSUFFICIENT_EVIDENCE",
+      "C4": "INSUFFICIENT_EVIDENCE",
+      "C5": "NOT_APPLICABLE",
+      "C6": "SATISFIED",
+      "C7": "INSUFFICIENT_EVIDENCE",
+      "C8": "INSUFFICIENT_EVIDENCE",
+      "C9": "VIOLATED"
+    },
+    "insufficient_reasons": {
+      "C3": "SPARK-39443: historical workflow categories and approval identity are unavailable",
+      "C4": "SPARK-39443: historical assignee transitions do not establish stable Jira account identities",
+      "C7": "Historical requirement labels are unavailable in the frozen case.",
+      "C8": "SPARK-39443: historical workflow categories and approval identity are unavailable"
+    },
+    "verdict": "REVIEW",
+    "bundle_hash": "521698a0cb33563ea72e00927ffe786578e6fb9403c9fb5a4d9d2200cceeb229",
+    "replay": true,
+    "notes": [
+      "Offline frozen evidence; status and membership depend on recorded sources.",
+      "PR-body squash corroboration v1: exact base parent, recorded PR closing number, and conflict-free three-way merge tree equality; no second parent claimed",
+      "SPARK-39443: 0 summary/description edit(s) up to the cutoff read from frozen evidence for C1/C6; no requirement version or lifecycle facts are stored",
+      "SPARK-39443: 1 criteria split from the verified cutoff snapshot (cutoff 2022-06-13T00:04:05+00:00, text sha256 01f2ab43b063); no requirement version was built and the Jira edit timeline is incomplete; semantic candidates for them are ranking suggestions, not proof of implementation; ranking for this key uses the cutoff-text criteria with BM25 only; the earlier note 'semantic ranking unavailable without a historical version identity' concerns requirement versions, which are not built",
+      "SPARK-39443: cutoff text and state are snapshots; lifecycle history is incomplete",
+      "SPARK-39443: semantic ranking unavailable without a historical version identity",
+      "no CODEOWNERS at base a6c724ed816b",
+      "semantic ranker codet5p unavailable: disabled (bm25_only)",
+      "semantic ranker minilm unavailable: disabled (bm25_only)"
+    ]
+  },
+  {
+    "case": "SP-03",
+    "status": "ok",
+    "exit": 2,
+    "preflight": "passed",
+    "criteria_per_key": {},
+    "candidates": 0,
+    "C1": "INSUFFICIENT_EVIDENCE",
+    "C6": "INSUFFICIENT_EVIDENCE",
+    "history": {},
+    "C9": "VIOLATED",
+    "C9_message": "1 changed entity(ies) flagged by the advisory traceability heuristic: python.pyspark.pandas.namespace.read_csv (all 4 commit(s) had no work-item key\u2026)",
+    "changed_functions": 1,
+    "missing_attribution": 0,
+    "missing_attribution_entities": [],
+    "all_rules": {
+      "C1": "INSUFFICIENT_EVIDENCE",
+      "C2": "SATISFIED",
+      "C3": "INSUFFICIENT_EVIDENCE",
+      "C4": "INSUFFICIENT_EVIDENCE",
+      "C5": "NOT_APPLICABLE",
+      "C6": "INSUFFICIENT_EVIDENCE",
+      "C7": "NOT_APPLICABLE",
+      "C8": "INSUFFICIENT_EVIDENCE",
+      "C9": "VIOLATED"
+    },
+    "insufficient_reasons": {
+      "C1": "no work item: no Jira key in the branch, PR or commits",
+      "C3": "no work item: no Jira key in the branch, PR or commits",
+      "C4": "no work item: no Jira key in the branch, PR or commits",
+      "C6": "no work item: no Jira key in the branch, PR or commits",
+      "C8": "no work item: no Jira key in the branch, PR or commits"
+    },
+    "verdict": "REVIEW",
+    "bundle_hash": "665e19fd7dc3df49b805292b49e7978fd4d7b5962d016c71b9b01c07cd1be645",
+    "replay": true,
+    "notes": [
+      "Offline frozen evidence; status and membership depend on recorded sources.",
+      "PR-body squash corroboration v1: exact base parent, recorded PR closing number, and conflict-free three-way merge tree equality; no second parent claimed",
+      "no CODEOWNERS at base 9612db3fc9c3",
+      "no work-item key found in the branch, PR title, PR body or commits",
+      "semantic ranker codet5p unavailable: disabled (bm25_only)",
+      "semantic ranker minilm unavailable: disabled (bm25_only)"
+    ]
+  },
+  {
+    "case": "SP-04",
+    "status": "ok",
+    "exit": 2,
+    "preflight": "passed",
+    "criteria_per_key": {},
+    "candidates": 0,
+    "C1": "INSUFFICIENT_EVIDENCE",
+    "C6": "INSUFFICIENT_EVIDENCE",
+    "history": {},
+    "C9": "VIOLATED",
+    "C9_message": "5 changed entity(ies) flagged by the advisory traceability heuristic: python.pyspark.pandas.generic.Frame.bool (all 1 commit(s) had no work-item key\u2026), python.pyspark.pandas.generic.Frame.to_json (all 1 commit(s) had no work-item key\u2026), python.pyspark.pandas.indexes.base.Index.get_level_values (all 1 commit(s) had no work-item key\u2026) (+2 more)",
+    "changed_functions": 5,
+    "missing_attribution": 0,
+    "missing_attribution_entities": [],
+    "all_rules": {
+      "C1": "INSUFFICIENT_EVIDENCE",
+      "C2": "SATISFIED",
+      "C3": "INSUFFICIENT_EVIDENCE",
+      "C4": "INSUFFICIENT_EVIDENCE",
+      "C5": "NOT_APPLICABLE",
+      "C6": "INSUFFICIENT_EVIDENCE",
+      "C7": "NOT_APPLICABLE",
+      "C8": "INSUFFICIENT_EVIDENCE",
+      "C9": "VIOLATED"
+    },
+    "insufficient_reasons": {
+      "C1": "no work item: no Jira key in the branch, PR or commits",
+      "C3": "no work item: no Jira key in the branch, PR or commits",
+      "C4": "no work item: no Jira key in the branch, PR or commits",
+      "C6": "no work item: no Jira key in the branch, PR or commits",
+      "C8": "no work item: no Jira key in the branch, PR or commits"
+    },
+    "verdict": "REVIEW",
+    "bundle_hash": "e8c2c38e118a8749fec19f300bcdc4a510f7f410585714f9de7c40fcde7c4f43",
+    "replay": true,
+    "notes": [
+      "Offline frozen evidence; status and membership depend on recorded sources.",
+      "PR-body squash corroboration v1: exact base parent, recorded PR closing number, and conflict-free three-way merge tree equality; no second parent claimed",
+      "no CODEOWNERS at base c98725a2b957",
+      "no work-item key found in the branch, PR title, PR body or commits",
+      "semantic ranker codet5p unavailable: disabled (bm25_only)",
+      "semantic ranker minilm unavailable: disabled (bm25_only)"
+    ]
+  },
+  {
+    "case": "SP-05",
+    "status": "ok",
+    "exit": 2,
+    "preflight": "passed",
+    "criteria_per_key": {
+      "SPARK-38854": 1
+    },
+    "candidates": 5,
+    "C1": "SATISFIED",
+    "C6": "SATISFIED",
+    "history": {
+      "SPARK-38854": {
+        "chain_resolved": true,
+        "changelog_complete": true,
+        "schema": 6,
+        "source": "jira_rest_cache",
+        "status": "rebuilt",
+        "text_edits": 1,
+        "timing_evidence": [
+          {
+            "event_id": "jira:SPARK-38854:history:20600871:description",
+            "inferred_interval": null,
+            "observed_notification_time": null,
+            "ordering_confidence": "source-recorded-event-time",
+            "time_bound": "source-recorded-event-time",
+            "verified_edit_time": "2022-04-11T07:39:44+00:00"
+          }
+        ],
+        "timing_policy": "notification-upper-bound-v1"
+      }
+    },
+    "C9": "NOT_APPLICABLE",
+    "C9_message": "No non-test code entities changed in this PR.",
+    "changed_functions": 1,
+    "missing_attribution": 0,
+    "missing_attribution_entities": [],
+    "all_rules": {
+      "C1": "SATISFIED",
+      "C2": "SATISFIED",
+      "C3": "INSUFFICIENT_EVIDENCE",
+      "C4": "INSUFFICIENT_EVIDENCE",
+      "C5": "NOT_APPLICABLE",
+      "C6": "SATISFIED",
+      "C7": "INSUFFICIENT_EVIDENCE",
+      "C8": "INSUFFICIENT_EVIDENCE",
+      "C9": "NOT_APPLICABLE"
+    },
+    "insufficient_reasons": {
+      "C3": "SPARK-38854: historical workflow categories and approval identity are unavailable",
+      "C4": "SPARK-38854: historical assignee transitions do not establish stable Jira account identities",
+      "C7": "Historical requirement labels are unavailable in the frozen case.",
+      "C8": "SPARK-38854: historical workflow categories and approval identity are unavailable"
+    },
+    "verdict": "UNKNOWN",
+    "bundle_hash": "29e5535b362b889303474c39c6b08b1e0cf4b4c1630397b548c0d6b03bb0f9d9",
+    "replay": true,
+    "notes": [
+      "Offline frozen evidence; status and membership depend on recorded sources.",
+      "PR-body squash corroboration v1: exact base parent, recorded PR closing number, and conflict-free three-way merge tree equality; no second parent claimed",
+      "SPARK-38854: 1 criteria split from the verified cutoff snapshot (cutoff 2022-04-12T11:41:11+00:00, text sha256 38665cfc180c); no requirement version was built and the Jira edit timeline is incomplete; semantic candidates for them are ranking suggestions, not proof of implementation; ranking for this key uses the cutoff-text criteria with BM25 only; the earlier note 'semantic ranking unavailable without a historical version identity' concerns requirement versions, which are not built",
+      "SPARK-38854: 1 summary/description edit(s) up to the cutoff read from frozen evidence for C1/C6; no requirement version or lifecycle facts are stored",
+      "SPARK-38854: cutoff text and state are snapshots; lifecycle history is incomplete",
+      "SPARK-38854: semantic ranking unavailable without a historical version identity",
+      "no CODEOWNERS at base 01b557d3121c",
+      "semantic ranker codet5p unavailable: disabled (bm25_only)",
+      "semantic ranker minilm unavailable: disabled (bm25_only)"
+    ]
+  },
+  {
+    "case": "SP-06",
+    "status": "ok",
+    "exit": 2,
+    "preflight": "passed",
+    "criteria_per_key": {
+      "SPARK-37405": 1
+    },
+    "candidates": 5,
+    "C1": "SATISFIED",
+    "C6": "SATISFIED",
+    "history": {
+      "SPARK-37405": {
+        "chain_resolved": true,
+        "changelog_complete": true,
+        "schema": 6,
+        "source": "jira_rest_cache",
+        "status": "rebuilt",
+        "text_edits": 0,
+        "timing_evidence": [],
+        "timing_policy": "notification-upper-bound-v1"
+      }
+    },
+    "C9": "VIOLATED",
+    "C9_message": "635 changed entity(ies) flagged by the advisory traceability heuristic: python.pyspark.ml.feature._CountVectorizerParams.getBinary (all 1 commit(s) had no work-item key\u2026), python.pyspark.ml.feature.CountVectorizer (all 2 commit(s) had no work-item key\u2026), python.pyspark.ml.feature.CountVectorizer (all 2 commit(s) had no work-item key\u2026) (+632 more)",
+    "changed_functions": 635,
+    "missing_attribution": 0,
+    "missing_attribution_entities": [],
+    "all_rules": {
+      "C1": "SATISFIED",
+      "C2": "SATISFIED",
+      "C3": "INSUFFICIENT_EVIDENCE",
+      "C4": "INSUFFICIENT_EVIDENCE",
+      "C5": "NOT_APPLICABLE",
+      "C6": "SATISFIED",
+      "C7": "INSUFFICIENT_EVIDENCE",
+      "C8": "INSUFFICIENT_EVIDENCE",
+      "C9": "VIOLATED"
+    },
+    "insufficient_reasons": {
+      "C3": "SPARK-37405: historical workflow categories and approval identity are unavailable",
+      "C4": "SPARK-37405: historical assignee transitions do not establish stable Jira account identities",
+      "C7": "Historical requirement labels are unavailable in the frozen case.",
+      "C8": "SPARK-37405: historical workflow categories and approval identity are unavailable"
+    },
+    "verdict": "REVIEW",
+    "bundle_hash": "8fb30d9973a00bc29ad31751efbebfb65dd21dc0e6fa0c0fb573a84945138003",
+    "replay": true,
+    "notes": [
+      "Offline frozen evidence; status and membership depend on recorded sources.",
+      "PR-body squash corroboration v1: exact base parent, recorded PR closing number, and conflict-free three-way merge tree equality; no second parent claimed",
+      "SPARK-37405: 0 summary/description edit(s) up to the cutoff read from frozen evidence for C1/C6; no requirement version or lifecycle facts are stored",
+      "SPARK-37405: 1 criteria split from the verified cutoff snapshot (cutoff 2022-04-14T19:11:32+00:00, text sha256 82609b621532); no requirement version was built and the Jira edit timeline is incomplete; semantic candidates for them are ranking suggestions, not proof of implementation; ranking for this key uses the cutoff-text criteria with BM25 only; the earlier note 'semantic ranking unavailable without a historical version identity' concerns requirement versions, which are not built",
+      "SPARK-37405: cutoff text and state are snapshots; lifecycle history is incomplete",
+      "SPARK-37405: semantic ranking unavailable without a historical version identity",
+      "no CODEOWNERS at base 885f4733c413",
+      "semantic ranker codet5p unavailable: disabled (bm25_only)",
+      "semantic ranker minilm unavailable: disabled (bm25_only)"
+    ]
+  },
+  {
+    "case": "SP-07",
+    "status": "ok",
+    "exit": 2,
+    "preflight": "passed",
+    "criteria_per_key": {
+      "SPARK-39029": 1
+    },
+    "candidates": 5,
+    "C1": "SATISFIED",
+    "C6": "SATISFIED",
+    "history": {
+      "SPARK-39029": {
+        "chain_resolved": true,
+        "changelog_complete": true,
+        "schema": 6,
+        "source": "jira_rest_cache",
+        "status": "rebuilt",
+        "text_edits": 0,
+        "timing_evidence": [],
+        "timing_policy": "notification-upper-bound-v1"
+      }
+    },
+    "C9": "NOT_APPLICABLE",
+    "C9_message": "No non-test code entities changed in this PR.",
+    "changed_functions": 2,
+    "missing_attribution": 0,
+    "missing_attribution_entities": [],
+    "all_rules": {
+      "C1": "SATISFIED",
+      "C2": "SATISFIED",
+      "C3": "INSUFFICIENT_EVIDENCE",
+      "C4": "INSUFFICIENT_EVIDENCE",
+      "C5": "NOT_APPLICABLE",
+      "C6": "SATISFIED",
+      "C7": "INSUFFICIENT_EVIDENCE",
+      "C8": "INSUFFICIENT_EVIDENCE",
+      "C9": "NOT_APPLICABLE"
+    },
+    "insufficient_reasons": {
+      "C3": "SPARK-39029: historical workflow categories and approval identity are unavailable",
+      "C4": "SPARK-39029: historical assignee transitions do not establish stable Jira account identities",
+      "C7": "Historical requirement labels are unavailable in the frozen case.",
+      "C8": "SPARK-39029: historical workflow categories and approval identity are unavailable"
+    },
+    "verdict": "UNKNOWN",
+    "bundle_hash": "86504b0cd2d8060034373674ea05941b77f4353959686c15538f487c055a237b",
+    "replay": true,
+    "notes": [
+      "4 review(s) have no recorded commit; they never count as approval of the head",
+      "Offline frozen evidence; status and membership depend on recorded sources.",
+      "PR-body squash corroboration v1: exact base parent, recorded PR closing number, and conflict-free three-way merge tree equality; no second parent claimed",
+      "SPARK-39029: 0 summary/description edit(s) up to the cutoff read from frozen evidence for C1/C6; no requirement version or lifecycle facts are stored",
+      "SPARK-39029: 1 criteria split from the verified cutoff snapshot (cutoff 2022-05-04T00:14:43+00:00, text sha256 1522cb2ba4f0); no requirement version was built and the Jira edit timeline is incomplete; semantic candidates for them are ranking suggestions, not proof of implementation; ranking for this key uses the cutoff-text criteria with BM25 only; the earlier note 'semantic ranking unavailable without a historical version identity' concerns requirement versions, which are not built",
+      "SPARK-39029: cutoff text and state are snapshots; lifecycle history is incomplete",
+      "SPARK-39029: semantic ranking unavailable without a historical version identity",
+      "no CODEOWNERS at base a1ac5c57c7b7",
+      "semantic ranker codet5p unavailable: disabled (bm25_only)",
+      "semantic ranker minilm unavailable: disabled (bm25_only)"
+    ]
+  },
+  {
+    "case": "SP-08",
+    "status": "ok",
+    "exit": 2,
+    "preflight": "passed",
+    "criteria_per_key": {
+      "SPARK-39456": 4
+    },
+    "candidates": 20,
+    "C1": "SATISFIED",
+    "C6": "SATISFIED",
+    "history": {
+      "SPARK-39456": {
+        "chain_resolved": true,
+        "changelog_complete": true,
+        "schema": 6,
+        "source": "jira_rest_cache",
+        "status": "rebuilt",
+        "text_edits": 2,
+        "timing_evidence": [
+          {
+            "event_id": "jira:SPARK-39456:history:20732712:summary",
+            "inferred_interval": null,
+            "observed_notification_time": null,
+            "ordering_confidence": "source-recorded-event-time",
+            "time_bound": "source-recorded-event-time",
+            "verified_edit_time": "2022-06-13T15:19:47+00:00"
+          },
+          {
+            "event_id": "jira:SPARK-39456:history:20732883:summary",
+            "inferred_interval": null,
+            "observed_notification_time": null,
+            "ordering_confidence": "source-recorded-event-time",
+            "time_bound": "source-recorded-event-time",
+            "verified_edit_time": "2022-06-13T15:57:28+00:00"
+          }
+        ],
+        "timing_policy": "notification-upper-bound-v1"
+      }
+    },
+    "C9": "VIOLATED",
+    "C9_message": "2 changed entity(ies) flagged by the advisory traceability heuristic: python.pyspark.pandas.supported_api_gen._create_supported_by_module (entity not in top-5 semantic candidates \u2026), python.pyspark.pandas.supported_api_gen._create_supported_by_module (entity not in top-5 semantic candidates \u2026)",
+    "changed_functions": 2,
+    "missing_attribution": 0,
+    "missing_attribution_entities": [],
+    "all_rules": {
+      "C1": "SATISFIED",
+      "C2": "SATISFIED",
+      "C3": "INSUFFICIENT_EVIDENCE",
+      "C4": "INSUFFICIENT_EVIDENCE",
+      "C5": "NOT_APPLICABLE",
+      "C6": "SATISFIED",
+      "C7": "INSUFFICIENT_EVIDENCE",
+      "C8": "INSUFFICIENT_EVIDENCE",
+      "C9": "VIOLATED"
+    },
+    "insufficient_reasons": {
+      "C3": "SPARK-39456: historical workflow categories and approval identity are unavailable",
+      "C4": "SPARK-39456: historical assignee transitions do not establish stable Jira account identities",
+      "C7": "Historical requirement labels are unavailable in the frozen case.",
+      "C8": "SPARK-39456: historical workflow categories and approval identity are unavailable"
+    },
+    "verdict": "REVIEW",
+    "bundle_hash": "f79cd340c1e9a98dc9d74b718acb8fb6feb9a052c1d30e8a690d5edc3ad8f8e7",
+    "replay": true,
+    "notes": [
+      "Offline frozen evidence; status and membership depend on recorded sources.",
+      "PR-body squash corroboration v1: exact base parent, recorded PR closing number, and conflict-free three-way merge tree equality; no second parent claimed",
+      "SPARK-39456: 2 summary/description edit(s) up to the cutoff read from frozen evidence for C1/C6; no requirement version or lifecycle facts are stored",
+      "SPARK-39456: 4 criteria split from the verified cutoff snapshot (cutoff 2022-06-18T00:30:55+00:00, text sha256 b155baf64e28); no requirement version was built and the Jira edit timeline is incomplete; semantic candidates for them are ranking suggestions, not proof of implementation; ranking for this key uses the cutoff-text criteria with BM25 only; the earlier note 'semantic ranking unavailable without a historical version identity' concerns requirement versions, which are not built",
+      "SPARK-39456: cutoff text and state are snapshots; lifecycle history is incomplete",
+      "SPARK-39456: semantic ranking unavailable without a historical version identity",
+      "no CODEOWNERS at base c4d5390dd032",
+      "semantic ranker codet5p unavailable: disabled (bm25_only)",
+      "semantic ranker minilm unavailable: disabled (bm25_only)"
+    ]
+  }
+]

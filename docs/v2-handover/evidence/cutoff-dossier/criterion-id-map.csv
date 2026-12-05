@@ -1,0 +1,20 @@
+case,old_id,new_id,action,source_line_start,source_line_end,old_text_sha256
+AF-03,AIRFLOW-5744:v1:ac1,AIRFLOW-5744:v1:ac1,retained active criterion,7,9,08d7548d733621d5af0644babddd04908a19a1dd6cdf48fca59052c944e695d8
+AF-03,AIRFLOW-5744:v1:ac2,AIRFLOW-5744:v1:ac2,retained active criterion,9,9,71d1d382a84eb8ebd104de74fea10e945e7678b3a03f54531494bae14f147ddb
+AF-03,AIRFLOW-5744:v1:ac3,AIRFLOW-5744:v1:ac3,retained active criterion,9,9,f73ec4fcaddd153ce8b32d0bbc23f23c68fa2e5a3e56ebf940341d3e7a24eed0
+AF-03,AIRFLOW-5744:v1:ac4,AIRFLOW-5744:v1:ac4,retained active criterion,9,9,48661b70d73ca9bfe1ecb1aea9a7b8ee74870fab8133602d02764c4d961c4cc1
+AF-03,AIRFLOW-5744:v1:ac5,AIRFLOW-5744:v1:ac5,retained active criterion,11,11,21e2af40f71fad83651716f3f5e4bcdac02137b3614f5883c9b092179817b0fb
+AF-03,AIRFLOW-5744:v1:ac6,AIRFLOW-5744:v1:ac6,retained active criterion,13,13,74a65b82f96cb906cba4de1d3c4fd9a13c5681c29766c935214299373556e945
+AF-03,AIRFLOW-5744:v1:ac7,AIRFLOW-5744:v1:ac7,replaced mixed active/previous-value criterion with active prefix only,13,16,2d9b3f5a6ac32679d72c8a1bac4487d485b18e7e2f7d40275f0fef2a74a99433
+AF-03,AIRFLOW-5744:v1:ac8,DROPPED,previous-value was block,16,16,7b52d5bad5ee0b01b1ff12abfde6393556fdf286121aaf9b141e71c363880e65
+AF-03,AIRFLOW-5744:v1:ac9,DROPPED,previous-value was block,18,18,6b4f2bf3d7ab84e43f109cdaafe52f879fd0ee5762ec7c38c24d0d771be4464b
+AF-03,AIRFLOW-5744:v1:ac10,DROPPED,previous-value was block,18,18,5496cc01af3db219117950c081f89a20b591395564c7d217bfe670d56db109e9
+AF-03,AIRFLOW-5744:v1:ac11,DROPPED,previous-value was block,18,18,661b5685f6ac4a998193f6d6eadacc6909ffb9cb5ee77e471eec665b8da73823
+AF-03,AIRFLOW-5744:v1:ac12,DROPPED,previous-value was block,20,20,ede5473fbaaf50c4bfde769a7116b34937c27a29ea24ef11e71f1655af96a48c
+AF-03,AIRFLOW-5744:v1:ac13,DROPPED,previous-value/quoted-notice mixed text,22,37,224ab12dfdd97dde1d1eb0587758b30f5925fc77301a09ee117d9f4b1519fa05
+AF-03,AIRFLOW-5744:v1:ac14,DROPPED,quoted duplicate notification,37,37,71d1d382a84eb8ebd104de74fea10e945e7678b3a03f54531494bae14f147ddb
+AF-03,AIRFLOW-5744:v1:ac15,DROPPED,quoted duplicate notification,37,37,f73ec4fcaddd153ce8b32d0bbc23f23c68fa2e5a3e56ebf940341d3e7a24eed0
+AF-03,AIRFLOW-5744:v1:ac16,DROPPED,quoted duplicate notification,37,39,902fb15aa7a61e73ceefefcecf00e159ab7462473c75b09855a6bfa2b0092d87
+AF-03,AIRFLOW-5744:v1:ac17,DROPPED,quoted duplicate notification,39,39,5496cc01af3db219117950c081f89a20b591395564c7d217bfe670d56db109e9
+AF-R03,AIRFLOW-6101:v1:ac1,AIRFLOW-6101:v1:ac1,replaced by historically active candidate criteria,7,49,64a2dfd2242ed0e99a8f4f9c636d1b63fde3aad8db63263326319a1f43e5c469
+AR-05,ARROW-16122:v1:ac1,"ARROW-16122:v1:ac1,ARROW-16122:v1:ac2,ARROW-16122:v1:ac3",replaced by historically active candidate criteria,7,15,ab6d9a506e28ad96310b962f5adfab37074a0c1af8bd1aac8e59bc26120c8a3e
