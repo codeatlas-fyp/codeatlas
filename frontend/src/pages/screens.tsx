@@ -65,11 +65,6 @@ export function GraphTab() {
   return <Placeholder sources={[`GET /api/cases/${shortHash(hash)}/graph`]} />;
 }
 
-export function ReplayTab() {
-  const { hash = "" } = useParams();
-  return <Placeholder sources={[`GET /api/cases/${shortHash(hash)}/replay`]} />;
-}
-
 export function ConnectionsPage() {
   return <>
     <PageHeader eyebrow="Settings" title="Connections" sub="CodeAtlas reads Jira and GitHub. It never writes to either." />
