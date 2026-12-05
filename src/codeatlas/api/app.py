@@ -61,6 +61,29 @@ def _same_origin(origin: str, request_url: str) -> bool:
         return False
 
 
+def _flat_error(detail: object) -> dict[str, object]:
+    """One error shape for every non-case /api route: `{"error": {code, message, details}}`.
+
+    Routes raise `HTTPException(detail={"code": ..., "message": ...})`. That detail used to be
+    nested whole inside `message` under the generic code `request_rejected`, so a client could
+    not read the specific code (plan GAP-E1). The specific code now becomes `error.code`.
+    A plain-text detail (for example Starlette's "Not Found") keeps `request_rejected`.
+    """
+    if isinstance(detail, dict) and isinstance(detail.get("code"), str) and detail["code"]:
+        message = detail.get("message")
+        details = detail.get("details")
+        return {
+            "error": {
+                "code": detail["code"],
+                "message": message
+                if isinstance(message, str) and message
+                else "The request was rejected.",
+                "details": details if isinstance(details, dict) else {},
+            }
+        }
+    return {"error": {"code": "request_rejected", "message": str(detail), "details": {}}}
+
+
 def create_app(settings: WebSettings | None = None) -> FastAPI:
     settings = settings or WebSettings()
     settings.validate_runtime()
@@ -103,15 +126,13 @@ def create_app(settings: WebSettings | None = None) -> FastAPI:
         """Unknown paths and methods get the same error shape (API) or error page (HTML)."""
         if not isinstance(error, StarletteHTTPException):
             raise error
-        if (
-            request.url.path.startswith("/api/")
-            and not request.url.path.startswith("/api/cases")
-            and error.status_code < 500
-        ):
-            return JSONResponse(
-                {"error": {"code": "request_rejected", "message": error.detail, "details": {}}},
-                status_code=error.status_code,
-            )
+        if request.url.path.startswith("/api/") and not request.url.path.startswith("/api/cases"):
+            # A route's own coded detail is a safe, hand-written message, so it is returned
+            # even for 502 (github_unavailable, invalid_pull_request_metadata); before A1 those
+            # two documented codes were replaced by a generic internal_error.
+            coded = isinstance(error.detail, dict) and bool(error.detail.get("code"))
+            if error.status_code < 500 or coded:
+                return JSONResponse(_flat_error(error.detail), status_code=error.status_code)
         code: ErrorCode = "case_not_found" if error.status_code == 404 else "internal_error"
         return await case_error(
             request, CaseError(code, str(error.detail), status=error.status_code)
