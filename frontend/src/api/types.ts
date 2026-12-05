@@ -40,6 +40,22 @@ export interface JiraProject { key: string; name: string }
 /** GET /api/github/repositories item. */
 export interface Repository { full_name: string; name: string; private: string }
 
+/** GET /api/github/repositories/{owner}/{repo}/pull-requests item (catalog._pr_public). */
+export interface PullRequest {
+  number: number; title: string; state: string; author: string;
+  base_ref: string; base_sha: string; head_ref: string; head_sha: string; html_url: string;
+}
+
+/** GET /api/evaluation-profiles. The profile with id null is the built-in default. */
+export interface ProfileList {
+  configured: boolean;
+  error?: string;
+  profiles: { id: string | null; label: string; policy_hash?: string; people?: number; available: boolean }[];
+}
+
+/** POST /api/evaluations answer (EvaluationAccepted). */
+export interface EvaluationAccepted { id: string; status: string; stage: string; created_at: string; poll_url: string; reused: boolean }
+
 /** GET /api/cases item (api/cases.py CaseSummary). */
 export interface CaseSummary {
   bundle_hash: string;

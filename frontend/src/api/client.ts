@@ -57,6 +57,8 @@ export interface RequestOptions {
   /** Serialised as JSON. Never logged or kept. */
   body?: unknown;
   signal?: AbortSignal;
+  /** Extra request headers, e.g. Idempotency-Key. Never credentials. */
+  headers?: Record<string, string>;
 }
 
 function isAbort(error: unknown): boolean {
@@ -64,7 +66,7 @@ function isAbort(error: unknown): boolean {
 }
 
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const headers: Record<string, string> = { Accept: "application/json" };
+  const headers: Record<string, string> = { Accept: "application/json", ...options.headers };
   let body: string | undefined;
   if (options.body !== undefined) {
     headers["Content-Type"] = "application/json";
