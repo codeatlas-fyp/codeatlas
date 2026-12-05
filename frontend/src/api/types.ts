@@ -15,6 +15,8 @@ export interface ConnectionState {
   mode?: string;
   display_name?: string | null;
   updated_at?: string;
+  /** Non-secret settings, e.g. the Jira base_url. The API never returns a token. */
+  configuration?: Record<string, string>;
 }
 
 export interface ProjectConfig {
