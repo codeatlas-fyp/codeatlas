@@ -185,6 +185,20 @@ tr.problem td{background:linear-gradient(90deg,var(--fail-t),transparent 70%)}
 .nowrap{white-space:nowrap}
 .unverified{display:flex;gap:10px;align-items:flex-start;background:var(--review-t);color:#6B3E08;border-radius:12px;padding:10px 12px;font-size:13px;font-weight:600}
 
+/* ===== trace links: line style per link state (an unknown state keeps the plain line) ===== */
+.edge{fill:none;stroke:var(--muted);stroke-width:2.5}
+.edge.ls-observed{stroke:var(--primary)}
+.edge.ls-deterministically-derived{stroke:var(--sage)}
+.edge.ls-semantic-candidate{stroke:var(--review);stroke-dasharray:7 5}
+.edge.ls-conflicting{stroke:var(--fail);stroke-dasharray:2 3 8 3}
+.edge.ls-unresolved{stroke:var(--unknown);stroke-dasharray:2 4}
+.linkmap{width:100%;max-width:760px;height:auto;display:block}
+.linkmap .node rect{fill:var(--white);stroke:var(--hair);stroke-width:1.5}
+.linkmap .node.req rect{fill:var(--primary-t);stroke:var(--primary)}
+.linkmap .t{font-family:var(--mono);font-size:13px;font-weight:700;fill:var(--ink)}
+.linkmap .s{font-size:11px;fill:var(--muted)}
+.legend{font-size:12px;color:var(--muted);gap:14px}
+
 @media (max-width:900px){
   .rules,.hero3{grid-template-columns:1fr}
 }

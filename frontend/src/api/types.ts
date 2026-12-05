@@ -140,6 +140,40 @@ export interface RequirementView {
   history_provenance: { partial_history: boolean; author: string; fields: string[]; time: string } | null;
 }
 
+/** GET /api/cases/{hash}/links/view (LinksViewV1, "links-view-v1"). */
+export interface LinksView {
+  schema_version: string;
+  bundle_hash: string;
+  requirements: { key: string; versions_label: string }[];
+  entities: { entity_id: string; label: string; location: string | null }[];
+  links: { key: string; criterion_id: string | null; entity_id: string; state: string; state_label: string; reasons: string[]; evidence: EvidenceChip[] }[];
+  state_counts: Record<string, number>;
+  /** Label for every link state, in the API's order. */
+  state_labels: Record<string, string>;
+  criteria: {
+    criterion_id: string; key: string; text: string; source: string | null;
+    candidates: { rank: number; entity_id: string; label: string; file: string | null; start_line: number | null; end_line: number | null;
+      bm25_rank: number | null; dense_rank: number | null; fused_score: number; state: string; state_label: string }[];
+  }[];
+  top_k: number;
+  model_ids: string[];
+  c9_rule_version: string | null;
+  c9: CheckView | null;
+  suggestions_are_unverified: boolean;
+}
+
+/** GET /api/cases/{hash}/semantic-runs item (semantic-run-v1). */
+export interface SemanticRun {
+  schema_version: string;
+  criterion_id: string;
+  model_id: string | null;
+  status: string;
+  gate_profile: string | null;
+  reason: string;
+  rankers: Record<string, string | null>[];
+  candidates: { entity_id: string; rank: number; raw_score: number | null; score_kind: string | null; accepted: boolean | null }[];
+}
+
 /** GET /api/evaluation-stages (EvaluationStagesV1). Labels and order come from the service. */
 export interface EvaluationStages {
   schema_version: string;

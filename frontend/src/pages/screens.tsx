@@ -50,11 +50,6 @@ export function ComparePage() {
   </>;
 }
 
-export function LinksTab() {
-  const { hash = "" } = useParams();
-  return <Placeholder sources={[`GET /api/cases/${shortHash(hash)}/links/view`, "…/semantic-runs"]} />;
-}
-
 export function GraphTab() {
   const { hash = "" } = useParams();
   return <Placeholder sources={[`GET /api/cases/${shortHash(hash)}/graph`]} />;
