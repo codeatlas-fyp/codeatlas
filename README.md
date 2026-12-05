@@ -111,6 +111,14 @@ key makes saved credentials unreadable. To rotate it, decrypt and re-encrypt eve
 with a controlled maintenance procedure before replacing the old key; do not simply change the
 environment value.
 
+### React application and view API
+
+The React application is served at `/app` (deep links such as `/app/cases/<hash>` work on
+refresh). It reads the read-only view API (`/api/cases/{hash}/view`,
+`/api/cases/{hash}/requirements/{key}/view`, `/api/cases/{hash}/links/view`,
+`/api/evaluation-stages`), which serialises the same view models as the server-rendered pages.
+See [docs/frontend/api-view-contracts.md](docs/frontend/api-view-contracts.md).
+
 ## Migrations and tests
 
 Run migrations after changing the schema:
