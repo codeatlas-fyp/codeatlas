@@ -58,6 +58,7 @@ class CutoffRequirementText:
     provenance: str
     validated: bool
     timeline_complete: Literal[False] = False
+    text_source: str | None = None
     invalid_reason: str | None = None  # why the snapshot could not be used (validated=False)
 
     def __post_init__(self) -> None:
@@ -124,6 +125,7 @@ def from_v4_snapshot(snapshot: Mapping[str, Any]) -> CutoffRequirementText:
                 text_status=str(status),
                 provenance=provenance,
                 validated=True,
+                text_source=source if isinstance(source, str) else None,
             )
         except ValueError as error:  # e.g. the stored hash does not match the text
             problem = str(error)
@@ -188,6 +190,7 @@ def cutoff_criteria(
                 version_no=CUTOFF_VERSION_NO,
                 description=record.text or "",
                 extractor_version=extractor_version,
+                text_source=record.text_source,
             )
             if not split:
                 reason = "cutoff text gave no criteria"

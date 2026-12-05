@@ -66,12 +66,15 @@ def split_criteria(
     version_no: int,
     description: str,
     extractor_version: str = EXTRACTOR_VERSION,
+    text_source: str | None = None,
 ) -> list[Criterion]:
     """Return the ordered acceptance criteria for one requirement version."""
     try:
         split = _SPLITTERS[extractor_version]
     except KeyError:
         raise ValueError(f"unknown criteria extractor version: {extractor_version}") from None
+    if extractor_version == CLEAN_WIKI_EXTRACTOR_VERSION and text_source == "apache_mail_archive":
+        description = _active_notice_text(description, requirement_key=requirement_key)
     return split(requirement_key, version_no, description)
 
 
@@ -114,15 +117,17 @@ def _split_0_2_0(requirement_key: str, version_no: int, description: str) -> lis
     return _criteria(requirement_key, version_no, texts, derived=True)
 
 
-def _active_notice_text(description: str) -> str:
-    """Remove a retained Jira mail notice's previous-value suffix, never inline prose.
+def _active_notice_text(description: str, *, requirement_key: str | None = None) -> str:
+    """Remove one bounded archive update notice, never unbounded suffixes or literal prose.
 
-    The indented standalone marker must be outside wiki literal blocks and followed
-    by a quoted Jira key header and quoted title underline. Older extractors do not
-    use this function, so their recorded output stays reproducible.
+    Caller must establish archive provenance. Exact two-space previous-value marker,
+    blank-line boundary, quoted title/rule/empty line/Key/URL/Project headers and a
+    contiguous quoted body identify the retained notification. Unquoted text after
+    that body is preserved. Ambiguous/multiple notices are left unchanged.
     """
     lines = description.splitlines(keepends=True)
     block: str | None = None
+    candidates: list[tuple[int, int]] = []
     for index, line in enumerate(lines):
         literal = block is not None or _WIKI_BLOCK_RE.match(line.lstrip()) is not None
         for token in _WIKI_BLOCK_RE.finditer(line):
@@ -130,18 +135,51 @@ def _active_notice_text(description: str) -> str:
                 block = token.group(1)
             elif block == token.group(1):
                 block = None
-        if literal or re.fullmatch(r"[ \t]{2,}was:[ \t]*(?:\r?\n)?", line) is None:
+        if literal or line.rstrip("\r\n") != "  was:" or index == 0 or lines[index - 1].strip():
             continue
-        suffix = "".join(lines[index + 1 :])
-        if re.search(r"(?m)^>[ \t]+Key:[ \t]+[A-Z][A-Z0-9_]*-\d+[ \t]*$", suffix) and re.search(
-            r"(?m)^>[ \t]+-{3,}[ \t]*$", suffix
+        start = next((i for i in range(index + 1, len(lines)) if lines[i].startswith(">")), None)
+        if start is None or start < index + 2 or lines[start - 1].strip():
+            continue
+        quoted = lines[start:]
+        if len(quoted) < 7:
+            continue
+        if not re.fullmatch(r"> [^\r\n]+[\r\n]*", quoted[0]):
+            continue
+        if not re.fullmatch(r"> -{3,}[ \t]*[\r\n]*", quoted[1]):
+            continue
+        if quoted[2].strip() != ">":
+            continue
+        key = re.fullmatch(r">[ \t]+Key:[ \t]+([A-Z][A-Z0-9_]*-\d+)[ \t]*[\r\n]*", quoted[3])
+        if key is None or (requirement_key is not None and key[1] != requirement_key):
+            continue
+        if not re.fullmatch(
+            r">[ \t]+URL:[ \t]+https://issues\.apache\.org/jira/browse/"
+            + re.escape(key[1])
+            + r"[ \t]*[\r\n]*",
+            quoted[4],
         ):
-            return "".join(lines[:index]).rstrip()
-    return description
+            continue
+        if not re.fullmatch(r">[ \t]+Project:[ \t]+[^\r\n]+[\r\n]*", quoted[5]):
+            continue
+        end = start
+        while end < len(lines) and lines[end].startswith(">"):
+            end += 1
+        # Quoted fields alone are not a body; the empty quote separator must occur
+        # after the metadata and be followed by at least one nonempty quoted line.
+        body_start = next((i for i in range(start + 6, end) if lines[i].strip() == ">"), None)
+        if body_start is None or not any(x[1:].strip() for x in lines[body_start + 1 : end]):
+            continue
+        candidates.append((index, end))
+    if len(candidates) != 1:
+        return description
+    start, end = candidates[0]
+    prefix = "".join(lines[:start]).rstrip()
+    trailing = "".join(lines[end:]).strip()
+    return prefix + ("\n\n" + trailing if trailing else "")
 
 
 def _split_0_2_1(requirement_key: str, version_no: int, description: str) -> list[Criterion]:
-    return _split_0_2_0(requirement_key, version_no, _active_notice_text(description))
+    return _split_0_2_0(requirement_key, version_no, description)
 
 
 _SPLITTERS: dict[str, Callable[[str, int, str], list[Criterion]]] = {
