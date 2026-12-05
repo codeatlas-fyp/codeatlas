@@ -17,7 +17,7 @@ const pages: [string, string][] = [
   ["/overview", "Overview"],
   ["/evaluate", "Evaluations"], // the existing workspace keeps its own heading
   ["/evaluations", "Evaluations"],
-  ["/compare?before=ev_a&after=ev_b", "Compare two evaluations"],
+  ["/compare", "Compare two cases"],
   ["/cases", "Cases"],
   ["/connections", "Connections"],
   ["/project", "Project"],
@@ -85,9 +85,8 @@ describe("routes", () => {
     expect(screen.queryByText("This screen is not built yet")).toBeNull();
   });
 
-  it("compare shows the selected evaluations from the query string", async () => {
-    renderApp("/compare?before=ev_aaaaaaaaaa&after=ev_bbbbbbbbbb");
-    expect(await screen.findByText("ev_aaaaa…")).toBeInTheDocument();
-    expect(screen.getByText("ev_bbbbb…")).toBeInTheDocument();
+  it("compare without two cases asks for them", async () => {
+    renderApp("/compare");
+    expect(await screen.findByRole("heading", { name: "Pick two cases" })).toBeInTheDocument();
   });
 });
