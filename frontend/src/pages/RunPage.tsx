@@ -7,6 +7,7 @@ import { PageHeader } from "../app/PageHeader";
 import { usePolling } from "../hooks/usePolling";
 import { useResource, type Resource } from "../hooks/useResource";
 import { ErrorNote } from "../ui/ErrorNote";
+import { ErrorPage } from "../ui/ErrorPage";
 import { Stamp } from "../ui/Stamp";
 import { Stepper, type StepperStage } from "../ui/Stepper";
 import { Tag } from "../ui/Tag";
@@ -125,6 +126,8 @@ export function RunPage() {
   const stages = useResource(getEvaluationStages, "evaluation-stages");
   const job = usePolling((signal) => getEvaluation(id, signal), id, (data) => isTerminal(data, stages));
   if (job.state === "loading") return <><PageHeader crumbs={[{ label: "Evaluations", to: "/evaluations" }, { label: shortHash(id, 8), mono: true }]} title="Evaluation run" /><p className="meta" role="status">Loading the evaluation…</p></>;
-  if (job.state === "error") return <><PageHeader crumbs={[{ label: "Evaluations", to: "/evaluations" }, { label: shortHash(id, 8), mono: true }]} title="Evaluation run" /><ErrorNote error={job.error} /></>;
+  if (job.state === "error") {
+    return <ErrorPage error={job.error} actions={<><Link className="btn" to="/evaluations">All evaluations</Link><Link className="btn ghost" to="/evaluate">New evaluation</Link></>} />;
+  }
   return <RunBody job={job.data} stages={stages} />;
 }
