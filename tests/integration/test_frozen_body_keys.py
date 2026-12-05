@@ -146,3 +146,51 @@ def test_body_key_rejects_inconsistent_merge_evidence(frozen_case, tmp_path, kin
     result, bundle, _ = _run(case, repo, tmp_path / "out")
     assert result.exit_code == 4, result.output
     assert bundle is None
+
+
+def test_one_parent_merge_does_not_refuse_independently_keyed_case(frozen_case, tmp_path):
+    case, repo = frozen_case
+    metadata_path = case / "case.yaml"
+    metadata = yaml.safe_load(metadata_path.read_text(encoding="utf-8"))
+    git = pygit2.Repository(str(repo))
+    base = pygit2.Oid(hex=metadata["base_at_merge"])
+    head = git[pygit2.Oid(hex=metadata["head_at_merge"])]
+    sig = pygit2.Signature("merger", "merger@example.test", 1_760_000_200, 0)
+    merge = git.create_commit(None, sig, sig, "Squash SBX-4", head.tree_id, [base])
+    metadata["merge_commit_sha"] = str(merge)
+    metadata_path.write_text(yaml.safe_dump(metadata), encoding="utf-8")
+    _refresh_manifest(case)
+    result, bundle, _ = _run(case, repo, tmp_path / "out")
+    assert result.exit_code in {0, 1, 2}, result.output
+    assert bundle is not None
+    assert not any(w.found_in == "pr_body" for w in bundle.work_items)
+
+
+@pytest.mark.parametrize("damage", [None, "wrong_pr_number", "wrong_tree"])
+def test_explicit_squash_corroboration_requires_pr_and_exact_merged_content(
+    frozen_case, tmp_path, damage
+):
+    case, repo = frozen_case
+    _body_only_key(case, repo, in_merge_commit=True)
+    path = case / "case.yaml"
+    m = yaml.safe_load(path.read_text(encoding="utf-8"))
+    git = pygit2.Repository(str(repo))
+    base = pygit2.Oid(hex=m["base_at_merge"])
+    head = git[pygit2.Oid(hex=m["head_at_merge"])]
+    sig = pygit2.Signature("merger", "merger@example.test", 1_760_000_200, 0)
+    number = 999 if damage == "wrong_pr_number" else m["pr_number"]
+    tree = git[base].tree_id if damage == "wrong_tree" else head.tree_id
+    sha = git.create_commit(
+        None, sig, sig, f"Also fixes SBX-9.\n\nCloses #{number} from merger/topic\n", tree, [base]
+    )
+    m["merge_commit_sha"] = str(sha)
+    path.write_text(yaml.safe_dump(m), encoding="utf-8")
+    _refresh_manifest(case)
+    result, bundle, _ = _run(case, repo, tmp_path / "out")
+    if damage is None:
+        assert result.exit_code in {0, 1, 2}, result.output
+        assert bundle is not None
+        assert any("squash corroboration v1" in n for n in bundle.collection_notes)
+        assert all(w.commit_sha is None for w in bundle.work_items if w.found_in == "pr_body")
+    else:
+        assert result.exit_code == 4 and bundle is None

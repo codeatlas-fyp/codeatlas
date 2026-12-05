@@ -603,3 +603,16 @@ def test_old_bundles_keep_their_own_c9_result(version: str | None) -> None:
     assert c9 == expected_rule.check(bundle, [], bundle.policy)
     assert c9.outcome == "VIOLATED" and "PROVISIONAL" not in c9.message  # conftest still flagged
     assert f"C9@{version or 2}" in verdict.ruleset_version
+
+
+def test_pr_body_key_cannot_explain_a_commit_or_changed_function():
+    ref = _ref("SBX-4", "a" * 40).model_copy(update={"found_in": "pr_body", "commit_sha": None})
+    b = _bundle(
+        changed=[_ce("pkg.mod.f", "pkg/mod.py", ["a" * 40])],
+        commits=[_commit("a" * 40, "No ticket in this commit")],
+        work_items=[ref],
+        candidates=[_cand("SBX-4:v1:ac1", "pkg.mod.f", 1)],
+    )
+    result = C9LabelledSuggestions().check(b, [], b.policy)
+    assert result.outcome == "VIOLATED"
+    assert "no work-item key" in result.message
