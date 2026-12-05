@@ -1,7 +1,6 @@
 import { Outlet } from "react-router";
-import { getSetup } from "../api/endpoints";
-import { useResource } from "../hooks/useResource";
 import { Banner } from "../ui/Banner";
+import { isFixtureMode, SetupProvider, useSetup } from "./setup";
 import { Sidebar } from "./Sidebar";
 
 /**
@@ -11,9 +10,8 @@ import { Sidebar } from "./Sidebar";
  */
 export const FIXTURE_BANNER = "Fixture mode: recorded sandbox data, no live Jira or GitHub calls. Credential forms are hidden.";
 
-export function Shell() {
-  const setup = useResource(getSetup, "setup");
-  const fixtures = setup.state === "ready" && setup.data.source_mode === "fixtures";
+function Frame() {
+  const fixtures = isFixtureMode(useSetup());
   return <div className="shell">
     <Sidebar />
     <main className="main" id="main">
@@ -21,4 +19,8 @@ export function Shell() {
       <Outlet />
     </main>
   </div>;
+}
+
+export function Shell() {
+  return <SetupProvider><Frame /></SetupProvider>;
 }
