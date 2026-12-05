@@ -1,7 +1,7 @@
 import { request } from "./client";
 import type {
-  CaseSummary, CaseView, EvaluationJob, EvaluationStages, EvaluationSummary, GraphView, JiraProject, LinksView, ReplayOutcome, Repository,
-  RequirementView, SemanticRun, Setup,
+  CaseSummary, CaseView, EvaluationAccepted, EvaluationJob, EvaluationStages, EvaluationSummary, GraphView, JiraProject, LinksView, ReplayOutcome, Repository,
+  ProfileList, PullRequest, RequirementView, SemanticRun, Setup,
 } from "./types";
 
 const segment = encodeURIComponent;
@@ -37,6 +37,23 @@ export function listRepositories(signal?: AbortSignal): Promise<Repository[]> {
 /** PUT /api/project-config: the API checks the selection against the connected accounts. */
 export function saveProject(body: { jira_project: string; github_repository: string }): Promise<{ id: string; name: string; jira_project: string; github_repository: string }> {
   return request<{ id: string; name: string; jira_project: string; github_repository: string }>("/api/project-config", { method: "PUT", body });
+}
+
+export function listPullRequests(repository: string, signal?: AbortSignal): Promise<PullRequest[]> {
+  const [owner, name] = repository.split("/");
+  return request<PullRequest[]>(`/api/github/repositories/${segment(owner ?? "")}/${segment(name ?? "")}/pull-requests`, { signal });
+}
+
+export function listProfiles(signal?: AbortSignal): Promise<ProfileList> {
+  return request<ProfileList>("/api/evaluation-profiles", { signal });
+}
+
+/**
+ * POST /api/evaluations. One Idempotency-Key per user intent, so a repeated click or a retry
+ * after a network error never starts a second evaluation.
+ */
+export function submitEvaluation(body: { pull_request_number: number; profile_id?: string }, idempotencyKey: string): Promise<EvaluationAccepted> {
+  return request<EvaluationAccepted>("/api/evaluations", { method: "POST", body, headers: { "Idempotency-Key": idempotencyKey } });
 }
 
 export function listCases(signal?: AbortSignal): Promise<CaseSummary[]> {

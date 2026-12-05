@@ -11,7 +11,7 @@ import { RunPage } from "../pages/RunPage";
 import { ComparePage } from "../pages/ComparePage";
 import { ConnectionsPage } from "../pages/ConnectionsPage";
 import { ProjectPage } from "../pages/ProjectPage";
-import { EvaluatePage } from "../pages/screens";
+import { EvaluatePage } from "../pages/EvaluatePage";
 import { CaseLayout } from "./CaseLayout";
 import { NotFound } from "./NotFound";
 import { Shell } from "./Shell";
