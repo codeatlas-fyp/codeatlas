@@ -113,6 +113,33 @@ export interface ReplayOutcome {
   limitations: string[];
 }
 
+/** GET /api/cases/{hash}/requirements/{key}/view (RequirementViewV1, "requirement-view-v1"). */
+export interface RequirementView {
+  schema_version: string;
+  bundle_hash: string;
+  key: string;
+  /** In page order; `at_label` is the page's own text. */
+  events: { index: number; at: string; at_label: string; kind: string; kind_label: string; title: string; detail: string; evidence_id: string | null; problem: boolean }[];
+  bands: { version_no: number; label: string; approved: boolean; first_event_index: number; last_event_index: number }[];
+  rows: {
+    version_no: number; window: string; current: boolean; requester: string; approved_by: string[];
+    priority: string; priority_by: string; assignee: string;
+    /** resolved: false when the identity map does not know the author; the name is never guessed. */
+    implementers: { name: string; resolved: boolean }[];
+  }[];
+  diff: { tag: string; text: string }[];
+  diff_title: string | null;
+  criteria_now: string[];
+  criteria: {
+    criterion_id: string; version_no: number; text: string; derived_from_description: boolean;
+    source: string | null; cutoff: string | null; text_sha256: string | null; timeline_complete: boolean | null; provenance: string | null;
+  }[];
+  flagged_cases: Record<string, string>;
+  unresolved_note: string | null;
+  history_note: string | null;
+  history_provenance: { partial_history: boolean; author: string; fields: string[]; time: string } | null;
+}
+
 /** GET /api/evaluation-stages (EvaluationStagesV1). Labels and order come from the service. */
 export interface EvaluationStages {
   schema_version: string;

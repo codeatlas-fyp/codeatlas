@@ -179,6 +179,12 @@ tr.corrupt td{background:#F8FBFB}
 .code span{white-space:pre}
 .facts th{width:200px}
 
+/* ===== timeline ===== */
+.band{border:1.5px dashed var(--unknown);color:var(--unknown);background:var(--unknown-t);border-radius:10px;padding:6px 10px;font-weight:700;font-size:12.5px}
+tr.problem td{background:linear-gradient(90deg,var(--fail-t),transparent 70%)}
+.nowrap{white-space:nowrap}
+.unverified{display:flex;gap:10px;align-items:flex-start;background:var(--review-t);color:#6B3E08;border-radius:12px;padding:10px 12px;font-size:13px;font-weight:600}
+
 @media (max-width:900px){
   .rules,.hero3{grid-template-columns:1fr}
 }
