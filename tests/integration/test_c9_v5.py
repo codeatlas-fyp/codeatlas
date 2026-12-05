@@ -17,18 +17,19 @@ from typing import Any
 import pytest
 
 from codeatlas.api.cases import evaluate_stored
+from codeatlas.bundle.canonical import canonical_bytes
 from codeatlas.bundle.replay import replay
 from codeatlas.bundle.store import BundleStore, load_bundle
 from codeatlas.collect.git.repo import LocalRepo
 from codeatlas.collect.jira.recorder import FixtureJiraSource
-from codeatlas.errors import GitEvidenceIncomplete
+from codeatlas.errors import ConfigError, GitEvidenceIncomplete
 from codeatlas.evaluate.links import bundle_links
 from codeatlas.evaluate.rules import default_rules, ruleset_version
 from codeatlas.evaluate.rules.c9_evidence_aware import C9EvidenceAware
 from codeatlas.evaluate.rules.c9_unexplained_change import C9LabelledSuggestions
 from codeatlas.evaluate.verdict import decide
 from codeatlas.logging import EventLog
-from codeatlas.pipeline import ChangeSources, collect_bundle, evaluate_bundle
+from codeatlas.pipeline import ChangeSources, collect_and_evaluate, collect_bundle, evaluate_bundle
 from codeatlas.schema import CheckResult, EvidenceBundle
 from tests.frozen_cutoff_builder import snapshot
 from tests.integration.test_cutoff_criteria import V4Jira
@@ -435,3 +436,35 @@ def test_stored_bundle_is_judged_by_its_own_c9_version(tmp_path: Path, version: 
     assert next(r for r in verdict.results if r.case == "C9") == c9(stored, rule)
     store.save_verdict(verdict)
     assert replay(store.folder(bundle_hash), evaluate_bundle).match
+
+
+# ---- the collect request chooses the version ------------------------------------------------
+
+
+def test_request_for_c9_5_records_it_and_collect_and_evaluate_uses_it(tmp_path: Path) -> None:
+    repo, base, commits = build_pr(tmp_path / "git", MIX)
+    request = dataclasses.replace(_request(1), cutoff_criteria=True, c9_rule_version="5")
+    sources = ChangeSources(
+        github=SyntheticGitHub(base, commits[-1][0], commits), git=LocalRepo(repo)
+    )
+    store = tmp_path / "store"
+    bundle_hash, verdict = collect_and_evaluate(
+        request, V4Jira(snapshots(tmp_path)), BundleStore(store), EventLog("t"), sources
+    )
+    assert load_bundle(store / bundle_hash).c9_rule_version == "5"
+    assert verdict.ruleset_version.endswith(",C9@5")
+    c9_result = next(r for r in verdict.results if r.case == "C9")
+    assert c9_result.outcome == "VIOLATED" and "1 undetermined" in c9_result.message
+    assert replay(store / bundle_hash, evaluate_bundle).match
+
+
+def test_default_and_explicit_c9_4_requests_give_the_same_bytes(tmp_path: Path) -> None:
+    default = collect(tmp_path / "a", MIX)
+    explicit = collect(tmp_path / "b", MIX, c9_rule_version="4")
+    assert default.c9_rule_version == "4"
+    assert canonical_bytes(default) == canonical_bytes(explicit)
+
+
+def test_unknown_c9_version_is_refused_before_collection(tmp_path: Path) -> None:
+    with pytest.raises(ConfigError, match="Unknown C9 rule version: 6"):
+        collect(tmp_path, MIX, c9_rule_version="6")

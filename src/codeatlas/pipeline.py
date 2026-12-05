@@ -46,6 +46,7 @@ from codeatlas.errors import (
 from codeatlas.evaluate.links import bundle_links
 from codeatlas.evaluate.rules import default_rules, has_frozen_history, ruleset_version
 from codeatlas.evaluate.rules.base import NOTE_APPROVERS_UNKNOWN, Rule
+from codeatlas.evaluate.rules.c9_evidence_aware import SELECTABLE_VERSIONS as C9_RULE_VERSIONS
 from codeatlas.evaluate.verdict import decide, run_rules
 from codeatlas.logging import EventLog
 from codeatlas.schema import (
@@ -142,6 +143,9 @@ class CollectRequest:
     cutoff_criteria: bool = False
     # Splitter for those cutoff criteria; the bundle records the version actually used.
     criteria_extractor: str = criteria_analysis.EXTRACTOR_VERSION
+    # C9 version the bundle records: "4" (the default) or "5" (C9@5, undetermined when evidence
+    # is missing). Experimental, only through a hidden collect-frozen option (pending Areej).
+    c9_rule_version: str = "4"
     policy_source: str | None = None
     require_unchanged_jira: bool = False
     identity_map_source: str | None = None
@@ -916,6 +920,8 @@ def collect_bundle(
     sources: ChangeSources | None = None,
 ) -> EvidenceBundle:
     """Run every collection stage; raises `CollectionError` (exit 3) if a source fails."""
+    if request.c9_rule_version not in C9_RULE_VERSIONS:
+        raise ConfigError(f"Unknown C9 rule version: {request.c9_rule_version}")
     at = request.collected_at
     notes = list(request.notes)
     with log.stage("resolve_change"):
@@ -1119,7 +1125,7 @@ def collect_bundle(
         people = _people(change.commits, change.reviews, request.identity_map)
 
     with log.stage("freeze"):
-        return EvidenceBundle(
+        bundle = EvidenceBundle(
             schema_version="0",
             change=change.ref,
             pr_author_login=change.pr_author_login,
@@ -1154,6 +1160,9 @@ def collect_bundle(
             c9_rule_version="4",
             frozen_jira_cutoff=frozen_cutoff,
         )
+    if request.c9_rule_version != "4":  # opt-in only; the default bundle is built above
+        bundle = bundle.model_copy(update={"c9_rule_version": request.c9_rule_version})
+    return bundle
 
 
 def collect_and_evaluate(
