@@ -11,6 +11,8 @@ wheels/
 
 # Tooling
 .env
+.env.*
+!.env.example
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/
