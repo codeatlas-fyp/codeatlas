@@ -41,6 +41,7 @@ describe("routes", () => {
 
   it.each([
     [`/cases/${viewHash}`, "Overview", "Why this verdict"],
+    [`/cases/${viewHash}/replay`, "Replay", "MATCH: same verdict, same hash"],
   ])("%s opens the case with the %s tab current and real content", async (path, tab, content) => {
     renderApp(path, caseRoutes(viewHash, json(caseView), json(replayMatch)));
     const tabs = await screen.findByRole("navigation", { name: "Case sections" });
@@ -54,11 +55,10 @@ describe("routes", () => {
     [`/cases/${viewHash}/requirements/SBX-4`, "Timeline"],
     [`/cases/${viewHash}/links`, "Trace links"],
     [`/cases/${viewHash}/graph`, "Graph"],
-    [`/cases/${viewHash}/replay`, "Replay"],
   ])("%s opens the case with the %s tab current", async (path, tab) => {
     renderApp(path, caseRoutes(viewHash, json(caseView), json(replayMatch)));
     const tabs = await screen.findByRole("navigation", { name: "Case sections" });
-    expect(within(tabs).getByRole("link", { name: new RegExp(`^${tab}`) })).toHaveAttribute("aria-current", "page");
+    expect(within(tabs).getByRole("link", { name: tab })).toHaveAttribute("aria-current", "page");
   });
 
   it.each(["/nope", "/cases/abc/unknown-tab", "/evaluations/1/2/3"])("%s shows Not found", async (path) => {
