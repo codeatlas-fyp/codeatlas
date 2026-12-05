@@ -1,13 +1,16 @@
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { caseTabs } from "../../src/app/CaseTabs";
-import cases from "../fixtures/cases.json";
+import { replayState } from "../../src/app/replay";
+import caseView from "../fixtures/case-view.json";
 import bundleCorrupt from "../fixtures/error-bundle-corrupt.json";
+import replayMatch from "../fixtures/replay-match.json";
 import { json } from "../support/api";
-import { renderApp } from "../support/render";
+import { caseRoutes, renderApp } from "../support/render";
 
-const [failCase, twoKeyCase, corruptCase] = cases;
-const detail = (summary: (typeof cases)[number]) => json({ summary, change: {}, verdict: {}, collection_notes: [] });
+const hash = caseView.bundle_hash;
+const refused = { ...replayMatch, match: false, refused: true, stored_verdict_hash: null, recomputed_verdict_hash: null, message: "Stored evaluation data failed validation." };
+const mismatch = { ...replayMatch, match: false, recomputed_verdict_hash: "0".repeat(64), message: "recomputed verdict differs" };
 
 describe("caseTabs", () => {
   it("has one Timeline tab per key, named by key when there are several", () => {
@@ -17,40 +20,65 @@ describe("caseTabs", () => {
   });
 });
 
+describe("replayState", () => {
+  it("names the API's two booleans as on the classic pages", () => {
+    expect(replayState(replayMatch)).toEqual({ label: "MATCH", tone: "pass" });
+    expect(replayState(mismatch)).toEqual({ label: "MISMATCH", tone: "fail" });
+    expect(replayState(refused)).toEqual({ label: "REFUSED", tone: "muted" });
+  });
+});
+
 describe("case layout", () => {
-  it("shows the case header from the API", async () => {
-    renderApp(`/cases/${failCase.bundle_hash}`, { [`/api/cases/${failCase.bundle_hash}`]: detail(failCase) });
-    expect(await screen.findByRole("heading", { level: 1, name: "Return a book" })).toBeInTheDocument();
+  it("shows the case header from the case view", async () => {
+    renderApp(`/cases/${hash}`, caseRoutes(hash, json(caseView), json(replayMatch)));
     const main = screen.getByRole("main");
-    expect(within(main).getByText("FAIL")).toHaveClass("stamp--fail", "stamp--lg");
-    expect(within(main).getByText("SBX-2 · PR #2 · codeatlas-fyp/codeatlas-sandbox")).toBeInTheDocument();
-    expect(within(main).getByText("user-02 · 2026-10-04 04:00 UTC")).toBeInTheDocument();
+    expect(await within(main).findByRole("heading", { level: 1, name: caseView.summary.title as string })).toBeInTheDocument();
+    expect(within(main).getAllByText(caseView.verdict)[0]).toHaveClass("stamp--unknown", "stamp--lg");
+    expect(within(main).getByText(`SBX-4 · PR #${caseView.change.pr_number} · ${caseView.change.repo}`)).toBeInTheDocument();
+    expect(within(main).getByText(new RegExp(`head ${caseView.change.head_sha.slice(0, 7)} → base ${caseView.change.base_sha.slice(0, 7)}`))).toBeInTheDocument();
     const findings = within(main).getByLabelText("Findings");
-    expect(within(findings).getAllByText(/\d$/).map((tag) => tag.textContent)).toEqual(["PASS 2", "FAIL 1", "REVIEW 3", "UNKNOWN 3"]);
-    expect(within(main).getByRole("navigation", { name: "Breadcrumb" })).toHaveTextContent("Cases›cb973272d317…");
+    const expected = Object.entries(caseView.summary.findings).filter(([, n]) => n > 0).map(([k, n]) => `${k} ${n}`);
+    expect(within(findings).getAllByText(/\d$/).map((tag) => tag.textContent)).toEqual(expected);
+    expect(within(main).getByRole("navigation", { name: "Breadcrumb" })).toHaveTextContent(`Cases›${hash.slice(0, 12)}…`);
+  });
+
+  it("tags the Replay tab with the replay result", async () => {
+    renderApp(`/cases/${hash}`, caseRoutes(hash, json(caseView), json(replayMatch)));
+    const tabs = await screen.findByRole("navigation", { name: "Case sections" });
+    const replayTab = within(tabs).getByRole("link", { name: /Replay/ });
+    expect(await within(replayTab).findByText("MATCH")).toHaveClass("stamp--pass", "stamp--sm");
+    expect(within(tabs).getAllByRole("link").map((link) => link.textContent)).toEqual(["Overview", "Timeline", "Trace links", "Graph", "Replay MATCH"]);
+  });
+
+  it("shows MISMATCH on the tab when the API says the hashes differ", async () => {
+    renderApp(`/cases/${hash}`, caseRoutes(hash, json(caseView), json(mismatch)));
+    const tabs = await screen.findByRole("navigation", { name: "Case sections" });
+    expect(await within(tabs).findByText("MISMATCH")).toHaveClass("stamp--fail");
   });
 
   it("shows 'No title recorded' and one tab per key", async () => {
-    renderApp(`/cases/${twoKeyCase.bundle_hash}/links`, { [`/api/cases/${twoKeyCase.bundle_hash}`]: detail(twoKeyCase) });
+    const twoKeys = { ...caseView, summary: { ...caseView.summary, title: null, keys: ["SBX-4", "SBX-9"] } };
+    renderApp(`/cases/${hash}/links`, caseRoutes(hash, json(twoKeys), json(replayMatch)));
     expect(await screen.findByRole("heading", { level: 1, name: "No title recorded" })).toHaveClass("missing");
     const tabs = screen.getByRole("navigation", { name: "Case sections" });
-    expect(within(tabs).getAllByRole("link").map((link) => link.textContent)).toEqual(["Overview", "Timeline · SBX-4", "Timeline · SBX-9", "Trace links", "Graph", "Replay"]);
+    const names = within(tabs).getAllByRole("link").map((link) => link.firstChild?.textContent);
+    expect(names).toEqual(["Overview", "Timeline · SBX-4", "Timeline · SBX-9", "Trace links", "Graph", "Replay"]);
     expect(within(tabs).getByRole("link", { name: "Trace links" })).toHaveClass("on");
   });
 
-  it("shows a corrupt case's API error as is and still offers Replay", async () => {
-    renderApp(`/cases/${corruptCase.bundle_hash}/replay`, { [`/api/cases/${corruptCase.bundle_hash}`]: json(bundleCorrupt, 422) });
+  it("shows a corrupt case's API error as is, and REFUSED on the Replay tab", async () => {
+    renderApp(`/cases/${hash}/replay`, caseRoutes(hash, json(bundleCorrupt, 422), json(refused)));
     const main = screen.getByRole("main");
     const alert = await within(main).findByRole("alert");
     expect(alert).toHaveTextContent("bundle_corrupt");
     expect(alert).toHaveTextContent("Stored evaluation data failed validation.");
     const tabs = within(main).getByRole("navigation", { name: "Case sections" });
-    expect(within(tabs).getAllByRole("link").map((link) => link.textContent)).toEqual(["Overview", "Trace links", "Graph", "Replay"]);
-    expect(within(tabs).getByRole("link", { name: "Replay" })).toHaveAttribute("aria-current", "page");
+    expect(await within(tabs).findByText("REFUSED")).toHaveClass("stamp--muted");
+    expect(within(tabs).getByRole("link", { name: /Replay/ })).toHaveAttribute("aria-current", "page");
   });
 
   it("shows loading while the case is fetched", () => {
-    renderApp(`/cases/${failCase.bundle_hash}`, { [`/api/cases/${failCase.bundle_hash}`]: "pending" });
+    renderApp(`/cases/${hash}`, caseRoutes(hash, "pending", "pending"));
     expect(screen.getByText("Loading case…")).toBeInTheDocument();
   });
 });

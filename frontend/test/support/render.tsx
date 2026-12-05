@@ -18,6 +18,11 @@ export function shellRoutes(overrides: Record<string, Stub> = {}): Record<string
   };
 }
 
+/** Stubs for one case: its view and its replay (either may be an error or "pending"). */
+export function caseRoutes(bundleHash: string, view: Stub, replay: Stub): Record<string, Stub> {
+  return { [`/api/cases/${bundleHash}/view`]: view, [`/api/cases/${bundleHash}/replay`]: replay };
+}
+
 /** Render the whole app at `path` (relative to /app) with stubbed API answers. */
 export function renderApp(path: string, overrides: Record<string, Stub> = {}) {
   const fetchSpy = stubApi(shellRoutes(overrides));

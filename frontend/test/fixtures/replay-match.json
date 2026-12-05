@@ -1,0 +1,9 @@
+{
+  "bundle_hash": "42feb53e7a18c71fde15ab58720821d813cfc73af76a15b3f9b07aab9fc71ab2",
+  "stored_verdict_hash": "2f7408b906579f2a833979df3894b84e6929d72623a5ac431690a6abae6a345e",
+  "recomputed_verdict_hash": "2f7408b906579f2a833979df3894b84e6929d72623a5ac431690a6abae6a345e",
+  "match": true,
+  "refused": false,
+  "message": "recomputed verdict is identical",
+  "limitations": []
+}

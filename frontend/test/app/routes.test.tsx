@@ -1,9 +1,11 @@
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import cases from "../fixtures/cases.json";
-import { renderApp } from "../support/render";
+import caseView from "../fixtures/case-view.json";
+import replayMatch from "../fixtures/replay-match.json";
+import { json } from "../support/api";
+import { caseRoutes, renderApp } from "../support/render";
 
-const failHash = cases[0].bundle_hash;
+const viewHash = caseView.bundle_hash;
 
 // [path under /app, expected level-1 heading]
 const pages: [string, string][] = [
@@ -38,16 +40,25 @@ describe("routes", () => {
   });
 
   it.each([
-    [`/cases/${failHash}`, "Overview"],
-    [`/cases/${failHash}/requirements/SBX-2`, "Timeline"],
-    [`/cases/${failHash}/links`, "Trace links"],
-    [`/cases/${failHash}/graph`, "Graph"],
-    [`/cases/${failHash}/replay`, "Replay"],
-  ])("%s opens the case with the %s tab current", async (path, tab) => {
-    renderApp(path, { [`/api/cases/${failHash}`]: { body: { summary: cases[0], change: {}, verdict: {}, collection_notes: [] } } });
+    [`/cases/${viewHash}`, "Overview", "Why this verdict"],
+  ])("%s opens the case with the %s tab current and real content", async (path, tab, content) => {
+    renderApp(path, caseRoutes(viewHash, json(caseView), json(replayMatch)));
     const tabs = await screen.findByRole("navigation", { name: "Case sections" });
-    expect(within(tabs).getByRole("link", { name: tab })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByText("This screen is not built yet")).toBeInTheDocument();
+    expect(within(tabs).getByRole("link", { name: new RegExp(`^${tab}`) })).toHaveAttribute("aria-current", "page");
+    expect(await screen.findByText(content)).toBeInTheDocument();
+    expect(screen.queryByText("This screen is not built yet")).toBeNull();
+  });
+
+  // Built in the next batch; until then these tabs are placeholders.
+  it.each([
+    [`/cases/${viewHash}/requirements/SBX-4`, "Timeline"],
+    [`/cases/${viewHash}/links`, "Trace links"],
+    [`/cases/${viewHash}/graph`, "Graph"],
+    [`/cases/${viewHash}/replay`, "Replay"],
+  ])("%s opens the case with the %s tab current", async (path, tab) => {
+    renderApp(path, caseRoutes(viewHash, json(caseView), json(replayMatch)));
+    const tabs = await screen.findByRole("navigation", { name: "Case sections" });
+    expect(within(tabs).getByRole("link", { name: new RegExp(`^${tab}`) })).toHaveAttribute("aria-current", "page");
   });
 
   it.each(["/nope", "/cases/abc/unknown-tab", "/evaluations/1/2/3"])("%s shows Not found", async (path) => {
