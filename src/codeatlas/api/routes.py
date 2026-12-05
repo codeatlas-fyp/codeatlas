@@ -4,13 +4,14 @@ from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Request
 
-from codeatlas.api.cases import CaseStore, CaseSummary, ReplayOutcome, frozen_history
+from codeatlas.api.cases import CaseStore, CaseSummary, ReplayOutcome
 from codeatlas.graph import build_graph_view
 from codeatlas.schema.integration import (
     GraphView,
     SemanticRun,
     SemanticRunCandidate,
 )
+from codeatlas.views import history_provenance
 
 
 def get_store(request: Request) -> CaseStore:
@@ -50,17 +51,9 @@ def get_requirement(bundle_hash: str, key: str, store: Store) -> dict[str, Any]:
     }
     if bundle.frozen_jira_cutoff and key in bundle.frozen_jira_cutoff:
         result["frozen_cutoff"] = bundle.frozen_jira_cutoff[key]
-        history = frozen_history(bundle, key)
-        if history is not None:
-            # actor_account_id None means "author unknown" here, not Jira automation.
-            result["change_events_provenance"] = {
-                "partial_history": True,
-                "author": "unknown",
-                "fields": ["summary", "description"],
-                "time": "notification email time"
-                if history.get("source") == "apache_mail_archive"
-                else "Jira changelog time",
-            }
+        provenance = history_provenance(bundle, key)
+        if provenance is not None:
+            result["change_events_provenance"] = provenance
     return result
 
 

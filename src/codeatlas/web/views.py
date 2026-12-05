@@ -30,6 +30,7 @@ from codeatlas.views import (
     evidence_index,
     fmt_time,
     hash_groups,
+    history_provenance,
     links_view,
     replay_view,
     requirement_view,
@@ -63,6 +64,7 @@ __all__ = [
     "links_view",
     "HashGroup",
     "hash_groups",
+    "history_provenance",
     "ReplayView",
     "replay_view",
 ]
