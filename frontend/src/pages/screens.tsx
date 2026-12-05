@@ -22,13 +22,6 @@ export function EvaluatePage() {
   </>;
 }
 
-export function ConnectionsPage() {
-  return <>
-    <PageHeader eyebrow="Settings" title="Connections" sub="CodeAtlas reads Jira and GitHub. It never writes to either." />
-    <Placeholder sources={["GET /api/setup", "POST /api/connections/jira", "POST /api/connections/github"]} />
-  </>;
-}
-
 export function ProjectPage() {
   return <>
     <PageHeader eyebrow="Settings" title="Project" sub="The one repository and Jira project this CodeAtlas evaluates." />

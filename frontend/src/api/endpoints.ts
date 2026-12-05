@@ -9,6 +9,22 @@ export function getSetup(signal?: AbortSignal): Promise<Setup> {
   return request<Setup>("/api/setup", { signal });
 }
 
+/** The two providers the connection routes accept. */
+export type Provider = "jira" | "github";
+
+/**
+ * POST /api/connections/{provider}/validate: checks the credentials without saving them.
+ * The body holds a token; it is sent once and never kept, logged or put in a URL.
+ */
+export function validateConnection(provider: Provider, body: Record<string, string>): Promise<{ valid: boolean; display_name: string }> {
+  return request<{ valid: boolean; display_name: string }>(`/api/connections/${provider}/validate`, { method: "POST", body });
+}
+
+/** POST /api/connections/{provider}: validates again, encrypts and saves (replacing any earlier one). */
+export function saveConnection(provider: Provider, body: Record<string, string>): Promise<{ provider: string; connected: boolean; display_name: string }> {
+  return request<{ provider: string; connected: boolean; display_name: string }>(`/api/connections/${provider}`, { method: "POST", body });
+}
+
 export function listCases(signal?: AbortSignal): Promise<CaseSummary[]> {
   return request<CaseSummary[]>("/api/cases", { signal });
 }
