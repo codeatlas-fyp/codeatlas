@@ -1,6 +1,6 @@
 import { request } from "./client";
 import type {
-  CaseSummary, CaseView, EvaluationStages, EvaluationSummary, GraphView, LinksView, ReplayOutcome, RequirementView, SemanticRun, Setup,
+  CaseSummary, CaseView, EvaluationJob, EvaluationStages, EvaluationSummary, GraphView, LinksView, ReplayOutcome, RequirementView, SemanticRun, Setup,
 } from "./types";
 
 const segment = encodeURIComponent;
@@ -44,6 +44,14 @@ export function replayJsonPath(bundleHash: string): string {
 
 export function listEvaluations(signal?: AbortSignal): Promise<EvaluationSummary[]> {
   return request<EvaluationSummary[]>("/api/evaluations", { signal });
+}
+
+export function listJobs(signal?: AbortSignal): Promise<EvaluationJob[]> {
+  return request<EvaluationJob[]>("/api/evaluations", { signal });
+}
+
+export function getEvaluation(id: string, signal?: AbortSignal): Promise<EvaluationJob> {
+  return request<EvaluationJob>(`/api/evaluations/${segment(id)}`, { signal });
 }
 
 export function getEvaluationStages(signal?: AbortSignal): Promise<EvaluationStages> {
