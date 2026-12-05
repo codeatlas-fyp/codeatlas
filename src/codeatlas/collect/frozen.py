@@ -401,9 +401,14 @@ def _verified_squash(
         while stack:
             prefix, tree = stack.pop()
             for entry in tree:
+                if not isinstance(entry.name, str):
+                    return False
                 path = prefix + entry.name
                 if entry.type_str == "tree":
-                    stack.append((path + "/", git._repo[entry.id]))
+                    child = git._repo[entry.id]
+                    if not isinstance(child, pygit2.Tree):
+                        return False
+                    stack.append((path + "/", child))
                 else:
                     actual.add((path, str(entry.id), int(entry.filemode)))
         return expected == actual
@@ -433,22 +438,25 @@ def _corroborated_body_keys(
         merge = git._repo[pygit2.Oid(hex=merge_sha)]
     except (KeyError, ValueError, pygit2.GitError) as error:
         raise ConfigError("Frozen merge commit is unavailable in the local repository.") from error
+    if not isinstance(merge, pygit2.Commit):
+        return []
     ordinary = (
-        isinstance(merge, pygit2.Commit)
-        and len(merge.parent_ids) == 2
+        len(merge.parent_ids) == 2
         and str(merge.parent_ids[0]) == history["base_at_merge"]
         and str(merge.parent_ids[1]) == history["head_at_merge"]
     )
     squash = _verified_squash(merge, metadata, history, git)
     if not ordinary and not squash:
         notes.append(
-            "PR-body keys ignored: merge commit does not follow the historical base and head topology; "
+            "PR-body keys ignored: merge commit does not follow the historical base "
+            "and head topology; "
             "no independently corroborated squash relationship"
         )
         return []
     if squash:
         notes.append(
-            "PR-body squash corroboration v1: exact base parent, recorded PR closing number, and conflict-free three-way merge tree equality; no second parent claimed"
+            "PR-body squash corroboration v1: exact base parent, recorded PR closing number, "
+            "and conflict-free three-way merge tree equality; no second parent claimed"
         )
     pattern = re.compile(policy.workitem_key_pattern)
     in_body = set(pattern.findall(body))
