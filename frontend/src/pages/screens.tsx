@@ -23,14 +23,6 @@ export function EvaluatePage() {
   </>;
 }
 
-export function RunPage() {
-  const { id = "" } = useParams();
-  return <>
-    <PageHeader crumbs={[{ label: "Evaluations", to: "/evaluations" }, { label: shortHash(id, 8), mono: true }]} eyebrow="Evaluation" title="Run" sub="This page will update by itself while the evaluation runs." />
-    <Placeholder sources={[`GET /api/evaluations/${id}`, "GET /api/evaluation-stages"]} />
-  </>;
-}
-
 export function ComparePage() {
   const [params] = useSearchParams();
   const before = params.get("before") ?? "";
