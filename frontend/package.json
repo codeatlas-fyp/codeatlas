@@ -6,16 +6,24 @@
   "scripts": {
     "build": "tsc --noEmit && vite build",
     "build:local": "tsc --noEmit && vite build --outDir ../src/codeatlas/web/static/application --emptyOutDir",
-    "test": "vite build --ssr src/main.tsx --outDir .test-build && node --test test/*.test.mjs"
+    "test": "vitest run"
   },
   "dependencies": {
     "react": "19.2.3",
-    "react-dom": "19.2.3"
+    "react-dom": "19.2.3",
+    "react-router": "7.18.7"
   },
   "devDependencies": {
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/jest-dom": "8.0.0",
+    "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.14",
+    "@types/node": "22.20.7",
     "@types/react": "19.2.18",
     "@types/react-dom": "19.2.5",
+    "jsdom": "29.1.1",
     "typescript": "5.9.3",
-    "vite": "8.3.8"
+    "vite": "8.3.8",
+    "vitest": "5.1.2"
   }
 }
