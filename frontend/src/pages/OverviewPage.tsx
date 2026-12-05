@@ -1,9 +1,9 @@
 import { Link } from "react-router";
-import { listCases, listEvaluations } from "../api/endpoints";
-import type { CaseSummary } from "../api/types";
+import { getEvaluationStages, listCases, listEvaluations } from "../api/endpoints";
+import type { CaseSummary, EvaluationStages, EvaluationSummary } from "../api/types";
 import { dayLabel, formatUtc, shortHash } from "../app/format";
 import { PageHeader } from "../app/PageHeader";
-import { useResource } from "../hooks/useResource";
+import { useResource, type Resource } from "../hooks/useResource";
 import { Disclosure } from "../ui/Disclosure";
 import { EmptyState } from "../ui/EmptyState";
 import { ErrorNote } from "../ui/ErrorNote";
@@ -51,9 +51,40 @@ function CaseCard({ summary }: { summary: CaseSummary }) {
   </Disclosure>;
 }
 
+/** How many evaluations the Overview lists; the full history is on /app/evaluations. */
+const LATEST = 3;
+
+/** Stage label from GET /api/evaluation-stages; an id the API does not list is shown as is. */
+export function stageLabel(stages: Resource<EvaluationStages>, id: string): string {
+  if (stages.state !== "ready") return id;
+  return stages.data.stages.find((stage) => stage.id === id)?.label ?? id;
+}
+
+function LatestEvaluations({ evaluations, stages }: { evaluations: Resource<EvaluationSummary[]>; stages: Resource<EvaluationStages> }) {
+  if (evaluations.state === "loading") return <p className="meta" role="status">Loading evaluations…</p>;
+  if (evaluations.state === "error") return <ErrorNote error={evaluations.error} />;
+  if (evaluations.data.length === 0) {
+    return <EmptyState title="No evaluations yet" actions={<Link className="btn" to="/evaluate">Evaluate a pull request</Link>} />;
+  }
+  // The API lists evaluations newest first; React keeps that order.
+  return <div className="card" style={{ padding: "8px 10px" }}><div className="tablebox"><table>
+    <caption className="sr-only">Latest {Math.min(LATEST, evaluations.data.length)} of {evaluations.data.length} evaluations</caption>
+    <thead><tr><th scope="col">Pull request</th><th scope="col">Status</th><th scope="col">Stage</th><th scope="col">Verdict</th><th scope="col">Submitted</th><th scope="col"><span className="sr-only">Open</span></th></tr></thead>
+    <tbody>{evaluations.data.slice(0, LATEST).map((job) => <tr key={job.id}>
+      <td><span className="mono">{job.repository} · PR #{job.pull_request_number}</span></td>
+      <td><Tag>{job.status}</Tag></td>
+      <td>{stageLabel(stages, job.stage)}</td>
+      <td>{job.verdict ? <Stamp label={job.verdict} /> : <span className="missing">none yet</span>}</td>
+      <td className="mono">{formatUtc(job.created_at)}</td>
+      <td><Link to={`/evaluations/${encodeURIComponent(job.id)}`} aria-label={`Open evaluation of PR #${job.pull_request_number} submitted ${formatUtc(job.created_at) ?? ""}`}>Open</Link></td>
+    </tr>)}</tbody>
+  </table></div></div>;
+}
+
 export function OverviewPage({ today = new Date() }: { today?: Date }) {
   const cases = useResource(listCases, "cases");
   const evaluations = useResource(listEvaluations, "evaluations");
+  const stages = useResource(getEvaluationStages, "evaluation-stages");
   const latest = cases.state === "ready" ? cases.data[0] : undefined;
   return <>
     <PageHeader
@@ -68,7 +99,7 @@ export function OverviewPage({ today = new Date() }: { today?: Date }) {
         {cases.state === "error" && <ErrorNote error={cases.error} />}
       </Kpi>
       <Kpi hero eyebrow="Evaluations" value={evaluations.state === "ready" ? evaluations.data.length : "…"}>
-        {evaluations.state === "error" ? <ErrorNote error={evaluations.error} /> : <div className="sub">Submitted in this CodeAtlas, newest first in History.</div>}
+        {evaluations.state === "error" ? <ErrorNote error={evaluations.error} /> : <div className="sub">Submitted in this CodeAtlas. The latest are listed below.</div>}
       </Kpi>
       <Kpi eyebrow="Latest case">
         {latest ? <div className="row">
@@ -80,7 +111,7 @@ export function OverviewPage({ today = new Date() }: { today?: Date }) {
     </section>
 
     <div className="level-title"><h2>Evaluations</h2><Link to="/evaluations">All history</Link></div>
-    <div className="card"><EmptyState title="Evaluation cards arrive with the run screen">Stages and failure actions need GET /api/evaluation-stages.</EmptyState></div>
+    <LatestEvaluations evaluations={evaluations} stages={stages} />
 
     <div className="level-title" style={{ marginTop: 26 }}><h2>Cases</h2><Link to="/cases">All cases</Link></div>
     {cases.state === "loading" && <p className="meta" role="status">Loading cases…</p>}

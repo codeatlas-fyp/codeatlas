@@ -56,6 +56,17 @@ export interface CaseDetail {
   collection_notes: string[];
 }
 
+/** GET /api/evaluation-stages (EvaluationStagesV1). Labels and order come from the service. */
+export interface EvaluationStages {
+  schema_version: string;
+  stages: { id: string; label: string }[];
+  job_statuses: string[];
+  terminal_job_statuses: string[];
+  event_statuses: string[];
+  failure_codes: { code: string; message: string; action: string }[];
+  fallback_failure_code: string;
+}
+
 /** GET /api/evaluations item. Only the fields the shell reads. */
 export interface EvaluationSummary {
   id: string;

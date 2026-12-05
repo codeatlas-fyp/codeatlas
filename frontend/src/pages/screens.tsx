@@ -1,5 +1,6 @@
-import { useParams, useSearchParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
 import { PageHeader } from "../app/PageHeader";
+import { isFixtureMode, useSetup } from "../app/setup";
 import { shortHash } from "../app/format";
 import { Workspace } from "../features/workspace/Workspace";
 import { Placeholder } from "./Placeholder";
@@ -7,8 +8,19 @@ import { Placeholder } from "./Placeholder";
 // Page headers use the wording of the approved mock-up. Bodies are placeholders
 // until F2 to F5, except Evaluate, which keeps the existing working workspace.
 
+/** Shown on Evaluate when GET /api/setup reports fixture mode. */
+export function FixtureEvaluateNote() {
+  return <p className="note" role="note" style={{ marginBottom: 16 }}>
+    Fixture mode can evaluate only the recorded sandbox pull requests. Real cases are frozen bundles: see <Link to="/cases">Cases</Link>.
+  </p>;
+}
+
 export function EvaluatePage() {
-  return <Workspace />;
+  const fixtures = isFixtureMode(useSetup());
+  return <>
+    {fixtures && <FixtureEvaluateNote />}
+    <Workspace />
+  </>;
 }
 
 export function EvaluationsPage() {
