@@ -20,15 +20,8 @@ const codeFiles = walk(src).filter((path) => /\.(ts|tsx)$/.test(path));
 const styleFiles = walk(src).filter((path) => path.endsWith(".css"));
 const read = (path: string) => readFileSync(path, "utf8");
 
-/**
- * The workspace moved from the old main.tsx predates the no-domain-data rule.
- * It is kept because it works; its hard-coded rule id, outcome and status words
- * are listed as known gaps for F2 to F4. No other file may be added here.
- */
-const KNOWN_LEGACY = new Set([
-  "src/features/workspace/SemanticProvenance.tsx",
-  "src/features/workspace/Workspace.tsx",
-]);
+/** Files allowed to break the no-domain-data rule. Empty: the old workspace is gone. */
+const KNOWN_LEGACY = new Set<string>();
 
 describe("no domain data in src", () => {
   const checks: [string, RegExp][] = [

@@ -10,22 +10,22 @@ import { json } from "../support/api";
 import { renderApp } from "../support/render";
 
 const NOTE = "Fixture mode can evaluate only the recorded sandbox pull requests. Real cases are frozen bundles: see Cases.";
-const workspaceStubs = { "/api/evaluation-profiles": "pending", "/api/jira/projects": "pending", "/api/github/repositories": "pending" } as const;
+const evaluateStubs = { "/api/evaluation-profiles": "pending" } as const;
 
 describe("Evaluate in fixture mode", () => {
   it("explains what fixture mode can evaluate and links to Cases", async () => {
-    renderApp("/evaluate", { ...workspaceStubs, "/api/setup": json(setupFixtures) });
+    renderApp("/evaluate", { ...evaluateStubs, "/api/setup": json(setupFixtures) });
     const note = await screen.findByRole("note");
     expect(note).toHaveTextContent(NOTE);
     expect(note.querySelector("a")).toHaveAttribute("href", "/cases");
   });
 
   it("does not show the note in live mode or before setup answers", async () => {
-    const live = renderApp("/evaluate", { ...workspaceStubs, "/api/setup": json(setupLive) });
+    const live = renderApp("/evaluate", { ...evaluateStubs, "/api/setup": json(setupLive) });
     await screen.findByText("Live mode");
     expect(screen.queryByText(/Fixture mode can evaluate/)).toBeNull();
     live.unmount();
-    renderApp("/evaluate", { ...workspaceStubs, "/api/setup": "pending" });
+    renderApp("/evaluate", { ...evaluateStubs, "/api/setup": "pending" });
     expect(screen.queryByText(/Fixture mode can evaluate/)).toBeNull();
   });
 
