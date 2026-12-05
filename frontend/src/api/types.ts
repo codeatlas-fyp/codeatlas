@@ -195,6 +195,23 @@ export interface EvaluationStages {
   fallback_failure_code: string;
 }
 
+/** GET /api/evaluations/{id} and /api/evaluations items (jobs.service._job_public). */
+export interface EvaluationJob extends EvaluationSummary {
+  project_id: string;
+  base_sha: string | null;
+  head_sha: string | null;
+  attempt: number;
+  safe_error_code: string | null;
+  error: string | null;
+  started_at: string | null;
+  completed_at: string | null;
+  events: { id: number; stage: string; status: string; message: string; at: string; started_at: string | null; ended_at: string | null }[];
+  bundle_hash: string | null;
+  policy_source: string | null;
+  identity_map_source: string | null;
+  policy_hash: string | null;
+}
+
 /** GET /api/evaluations item. Only the fields the shell reads. */
 export interface EvaluationSummary {
   id: string;

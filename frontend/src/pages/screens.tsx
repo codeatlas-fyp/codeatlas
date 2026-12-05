@@ -23,13 +23,6 @@ export function EvaluatePage() {
   </>;
 }
 
-export function EvaluationsPage() {
-  return <>
-    <PageHeader eyebrow="History" title="Evaluations" sub="Every evaluation, newest first. Open one for its stages, or select two to compare." />
-    <Placeholder sources={["GET /api/evaluations"]} />
-  </>;
-}
-
 export function RunPage() {
   const { id = "" } = useParams();
   return <>
