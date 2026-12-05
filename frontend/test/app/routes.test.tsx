@@ -15,7 +15,7 @@ const viewHash = caseView.bundle_hash;
 // [path under /app, expected level-1 heading]
 const pages: [string, string][] = [
   ["/overview", "Overview"],
-  ["/evaluate", "Evaluations"], // the existing workspace keeps its own heading
+  ["/evaluate", "Evaluate a pull request"],
   ["/evaluations", "Evaluations"],
   ["/compare", "Compare two cases"],
   ["/cases", "Cases"],
@@ -37,10 +37,11 @@ describe("routes", () => {
     expect(screen.getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
   });
 
-  it("/evaluate still runs the existing workspace", async () => {
-    renderApp("/evaluate", { "/api/evaluation-profiles": "pending", "/api/jira/projects": "pending", "/api/github/repositories": "pending" });
-    expect(await screen.findByText("Start an evaluation")).toBeInTheDocument();
+  it("/evaluate opens the Evaluate page", async () => {
+    renderApp("/evaluate", { "/api/evaluation-profiles": "pending" });
+    expect(await screen.findByRole("heading", { level: 1, name: "Evaluate a pull request" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Evaluate" })).toHaveAttribute("aria-current", "page");
+    expect(screen.queryByText("Start an evaluation")).toBeNull();
   });
 
   it.each([

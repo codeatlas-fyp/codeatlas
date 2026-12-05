@@ -64,6 +64,14 @@ describe("request", () => {
     expect((init?.headers as Record<string, string>)["Content-Type"]).toBe("application/json");
   });
 
+  it("adds extra headers such as Idempotency-Key", async () => {
+    const spy = stubApi({ "/api/evaluations": json({ id: "e1" }, 202) });
+    await request("/api/evaluations", { method: "POST", body: { pull_request_number: 1 }, headers: { "Idempotency-Key": "k-1" } });
+    const headers = spy.mock.calls[0][1]?.headers as Record<string, string>;
+    expect(headers["Idempotency-Key"]).toBe("k-1");
+    expect(headers.Accept).toBe("application/json");
+  });
+
   it("throws the API message as is", async () => {
     stubApi({ "/api/evaluations": json(requestRejected, 409) });
     const error = await request("/api/evaluations", { method: "POST", body: { pull_request_number: 2 } }).catch((e: unknown) => e);
