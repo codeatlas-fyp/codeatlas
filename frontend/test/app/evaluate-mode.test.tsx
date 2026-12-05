@@ -3,7 +3,7 @@ import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import { SafeAccess, SAFE_ACCESS_TEXT } from "../../src/app/SafeAccess";
 import { isFixtureMode } from "../../src/app/setup";
-import { FixtureEvaluateNote } from "../../src/pages/screens";
+import { FixtureEvaluateNote } from "../../src/pages/EvaluatePage";
 import setupFixtures from "../fixtures/setup-fixtures.json";
 import setupLive from "../fixtures/setup-live.json";
 import { json } from "../support/api";
