@@ -15,11 +15,13 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from typer.testing import CliRunner
 
 from codeatlas.api.cases import evaluate_stored
 from codeatlas.bundle.canonical import canonical_bytes
 from codeatlas.bundle.replay import replay
-from codeatlas.bundle.store import BundleStore, load_bundle
+from codeatlas.bundle.store import BundleStore, load_bundle, load_verdict
+from codeatlas.cli import app
 from codeatlas.collect.git.repo import LocalRepo
 from codeatlas.collect.jira.recorder import FixtureJiraSource
 from codeatlas.errors import ConfigError, GitEvidenceIncomplete
@@ -32,10 +34,14 @@ from codeatlas.logging import EventLog
 from codeatlas.pipeline import ChangeSources, collect_and_evaluate, collect_bundle, evaluate_bundle
 from codeatlas.schema import CheckResult, EvidenceBundle
 from tests.frozen_cutoff_builder import snapshot
-from tests.integration.test_cutoff_criteria import V4Jira
+from tests.integration.test_cutoff_criteria import V4Jira, _cli, _FixedUuid
+from tests.integration.test_frozen_case import _make_v4
+from tests.integration.test_frozen_case import frozen_case as frozen_case  # noqa: F401
 from tests.integration.test_frozen_fix_xfail import _commit, _git, _new_repo, _remove_loose_object
+from tests.integration.test_git_preflight import _drop_head_fees_blob
 from tests.integration.test_pipeline_pr import JIRA, _request, _sources
 from tests.integration.test_pipeline_pr import sandbox as sandbox  # noqa: F401
+from tests.integration.test_pipeline_pr import sandbox as sandbox_fixture  # noqa: F401
 
 FEES = '''"""Late fees."""
 
@@ -468,3 +474,65 @@ def test_default_and_explicit_c9_4_requests_give_the_same_bytes(tmp_path: Path) 
 def test_unknown_c9_version_is_refused_before_collection(tmp_path: Path) -> None:
     with pytest.raises(ConfigError, match="Unknown C9 rule version: 6"):
         collect(tmp_path, MIX, c9_rule_version="6")
+
+
+# ---- collect-frozen: hidden --c9-rule-version -----------------------------------------------
+
+
+def test_c9_option_is_hidden_from_the_help() -> None:
+    output = CliRunner().invoke(app, ["collect-frozen", "--help"]).output
+    assert "--c9-rule-version" not in output
+
+
+def test_unknown_c9_option_fails_clearly(frozen_case: tuple[Path, Path], tmp_path: Path) -> None:
+    case, repo = frozen_case
+    code, output, folder = _cli(case, repo, tmp_path / "store", "--c9-rule-version", "6")
+    assert code == 2 and folder is None
+    flat = " ".join(output.replace(chr(0x2502), " ").split())  # the message is wrapped in a box
+    assert "unknown C9 rule version '6' (known: 4, 5)" in flat
+
+
+def test_explicit_c9_4_option_is_the_default_run(
+    frozen_case: tuple[Path, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    case, repo = frozen_case
+    _make_v4(case, available=True)
+    monkeypatch.setattr("codeatlas.cli.uuid.uuid4", lambda: _FixedUuid())
+    plain = _cli(case, repo, tmp_path / "plain")
+    explicit = _cli(case, repo, tmp_path / "explicit", "--c9-rule-version", "4")
+    assert plain[2] is not None and explicit[2] is not None, explicit[1]
+    assert (plain[0], plain[2].name) == (explicit[0], explicit[2].name)
+    assert load_bundle(plain[2]).c9_rule_version == "4"
+    assert load_verdict(plain[2]).ruleset_version.endswith(",C9@4")
+
+
+@pytest.mark.parametrize("cutoff", [False, True])
+def test_c9_5_option_runs_and_replays(
+    frozen_case: tuple[Path, Path], tmp_path: Path, cutoff: bool
+) -> None:
+    case, repo = frozen_case
+    _make_v4(case, available=True)
+    extra = ["--c9-rule-version", "5"] + (["--cutoff-criteria"] if cutoff else [])
+    code, output, folder = _cli(case, repo, tmp_path / "store", *extra)
+    assert folder is not None, output
+    bundle, verdict = load_bundle(folder), load_verdict(folder)
+    assert bundle.c9_rule_version == "5" and verdict.ruleset_version.endswith(",C9@5")
+    assert verdict.ruleset_version.startswith("C1@1-frozen4,")  # lifecycle rules unchanged
+    result = next(r for r in verdict.results if r.case == "C9")
+    assert result == c9(bundle)
+    if not cutoff:  # no criteria: the keyed change cannot be judged
+        assert result.outcome == "INSUFFICIENT_EVIDENCE" and "has no criteria" in result.message
+    assert replay(folder, evaluate_bundle).match
+    assert evaluate_stored(bundle, folder.name).model_dump() == verdict.model_dump()
+
+
+def test_c9_5_option_with_a_missing_git_object_exits_3(
+    frozen_case: tuple[Path, Path], request: pytest.FixtureRequest, tmp_path: Path
+) -> None:
+    case, repo = frozen_case
+    _, blob = _drop_head_fees_blob(request.getfixturevalue("sandbox_fixture"))
+    store = tmp_path / "store"
+    code, output, folder = _cli(case, repo, store, "--c9-rule-version", "5")
+    assert code == 3 and folder is None, output
+    assert "GitEvidenceIncomplete" in output and blob[:12] in output
+    assert not store.exists()
