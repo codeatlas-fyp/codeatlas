@@ -180,6 +180,12 @@ def evaluate_bundle(
             labelled_c9=bundle.c9_rule_version == "4",
             frozen_cutoff=bundle.frozen_jira_cutoff is not None,
             frozen_history=has_frozen_history(bundle),
+            conservative_frozen_timing=any(
+                isinstance(s, dict)
+                and isinstance(s.get("history"), dict)
+                and s["history"].get("timing_policy") == "notification-upper-bound-v1"
+                for s in (bundle.frozen_jira_cutoff or {}).values()
+            ),
         )
         if rules is None
         else rules
@@ -886,7 +892,12 @@ def _frozen_text_history(
             raise FrozenHistoryUnavailable("no frozen history adapter")
         issue, changelog = read_history(key, snapshot)
     except FrozenHistoryUnavailable as error:
-        snapshot["history"] = {"schema": 6, "status": "unavailable", "reason": str(error)}
+        snapshot["history"] = {
+            "schema": 6,
+            "status": "unavailable",
+            "reason": str(error),
+            "timing_policy": "notification-upper-bound-v1",
+        }
         return None
     context = LifecycleContext(
         policy=request.policy,
@@ -904,6 +915,26 @@ def _frozen_text_history(
         "source": issue.get("source"),
         "changelog_complete": complete if isinstance(complete, bool) else None,
         "text_edits": sum(len(entry["items"]) for entry in changelog),
+        "timing_policy": "notification-upper-bound-v1",
+        "timing_evidence": [
+            {
+                "event_id": event.evidence_id,
+                "observed_notification_time": event.at.isoformat()
+                if issue.get("source") == "apache_mail_archive"
+                else None,
+                "verified_edit_time": event.at.isoformat()
+                if issue.get("source") != "apache_mail_archive"
+                else None,
+                "inferred_interval": None,
+                "ordering_confidence": "unknown"
+                if issue.get("source") == "apache_mail_archive"
+                else "source-recorded-event-time",
+                "time_bound": "edit-not-after-notification"
+                if issue.get("source") == "apache_mail_archive"
+                else "source-recorded-event-time",
+            }
+            for event in rebuilt.events
+        ],
         # Every old value matched the text before it; only then can "no edit" be trusted. An
         # archive email carries no old value, so for the archive the chain is unknown (None).
         "chain_resolved": None

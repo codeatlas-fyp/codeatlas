@@ -30,6 +30,7 @@ from codeatlas.evaluate.rules.base import (
 )
 from codeatlas.schema import CheckResult, EvidenceBundle, LifecycleFacts, Policy, TraceLink
 
+D2_OPTION_A = "notification-upper-bound-v1"
 HISTORY_SCHEMA = 6
 CASES = frozenset({"C1", "C6"})
 ARCHIVE_SOURCE = "apache_mail_archive"
@@ -95,12 +96,13 @@ def _cutoff(snapshot: dict[str, Any]) -> datetime | None:
 class FrozenHistoryRule:
     """C1 or C6 on frozen evidence, judged key by key (frozen6)."""
 
-    def __init__(self, original: Rule):
+    def __init__(self, original: Rule, *, conservative_timing: bool = False):
         if original.case not in CASES:
             raise ValueError(f"frozen6 decides only C1 and C6, not {original.case}")
         self.original = original
+        self.conservative_timing = conservative_timing
         self.case = original.case
-        self.version = f"{original.version}-frozen6"
+        self.version = f"{original.version}-frozen6" + ("-d2a" if conservative_timing else "")
         self.required_evidence = original.required_evidence
 
     def check(self, bundle: EvidenceBundle, links: list[TraceLink], policy: Policy) -> CheckResult:
@@ -121,6 +123,14 @@ class FrozenHistoryRule:
         problem = _inconsistent(bundle, key, snapshot, history)
         if problem:
             return _unknown(problem)
+        if self.conservative_timing and history.get("source") == ARCHIVE_SOURCE:
+            # A notification bounds its edit from above only. Frozen archive evidence has
+            # no independently verified edit clock or validated lower-bound interval.
+            # A late notification therefore cannot prove a post-commit edit (D2 option A).
+            return _unknown(
+                "archive notification time bounds the edit from above only; "
+                "independent edit time and ordering are unknown; archive completeness unproven"
+            )
         result = self.original.check(_key_scoped(bundle, key), [], policy).outcome
         if result == "VIOLATED":
             return self._violation(bundle, key, history, policy)

@@ -37,6 +37,7 @@ def default_rules(
     labelled_c9: bool = False,
     frozen_cutoff: bool = False,
     frozen_history: bool = False,
+    conservative_frozen_timing: bool = False,
 ) -> tuple[Rule, ...]:
     """The rules every evaluation runs, in no particular order (order never matters)."""
     rules: tuple[Rule, ...] = (
@@ -63,7 +64,7 @@ def default_rules(
         # frozen bundle keeps frozen4, so stored verdicts replay unchanged.
         history_cases = {"C1", "C6"} if frozen_history else set()
         return tuple(
-            FrozenHistoryRule(rule)
+            FrozenHistoryRule(rule, conservative_timing=conservative_frozen_timing)
             if rule.case in history_cases
             else FrozenCutoffRule(rule)
             if rule.case in {"C1", "C3", "C4", "C6", "C8"}
