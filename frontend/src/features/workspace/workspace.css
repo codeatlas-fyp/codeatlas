@@ -1,0 +1,39 @@
+/* The existing workspace, restyled with the Sky and Sage tokens.
+   Replaces the old src/style.css. Scoped under .ws so it cannot leak into new screens. */
+.ws-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:16px;margin-bottom:14px}
+.ws-nav{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+.ws-nav a{display:inline-flex;align-items:center;border:1px solid var(--hair);background:var(--white);border-radius:999px;padding:6px 12px;font-weight:600;font-size:13px;color:var(--body);text-decoration:none}
+.ws-nav a:hover{border-color:var(--primary);color:var(--primary-d)}
+.ws p,.ws small{color:var(--muted)}
+.ws h2{margin:0 0 .5rem}
+.ws h3{margin:1.25rem 0 .5rem}
+.ws .section-head{display:flex;justify-content:space-between;align-items:flex-start;gap:1rem}
+.ws .columns{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+.ws .form-grid{display:flex;gap:.8rem;align-items:flex-end;margin-top:1rem}
+.ws label{display:grid;gap:.35rem;flex:1;font-size:13px;font-weight:700;color:var(--ink)}
+.ws select{font:inherit;width:100%;border:1px solid var(--hair);border-radius:var(--r-sm);padding:10px 12px;background:var(--white);color:var(--ink);min-height:44px}
+.ws select:focus{outline:2px solid var(--primary);outline-offset:1px}
+.ws button{font:inherit;font-weight:700;border:0;border-radius:999px;padding:11px 20px;min-height:44px;background:var(--primary);color:#fff;cursor:pointer}
+.ws button:hover{background:var(--primary-d)}
+.ws button:disabled{opacity:.5;cursor:not-allowed}
+.ws button.secondary{background:var(--white);color:var(--primary-d);border:1px solid var(--hair)}
+.ws summary{color:var(--primary-d)}
+.ws .history,.ws .checks{list-style:none;padding:0;margin:0}
+.ws .history li,.ws .checks li{border-top:1px solid var(--hair);padding:.75rem 0}
+.ws .history-button{display:flex;justify-content:space-between;gap:1rem;width:100%;text-align:left;color:inherit;background:transparent;border:0;border-radius:var(--r-sm);padding:.3rem;min-height:0;font-weight:400}
+.ws .history-button:hover{background:#F8FBFB}
+.ws .history-button span{color:var(--muted)}
+.ws .notice{background:#EEF3F4;padding:10px 12px;border-radius:var(--r-sm)}
+.ws .semantic-provenance.provisional{background:var(--review-t)}
+.ws .error{color:var(--fail)}
+.ws .notice.error{background:var(--fail-t)}
+.ws li small{display:block}
+.graph-visualization svg{display:block;width:min(100%,600px);height:auto;background:#F8FBFB;border:1px solid var(--hair);border-radius:var(--r-sm)}
+.graph-visualization circle{fill:var(--primary)}
+.graph-visualization text{fill:#fff;font-size:10px;font-weight:700}
+.graph-visualization marker path{fill:var(--muted)}
+.graph-edge{stroke:var(--muted);stroke-width:1.5}
+.graph-edge.uncertain{stroke-dasharray:5 4}
+.graph-edge.unknown{stroke-dasharray:1 4}
+.graph-legend{columns:2;overflow-wrap:anywhere}
+@media (max-width:900px){.ws .form-grid{flex-direction:column;align-items:stretch}.ws .columns{grid-template-columns:1fr}}
