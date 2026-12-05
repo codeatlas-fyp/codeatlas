@@ -10,20 +10,25 @@ a few tests then remove one piece of evidence from such a bundle.
 from __future__ import annotations
 
 import dataclasses
+import itertools
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from codeatlas.api.cases import evaluate_stored
+from codeatlas.bundle.replay import replay
+from codeatlas.bundle.store import BundleStore, load_bundle
 from codeatlas.collect.git.repo import LocalRepo
 from codeatlas.collect.jira.recorder import FixtureJiraSource
 from codeatlas.errors import GitEvidenceIncomplete
 from codeatlas.evaluate.links import bundle_links
+from codeatlas.evaluate.rules import default_rules, ruleset_version
 from codeatlas.evaluate.rules.c9_evidence_aware import C9EvidenceAware
 from codeatlas.evaluate.rules.c9_unexplained_change import C9LabelledSuggestions
 from codeatlas.evaluate.verdict import decide
 from codeatlas.logging import EventLog
-from codeatlas.pipeline import ChangeSources, collect_bundle
+from codeatlas.pipeline import ChangeSources, collect_bundle, evaluate_bundle
 from codeatlas.schema import CheckResult, EvidenceBundle
 from tests.frozen_cutoff_builder import snapshot
 from tests.integration.test_cutoff_criteria import V4Jira
@@ -374,3 +379,59 @@ def test_no_non_test_change_is_not_applicable(tmp_path: Path) -> None:
     bundle = collect(tmp_path, [("SBX-4 round the fee", "round")])
     result = c9(bundle.model_copy(update={"changed": []}))
     assert (result.outcome, result.required) == ("NOT_APPLICABLE", False)
+
+
+# ---- registration: only a bundle that says "5" is judged by C9@5 ----------------------------
+
+
+def _expected_ruleset(flags: dict[str, bool]) -> str:
+    """The ruleset string every flag combination gave before C9@5 existed."""
+    c5 = "1" if flags["legacy_c5"] else ("3" if flags["complete_file_inventory"] else "2")
+    c9 = (
+        "4"
+        if flags["labelled_c9"]
+        else "3"
+        if flags["advisory_c9"]
+        else ("2" if flags["semantic_run"] else "1")
+    )
+    f = "-frozen4" if flags["frozen_cutoff"] else ""
+    return f"C1@1{f},C2@1,C3@1{f},C4@1{f},C5@{c5},C6@1{f},C7@0-stub{f},C8@1{f},C9@{c9}"
+
+
+def test_default_rules_are_unchanged_for_every_existing_flag_combination() -> None:
+    names = [
+        "legacy_c5",
+        "complete_file_inventory",
+        "semantic_run",
+        "advisory_c9",
+        "labelled_c9",
+        "frozen_cutoff",
+    ]
+    for values in itertools.product([False, True], repeat=len(names)):
+        flags = dict(zip(names, values, strict=True))
+        assert ruleset_version(default_rules(**flags)) == _expected_ruleset(flags), flags
+    assert ruleset_version(default_rules()) == "C1@1,C2@1,C3@1,C4@1,C5@2,C6@1,C7@0-stub,C8@1,C9@1"
+
+
+def test_c9_5_replaces_only_c9_and_keeps_the_frozen_wrappers() -> None:
+    for frozen in (False, True):
+        old = ruleset_version(default_rules(labelled_c9=True, frozen_cutoff=frozen))
+        new = ruleset_version(
+            default_rules(labelled_c9=True, frozen_cutoff=frozen, evidence_aware_c9=True)
+        )
+        assert new == old.replace("C9@4", "C9@5")
+
+
+@pytest.mark.parametrize("version", ["4", "5"])
+def test_stored_bundle_is_judged_by_its_own_c9_version(tmp_path: Path, version: str) -> None:
+    bundle = collect(tmp_path, MIX).model_copy(update={"c9_rule_version": version})
+    store = BundleStore(tmp_path / "store")
+    bundle_hash = store.save(bundle)
+    stored = load_bundle(store.folder(bundle_hash))
+    verdict = evaluate_bundle(stored, bundle_hash)
+    assert verdict.ruleset_version.endswith(f",C9@{version}")
+    assert evaluate_stored(stored, bundle_hash).model_dump() == verdict.model_dump()
+    rule = C9EvidenceAware() if version == "5" else C9LabelledSuggestions()
+    assert next(r for r in verdict.results if r.case == "C9") == c9(stored, rule)
+    store.save_verdict(verdict)
+    assert replay(store.folder(bundle_hash), evaluate_bundle).match

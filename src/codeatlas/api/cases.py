@@ -112,6 +112,7 @@ def evaluate_stored(bundle: EvidenceBundle, bundle_hash: str) -> Verdict:
         legacy_c5="pr_author_login" not in bundle.model_fields_set,
         complete_file_inventory="changed_files" in bundle.model_fields_set,
         semantic_run=bundle.semantic_run is not None,
+        evidence_aware_c9=bundle.c9_rule_version == "5",
         advisory_c9=bundle.c9_rule_version == "3",
         labelled_c9=bundle.c9_rule_version == "4",
         frozen_cutoff=bundle.frozen_jira_cutoff is not None,
