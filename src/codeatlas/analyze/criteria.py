@@ -1,7 +1,7 @@
 """Acceptance-criteria splitter (spec §6 `analyze.criteria`, step-12/13).
 
 Given a requirement's description text + version, produce one `Criterion`
-per acceptance criterion. Two versions exist; the caller picks one and the bundle
+per acceptance criterion. Versioned extractors exist; the caller picks one and the bundle
 records which (`extractor_versions["criteria"]`).
 
 criteria@0.1.0 (`EXTRACTOR_VERSION`, the default, unchanged):
@@ -31,6 +31,9 @@ criteria@0.2.0 (`WIKI_EXTRACTOR_VERSION`, TECH-017, opt-in):
 0.2.0 changes the criteria of some existing case packets (built with 0.1.0), so it is not the
 default anywhere; switching any run or protocol to it is Areej's decision.
 
+criteria@0.2.1 removes a retained Jira mail previous-value suffix only when its
+anchored notice grammar matches; 0.1.0 and 0.2.0 are unchanged.
+
 Pure function. No I/O.
 """
 
@@ -43,6 +46,7 @@ from codeatlas.schema import Criterion
 
 EXTRACTOR_VERSION = "criteria@0.1.0"
 WIKI_EXTRACTOR_VERSION = "criteria@0.2.0"
+CLEAN_WIKI_EXTRACTOR_VERSION = "criteria@0.2.1"
 MIN_LIST_ITEMS = 2
 
 _AC_HEADER_RE = re.compile(
@@ -110,9 +114,40 @@ def _split_0_2_0(requirement_key: str, version_no: int, description: str) -> lis
     return _criteria(requirement_key, version_no, texts, derived=True)
 
 
+def _active_notice_text(description: str) -> str:
+    """Remove a retained Jira mail notice's previous-value suffix, never inline prose.
+
+    The indented standalone marker must be outside wiki literal blocks and followed
+    by a quoted Jira key header and quoted title underline. Older extractors do not
+    use this function, so their recorded output stays reproducible.
+    """
+    lines = description.splitlines(keepends=True)
+    block: str | None = None
+    for index, line in enumerate(lines):
+        literal = block is not None or _WIKI_BLOCK_RE.match(line.lstrip()) is not None
+        for token in _WIKI_BLOCK_RE.finditer(line):
+            if block is None:
+                block = token.group(1)
+            elif block == token.group(1):
+                block = None
+        if literal or re.fullmatch(r"[ \t]{2,}was:[ \t]*(?:\r?\n)?", line) is None:
+            continue
+        suffix = "".join(lines[index + 1 :])
+        if re.search(r"(?m)^>[ \t]+Key:[ \t]+[A-Z][A-Z0-9_]*-\d+[ \t]*$", suffix) and re.search(
+            r"(?m)^>[ \t]+-{3,}[ \t]*$", suffix
+        ):
+            return "".join(lines[:index]).rstrip()
+    return description
+
+
+def _split_0_2_1(requirement_key: str, version_no: int, description: str) -> list[Criterion]:
+    return _split_0_2_0(requirement_key, version_no, _active_notice_text(description))
+
+
 _SPLITTERS: dict[str, Callable[[str, int, str], list[Criterion]]] = {
     EXTRACTOR_VERSION: _split_0_1_0,
     WIKI_EXTRACTOR_VERSION: _split_0_2_0,
+    CLEAN_WIKI_EXTRACTOR_VERSION: _split_0_2_1,
 }
 EXTRACTOR_VERSIONS = frozenset(_SPLITTERS)  # every version split_criteria accepts
 
