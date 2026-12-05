@@ -1,0 +1,83 @@
+# View API for the React application (PR A1)
+
+The React application renders what the backend decides. These read-only routes serialise the
+view models in `src/codeatlas/views/` (moved unchanged from `web/views.py`), the same functions
+the Jinja pages render. React must not recompute rule logic, historical ordering, evidence
+attribution or identity resolution; it may sort, filter and format dates for display.
+
+Every response is an explicit Pydantic model in `src/codeatlas/api/views.py` with a
+`schema_version`. Layout values (SVG paths, x/y, CSS grid columns, bar widths) are left out.
+Evidence `href` values are `http(s)` only, otherwise `null`. Every route is a `GET`.
+
+| Route | Model | Built from |
+|---|---|---|
+| `GET /api/cases/{hash}/view` | `CaseViewV1` (`case-view-v1`) | `case_detail` |
+| `GET /api/cases/{hash}/requirements/{key}/view` | `RequirementViewV1` (`requirement-view-v1`) | `requirement_view`, `history_provenance` |
+| `GET /api/cases/{hash}/links/view` | `LinksViewV1` (`links-view-v1`) | `links_view` |
+| `GET /api/evaluation-stages` | `EvaluationStagesV1` (`evaluation-stages-v1`) | `jobs.service.STAGES`, `_stage_message`, `_safe_failure_message` |
+
+Replay hash grouping (G4) is done by the client from `GET /api/cases/{hash}/replay`.
+The field-by-field schemas are in `/openapi.json`; React generates its types from it.
+
+## Notes per route
+
+**Case view.** `deciding_rule` (1 FAIL, 2 REVIEW, 3 UNKNOWN, 4 PASS) is the row of the verdict
+table the view computes; if it ever disagreed with the stored verdict the route returns
+`500 internal_error` rather than show an inconsistent page. `checks` keep the backend order
+(violated, missing evidence, satisfied, not checked). A check that did not run in the ruleset
+has `outcome`, `severity` and `required` set to `null`.
+
+**Requirement view.** Events keep the page order; `at` is UTC and `at_label` is the page's text.
+Version bands give `first_event_index` and `last_event_index` instead of grid columns.
+Implementers carry `resolved: false` when the identity map does not know them; the name is
+never guessed. The page shows one note; the JSON keeps `unresolved_note` (text that could not be
+rebuilt) and `history_note` (frozen6 partial history) apart. `criteria` carries the criterion
+provenance fields from PR #64 (`source`, `cutoff`, `text_sha256`, `timeline_complete`).
+
+**Links view.** `suggestions_are_unverified` is always `true`: semantic suggestions are never
+proof. Candidates carry raw `bm25_rank`, `dense_rank` and `fused_score`. A candidate without a
+trace link has state `UNRESOLVED`, as on the page. `/graph` and `/semantic-runs` are unchanged.
+
+**Evaluation stages.** The 13 stages in service order. `queued` and `complete` have no label in
+`jobs.service`, so the API names them "Queued" and "Completed" (plan GAP-S1). Each failure code
+has its service message and an action: `reconnect_jira`, `reconnect_github`,
+`check_repository`, `refresh_prs`, `submit_again` or `none` (`worker_lost` is terminal; the
+`evaluation_failed` fallback names no single action). A job code not in the list uses
+`fallback_failure_code`.
+
+## Errors
+
+Every `/api` error has one shape: `{"error": {"code", "message", "details"}}`.
+
+- Case routes: `case_not_found` (404), `requirement_not_in_case` (404), `bundle_corrupt` (422).
+- Other routes now return the route's own code as `error.code` (for example
+  `pull_request_not_open`), not `request_rejected` with the code nested in `message`.
+  Coded 502 errors (`github_unavailable`, `invalid_pull_request_metadata`) are returned as such
+  instead of a generic `internal_error`. Plain-text details keep `request_rejected`.
+- FastAPI request-validation errors (422 with `{"detail": [...]}`) are not changed by A1.
+
+## The React routes
+
+`GET /app/{path}` returns the React `index.html` for every deep link (for example
+`/app/cases/<hash>/links`), so a refresh or a bookmark works. Assets stay under
+`/static/application/`. Unknown `/api/...` paths still get the JSON error, never the index.
+
+## Open gaps (not changed in A1; need a team decision)
+
+- **GAP-V1** `latest_approved` is `false` for a key with no stored versions (every frozen6 key),
+  as on the page. Proposed: `null` and "not recorded". Areej decides the wording.
+- **GAP-W1** The C9 name still says "Advisory" under C9@5, where C9 can block PASS.
+- **GAP-P1** Evidence notes, timeline details and implementer names fall back to the commit
+  author's git email when the commit has no GitHub login. The pages already show this; the
+  JSON repeats it for parity. A decision is needed before the UI may show any email.
+
+## Tests
+
+- `tests/unit/test_api_views.py` and `tests/integration/test_api_views_frozen.py` compare the
+  JSON with the view models (`tests/view_parity.py`) for the committed fixture, the sample
+  bundle, a no-key case, a multi-key case, frozen6 (REST and mail-archive history), C9@5
+  undetermined and a C9@5 two-key case with criterion provenance, plus tampered and unknown
+  bundles. They also check that no response holds a token field or a non-http(s) href.
+- `tests/unit/test_api_stages.py` covers G5, `tests/unit/test_api_errors.py` every documented
+  submit error code, `tests/unit/test_spa_fallback.py` the `/app` fallback, and
+  `tests/unit/test_views_module.py` the module move.
