@@ -46,7 +46,7 @@ from codeatlas.errors import (
 from codeatlas.evaluate.links import bundle_links
 from codeatlas.evaluate.rules import default_rules, has_frozen_history, ruleset_version
 from codeatlas.evaluate.rules.base import NOTE_APPROVERS_UNKNOWN, Rule
-from codeatlas.evaluate.rules.c9_evidence_aware import SELECTABLE_VERSIONS as C9_RULE_VERSIONS
+from codeatlas.evaluate.rules.c9_versions import SELECTABLE_VERSIONS as C9_RULE_VERSIONS
 from codeatlas.evaluate.verdict import decide, run_rules
 from codeatlas.logging import EventLog
 from codeatlas.schema import (
@@ -176,6 +176,7 @@ def evaluate_bundle(
             complete_file_inventory="changed_files" in bundle.model_fields_set,
             semantic_run=bundle.semantic_run is not None,
             evidence_aware_c9=bundle.c9_rule_version == "5",
+            attribution_aware_c9=bundle.c9_rule_version == "6",
             advisory_c9=bundle.c9_rule_version == "3",
             labelled_c9=bundle.c9_rule_version == "4",
             frozen_cutoff=bundle.frozen_jira_cutoff is not None,

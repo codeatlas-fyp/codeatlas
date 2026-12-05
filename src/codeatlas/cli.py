@@ -23,7 +23,7 @@ from codeatlas.collect.jira.client import JiraClient
 from codeatlas.collect.jira.recorder import FixtureJiraSource
 from codeatlas.config import Settings, load_change, load_identity_map, load_policy
 from codeatlas.errors import CodeAtlasError, ConfigError
-from codeatlas.evaluate.rules.c9_evidence_aware import SELECTABLE_VERSIONS as C9_RULE_VERSIONS
+from codeatlas.evaluate.rules.c9_versions import SELECTABLE_VERSIONS as C9_RULE_VERSIONS
 from codeatlas.logging import EventLog
 from codeatlas.pipeline import (
     ChangeSources,

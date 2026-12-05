@@ -27,6 +27,7 @@ from codeatlas.collect.jira.recorder import FixtureJiraSource
 from codeatlas.errors import ConfigError, GitEvidenceIncomplete
 from codeatlas.evaluate.links import bundle_links
 from codeatlas.evaluate.rules import default_rules, ruleset_version
+from codeatlas.evaluate.rules.c9_attribution_aware import C9AttributionAware
 from codeatlas.evaluate.rules.c9_evidence_aware import C9EvidenceAware
 from codeatlas.evaluate.rules.c9_unexplained_change import C9LabelledSuggestions
 from codeatlas.evaluate.verdict import decide
@@ -430,7 +431,7 @@ def test_c9_5_replaces_only_c9_and_keeps_the_frozen_wrappers() -> None:
         assert new == old.replace("C9@4", "C9@5")
 
 
-@pytest.mark.parametrize("version", ["4", "5"])
+@pytest.mark.parametrize("version", ["4", "5", "6"])
 def test_stored_bundle_is_judged_by_its_own_c9_version(tmp_path: Path, version: str) -> None:
     bundle = collect(tmp_path, MIX).model_copy(update={"c9_rule_version": version})
     store = BundleStore(tmp_path / "store")
@@ -439,7 +440,7 @@ def test_stored_bundle_is_judged_by_its_own_c9_version(tmp_path: Path, version: 
     verdict = evaluate_bundle(stored, bundle_hash)
     assert verdict.ruleset_version.endswith(f",C9@{version}")
     assert evaluate_stored(stored, bundle_hash).model_dump() == verdict.model_dump()
-    rule = C9EvidenceAware() if version == "5" else C9LabelledSuggestions()
+    rule = {"4": C9LabelledSuggestions, "5": C9EvidenceAware, "6": C9AttributionAware}[version]()
     assert next(r for r in verdict.results if r.case == "C9") == c9(stored, rule)
     store.save_verdict(verdict)
     assert replay(store.folder(bundle_hash), evaluate_bundle).match
@@ -473,8 +474,8 @@ def test_default_and_explicit_c9_4_requests_give_the_same_bytes(tmp_path: Path) 
 
 
 def test_unknown_c9_version_is_refused_before_collection(tmp_path: Path) -> None:
-    with pytest.raises(ConfigError, match="Unknown C9 rule version: 6"):
-        collect(tmp_path, MIX, c9_rule_version="6")
+    with pytest.raises(ConfigError, match="Unknown C9 rule version: 99"):
+        collect(tmp_path, MIX, c9_rule_version="99")
 
 
 # ---- collect-frozen: hidden --c9-rule-version -----------------------------------------------
@@ -487,10 +488,10 @@ def test_c9_option_is_hidden_from_the_help() -> None:
 
 def test_unknown_c9_option_fails_clearly(frozen_case: tuple[Path, Path], tmp_path: Path) -> None:
     case, repo = frozen_case
-    code, output, folder = _cli(case, repo, tmp_path / "store", "--c9-rule-version", "6")
+    code, output, folder = _cli(case, repo, tmp_path / "store", "--c9-rule-version", "99")
     assert code == 2 and folder is None
     flat = " ".join(output.replace(chr(0x2502), " ").split())  # the message is wrapped in a box
-    assert "unknown C9 rule version '6' (known: 4, 5)" in flat
+    assert "unknown C9 rule version '99' (known: 4, 5, 6)" in flat
 
 
 def test_explicit_c9_4_option_is_the_default_run(
@@ -537,3 +538,14 @@ def test_c9_5_option_with_a_missing_git_object_exits_3(
     assert code == 3 and folder is None, output
     assert "GitEvidenceIncomplete" in output and blob[:12] in output
     assert not store.exists()
+
+
+def test_explicit_c9_6_option_records_new_rule(frozen_case, tmp_path):
+    case, repo = frozen_case
+    _make_v4(case, available=True)
+    code, output, folder = _cli(case, repo, tmp_path / "store6", "--c9-rule-version", "6")
+    assert code in {0, 1, 2}, output
+    assert folder is not None
+    assert load_bundle(folder).c9_rule_version == "6"
+    assert load_verdict(folder).ruleset_version.endswith(",C9@6")
+    assert replay(folder, evaluate_bundle).match
