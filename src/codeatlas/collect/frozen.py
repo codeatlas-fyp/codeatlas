@@ -379,7 +379,9 @@ def _corroborated_body_keys(
     """Keys in the frozen PR body that the merge commit message also contains, sorted.
 
     The merge commit is read from the local repository and must sit on the base branch at the
-    merge (first parent `base_at_merge`). Without a recorded merge commit no body key counts.
+    merge (first parent `base_at_merge`, second parent `head_at_merge`). Exactly two
+    parents are required; squash/rebase corroboration is not supported. Without a recorded
+    merge commit no body key counts.
     """
     merge_sha = metadata.get("merge_commit_sha")
     if not isinstance(body, str) or not body or not isinstance(merge_sha, str):
@@ -390,10 +392,13 @@ def _corroborated_body_keys(
         raise ConfigError("Frozen merge commit is unavailable in the local repository.") from error
     if (
         not isinstance(merge, pygit2.Commit)
-        or not merge.parent_ids
+        or len(merge.parent_ids) != 2
         or (str(merge.parent_ids[0]) != history["base_at_merge"])
+        or (str(merge.parent_ids[1]) != history["head_at_merge"])
     ):
-        raise ConfigError("Frozen merge commit does not follow the historical base.")
+        raise ConfigError(
+            "Frozen merge commit does not follow the historical base and head topology."
+        )
     pattern = re.compile(policy.workitem_key_pattern)
     in_body = set(pattern.findall(body))
     keys = sorted(in_body & set(pattern.findall(merge.message)))

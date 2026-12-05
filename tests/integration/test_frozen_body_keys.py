@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 import pygit2
+import pytest
 import yaml
 from typer.testing import CliRunner
 
@@ -113,3 +114,35 @@ def test_merge_commit_off_the_historical_base_is_refused(frozen_case, tmp_path):
     result, _, _ = _run(case, repo, tmp_path / "out")
     assert result.exit_code == 4
     assert "merge commit does not follow" in result.output
+
+
+@pytest.mark.parametrize(
+    "kind",
+    ["wrong_second_parent", "wrong_head", "missing_parent", "unrelated_merge", "tampered_key"],
+)
+def test_body_key_rejects_inconsistent_merge_evidence(frozen_case, tmp_path, kind):
+    case, repo = frozen_case
+    _body_only_key(case, repo, in_merge_commit=True)
+    metadata_path = case / "case.yaml"
+    metadata = yaml.safe_load(metadata_path.read_text(encoding="utf-8"))
+    git = pygit2.Repository(str(repo))
+    base = pygit2.Oid(hex=metadata["base_at_merge"])
+    head = git[pygit2.Oid(hex=metadata["head_at_merge"])]
+    sig = pygit2.Signature("merger", "merger@example.test", 1_760_000_200, 0)
+    if kind == "wrong_head":
+        metadata["head_at_merge"] = str(base)
+    elif kind == "tampered_key":
+        pr_path = case / "sources/pr.json"
+        pr = json.loads(pr_path.read_text(encoding="utf-8"))
+        pr["body"] = pr["body"].replace("SBX-9", "SBX-10")
+        pr_path.write_text(json.dumps(pr), encoding="utf-8")
+    else:
+        other = git.create_commit(None, sig, sig, "Unrelated change", head.tree_id, [base])
+        parents = [base] if kind == "missing_parent" else [base, other]
+        merge = git.create_commit(None, sig, sig, "Also fixes SBX-9.\n", head.tree_id, parents)
+        metadata["merge_commit_sha"] = str(merge)
+    metadata_path.write_text(yaml.safe_dump(metadata), encoding="utf-8")
+    _refresh_manifest(case)
+    result, bundle, _ = _run(case, repo, tmp_path / "out")
+    assert result.exit_code == 4, result.output
+    assert bundle is None
