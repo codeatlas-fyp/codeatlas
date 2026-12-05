@@ -1,9 +1,10 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import { CaseOverviewTab } from "../pages/case/CaseOverviewTab";
+import { ReplayTab } from "../pages/case/ReplayTab";
 import { CasesPage } from "../pages/CasesPage";
 import { OverviewPage } from "../pages/OverviewPage";
 import {
-  ComparePage, ConnectionsPage, EvaluatePage, EvaluationsPage, GraphTab, LinksTab, ProjectPage, ReplayTab, RequirementTab, RunPage,
+  ComparePage, ConnectionsPage, EvaluatePage, EvaluationsPage, GraphTab, LinksTab, ProjectPage, RequirementTab, RunPage,
 } from "../pages/screens";
 import { CaseLayout } from "./CaseLayout";
 import { NotFound } from "./NotFound";
