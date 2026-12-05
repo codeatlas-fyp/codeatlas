@@ -1,0 +1,41 @@
+[
+  {
+    "bundle_hash": "cb973272d317b0a5f00d9a1e2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e",
+    "repo": "codeatlas-fyp/codeatlas-sandbox",
+    "pr_number": 2,
+    "keys": ["SBX-2"],
+    "verdict": "FAIL",
+    "evaluated_at": "2026-10-04T04:00:00Z",
+    "title": "Return a book",
+    "author_login": "user-02",
+    "findings": { "PASS": 2, "FAIL": 1, "REVIEW": 3, "UNKNOWN": 3 },
+    "corrupt": false,
+    "error": null
+  },
+  {
+    "bundle_hash": "7a01c9e45b20aa11bb22cc33dd44ee55ff66778899aabbccddeeff0011223344",
+    "repo": "codeatlas-fyp/codeatlas-sandbox",
+    "pr_number": 1,
+    "keys": ["SBX-4", "SBX-9"],
+    "verdict": "UNKNOWN",
+    "evaluated_at": "2026-10-12T12:00:00Z",
+    "title": null,
+    "author_login": "user-01",
+    "findings": { "PASS": 1, "FAIL": 0, "REVIEW": 0, "UNKNOWN": 7 },
+    "corrupt": false,
+    "error": null
+  },
+  {
+    "bundle_hash": "ffffffff00000000111111112222222233333333444444445555555566666666",
+    "repo": null,
+    "pr_number": null,
+    "keys": [],
+    "verdict": null,
+    "evaluated_at": null,
+    "title": null,
+    "author_login": null,
+    "findings": { "PASS": 0, "FAIL": 0, "REVIEW": 0, "UNKNOWN": 0 },
+    "corrupt": true,
+    "error": "Stored evaluation data failed validation."
+  }
+]

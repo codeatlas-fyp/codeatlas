@@ -1,0 +1,6 @@
+{
+  "jira": { "connected": true, "mode": "valid", "display_name": "Sandbox Reader" },
+  "github": { "connected": false },
+  "project": null,
+  "source_mode": "live"
+}
