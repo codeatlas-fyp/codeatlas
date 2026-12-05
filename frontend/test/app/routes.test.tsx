@@ -2,6 +2,7 @@ import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import caseView from "../fixtures/case-view.json";
 import graph from "../fixtures/graph.json";
+import jobs from "../fixtures/jobs.json";
 import linksView from "../fixtures/links-view.json";
 import replayMatch from "../fixtures/replay-match.json";
 import requirementView from "../fixtures/requirement-view.json";
@@ -16,7 +17,6 @@ const pages: [string, string][] = [
   ["/overview", "Overview"],
   ["/evaluate", "Evaluations"], // the existing workspace keeps its own heading
   ["/evaluations", "Evaluations"],
-  ["/evaluations/ev_3f1a0001", "Run"],
   ["/compare?before=ev_a&after=ev_b", "Compare two evaluations"],
   ["/cases", "Cases"],
   ["/connections", "Connections"],
@@ -77,11 +77,12 @@ describe("routes", () => {
     expect(screen.getByRole("link", { name: "All cases" })).toHaveAttribute("href", "/cases");
   });
 
-  it("placeholders name the API they will read", async () => {
-    renderApp("/evaluations/ev_3f1a0001");
-    expect(await screen.findByText("GET /api/evaluations/ev_3f1a0001")).toBeInTheDocument();
-    expect(screen.getByText("GET /api/evaluation-stages")).toBeInTheDocument();
-    expect(screen.getByRole("navigation", { name: "Breadcrumb" })).toHaveTextContent("Evaluations›ev_3f1a0…");
+  it("/evaluations/:id opens the Run page for that evaluation", async () => {
+    const job = jobs[0];
+    renderApp(`/evaluations/${job.id}`, { [`/api/evaluations/${job.id}`]: json(job) });
+    expect(await screen.findByRole("list", { name: "Evaluation stages" })).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Breadcrumb" })).toHaveTextContent(`Evaluations›${job.id.slice(0, 8)}…`);
+    expect(screen.queryByText("This screen is not built yet")).toBeNull();
   });
 
   it("compare shows the selected evaluations from the query string", async () => {
