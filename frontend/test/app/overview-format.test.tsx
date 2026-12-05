@@ -2,8 +2,9 @@ import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import { dayLabel, formatUtc, shortHash } from "../../src/app/format";
-import { OverviewPage, verdictCounts } from "../../src/pages/OverviewPage";
+import { OverviewPage, stageLabel, verdictCounts } from "../../src/pages/OverviewPage";
 import cases from "../fixtures/cases.json";
+import evaluationStages from "../fixtures/evaluation-stages.json";
 import evaluations from "../fixtures/evaluations.json";
 import { json, stubApi } from "../support/api";
 
@@ -75,6 +76,55 @@ describe("Overview", () => {
       "/api/evaluations": json({ error: { code: "request_rejected", message: "Evaluations are unavailable.", details: {} } }, 503),
     });
     expect((await screen.findAllByText("The request could not be completed.")).length).toBeGreaterThan(0);
-    expect(await screen.findByText("Evaluations are unavailable.")).toBeInTheDocument();
+    expect(await screen.findAllByText("Evaluations are unavailable.")).toHaveLength(2); // summary card and list
+  });
+});
+
+describe("Overview evaluations", () => {
+  const many = Array.from({ length: 5 }, (_, index) => ({
+    ...evaluations[1], id: `ev_${index}`, pull_request_number: index + 1, created_at: `2026-12-0${index + 1}T09:00:00Z`,
+  }));
+
+  it("lists the latest three evaluations in API order with stage labels from the API", async () => {
+    renderOverview({ "/api/cases": json(cases), "/api/evaluations": json(many), "/api/evaluation-stages": json(evaluationStages) });
+    const table = await screen.findByRole("table", { name: "Latest 3 of 5 evaluations" });
+    const rows = within(table).getAllByRole("row").slice(1);
+    expect(rows).toHaveLength(3);
+    expect(rows.map((row) => within(row).getByText(/PR #/).textContent)).toEqual([
+      "codeatlas-fyp/codeatlas-sandbox · PR #1", "codeatlas-fyp/codeatlas-sandbox · PR #2", "codeatlas-fyp/codeatlas-sandbox · PR #3",
+    ]);
+    expect(within(rows[0]).getByText("Completed")).toBeInTheDocument(); // label for stage "complete"
+    expect(within(rows[0]).getByText("succeeded")).toHaveClass("tag");
+    expect(within(rows[0]).getByText("FAIL")).toHaveClass("stamp--fail");
+    expect(within(rows[0]).getByRole("link", { name: /Open evaluation of PR #1/ })).toHaveAttribute("href", "/evaluations/ev_0");
+    const kpi = screen.getByRole("region", { name: "Summary" });
+    expect(within(kpi).getByText("5")).toHaveClass("big");
+    expect(screen.queryByText(/arrive with/)).toBeNull();
+  });
+
+  it("shows the stage id as sent when the stages list does not name it, and none yet without a verdict", async () => {
+    renderOverview({ "/api/cases": json(cases), "/api/evaluations": json(evaluations), "/api/evaluation-stages": json({ ...evaluationStages, stages: [] }) });
+    const table = await screen.findByRole("table");
+    const running = within(table).getAllByRole("row")[1];
+    expect(within(running).getByText("semantic")).toBeInTheDocument();
+    expect(within(running).getByText("none yet")).toHaveClass("missing");
+  });
+
+  it("shows an empty state with a way to evaluate, and API errors as sent", async () => {
+    const empty = renderOverview({ "/api/cases": json([]), "/api/evaluations": json([]), "/api/evaluation-stages": json(evaluationStages) });
+    expect(await screen.findByRole("heading", { name: "No evaluations yet" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Evaluate a pull request" })).toHaveAttribute("href", "/evaluate");
+    empty.unmount();
+    renderOverview({ "/api/cases": json([]), "/api/evaluations": json({ error: { code: "internal_error", message: "History is unavailable.", details: {} } }, 500) });
+    expect((await screen.findAllByText("History is unavailable.")).length).toBeGreaterThan(0);
+  });
+});
+
+describe("stageLabel", () => {
+  it("uses the API label, or the id while stages are loading or unknown", () => {
+    const ready = { state: "ready" as const, data: evaluationStages };
+    expect(stageLabel(ready, "semantic")).toBe("Matching criteria to code");
+    expect(stageLabel(ready, "not-a-stage")).toBe("not-a-stage");
+    expect(stageLabel({ state: "loading" }, "semantic")).toBe("semantic");
   });
 });
