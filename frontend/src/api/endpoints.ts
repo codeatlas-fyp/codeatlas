@@ -1,5 +1,5 @@
 import { request } from "./client";
-import type { CaseDetail, CaseSummary, EvaluationStages, EvaluationSummary, Setup } from "./types";
+import type { CaseSummary, CaseView, EvaluationStages, EvaluationSummary, ReplayOutcome, Setup } from "./types";
 
 const segment = encodeURIComponent;
 
@@ -11,8 +11,17 @@ export function listCases(signal?: AbortSignal): Promise<CaseSummary[]> {
   return request<CaseSummary[]>("/api/cases", { signal });
 }
 
-export function getCase(bundleHash: string, signal?: AbortSignal): Promise<CaseDetail> {
-  return request<CaseDetail>(`/api/cases/${segment(bundleHash)}`, { signal });
+export function getCaseView(bundleHash: string, signal?: AbortSignal): Promise<CaseView> {
+  return request<CaseView>(`/api/cases/${segment(bundleHash)}/view`, { signal });
+}
+
+export function getReplay(bundleHash: string, signal?: AbortSignal): Promise<ReplayOutcome> {
+  return request<ReplayOutcome>(`/api/cases/${segment(bundleHash)}/replay`, { signal });
+}
+
+/** Path of the raw replay JSON, for the "Raw JSON" link. */
+export function replayJsonPath(bundleHash: string): string {
+  return `/api/cases/${segment(bundleHash)}/replay`;
 }
 
 export function listEvaluations(signal?: AbortSignal): Promise<EvaluationSummary[]> {
