@@ -50,13 +50,6 @@ export function ComparePage() {
   </>;
 }
 
-export function CasesPage() {
-  return <>
-    <PageHeader eyebrow="Stored cases" title="Cases" sub="Every stored evaluation. Corrupt cases stay listed and are never hidden." />
-    <Placeholder sources={["GET /api/cases"]} />
-  </>;
-}
-
 export function CaseOverviewTab() {
   const { hash = "" } = useParams();
   return <Placeholder sources={[`GET /api/cases/${shortHash(hash)}/view`]} />;

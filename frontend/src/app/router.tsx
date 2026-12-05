@@ -1,18 +1,16 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
+import { CasesPage } from "../pages/CasesPage";
 import { OverviewPage } from "../pages/OverviewPage";
 import {
-  CaseOverviewTab, CasesPage, ComparePage, ConnectionsPage, EvaluatePage, EvaluationsPage,
-  GraphTab, LinksTab, ProjectPage, ReplayTab, RequirementTab, RunPage,
+  CaseOverviewTab, ComparePage, ConnectionsPage, EvaluatePage, EvaluationsPage, GraphTab, LinksTab, ProjectPage, ReplayTab, RequirementTab, RunPage,
 } from "../pages/screens";
 import { CaseLayout } from "./CaseLayout";
 import { NotFound } from "./NotFound";
 import { Shell } from "./Shell";
 
 /**
- * Every screen lives under /app (plan §2). The backend serves index.html for /app
- * only until PR A1 adds GET /app/{path:path}; until then a reload on a deeper
- * path returns the backend 404. If a deployment cannot add that route, swap
- * BrowserRouter for HashRouter here; nothing else changes.
+ * Every screen lives under /app (plan §2). The backend's GET /app/{path:path} fallback (PR A1)
+ * returns index.html for every deep link, so a reload or a bookmark opens the same screen.
  */
 export const BASENAME = "/app";
 
