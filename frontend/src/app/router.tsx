@@ -19,7 +19,7 @@ export const BASENAME = "/app";
 export function AppRoutes() {
   return <Routes>
     <Route element={<Shell />}>
-      <Route index element={<Navigate to="/evaluate" replace />} />
+      <Route index element={<Navigate to="/overview" replace />} />
       <Route path="overview" element={<OverviewPage />} />
       <Route path="evaluate" element={<EvaluatePage />} />
       <Route path="evaluations" element={<EvaluationsPage />} />

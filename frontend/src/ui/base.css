@@ -19,6 +19,8 @@ a{color:var(--primary-d)} a:hover{color:var(--ink)}
 .nav a.on:hover{background:var(--white)}
 .nav svg{width:19px;height:19px;flex:none}
 .nav .sep{height:1px;background:var(--hair);margin:8px 12px}
+.nav a .count{font-size:12px}
+.mode{margin:-8px 12px 10px}
 .side h4{margin:18px 12px 4px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .recent{display:flex;flex-direction:column}
 .recent a{display:flex;align-items:center;gap:8px;padding:6px 12px;font-size:13px;color:var(--body);text-decoration:none;border-radius:10px}

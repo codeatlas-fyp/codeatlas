@@ -2,11 +2,14 @@ import type { ReactNode } from "react";
 import { Link, useLocation } from "react-router";
 import { listCases } from "../api/endpoints";
 import type { CaseSummary } from "../api/types";
-import { useResource } from "../hooks/useResource";
+import { useResource, type Resource } from "../hooks/useResource";
 import { ErrorNote } from "../ui/ErrorNote";
 import { Stamp } from "../ui/Stamp";
+import { Tag } from "../ui/Tag";
 import { shortHash } from "./format";
 import { Logo } from "./Logo";
+import { SafeAccess } from "./SafeAccess";
+import { useSetup } from "./setup";
 
 /** Same number of recent cases as the Jinja sidebar (pages.SIDEBAR_RECENT). */
 const RECENT = 6;
@@ -37,9 +40,12 @@ function isCurrent(pathname: string, item: NavItem): boolean {
   return item.match.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
 }
 
-function NavLinkItem({ item, pathname }: { item: NavItem; pathname: string }) {
+function NavLinkItem({ item, pathname, count }: { item: NavItem; pathname: string; count?: number }) {
   const on = isCurrent(pathname, item);
-  return <Link to={item.to} className={on ? "on" : undefined} aria-current={on ? "page" : undefined}>{item.icon}{item.label}</Link>;
+  return <Link to={item.to} className={on ? "on" : undefined} aria-current={on ? "page" : undefined}>
+    {item.icon}<span className="grow">{item.label}</span>
+    {count !== undefined && <><span className="count mono" aria-hidden="true">{count}</span><span className="sr-only">, {count} stored</span></>}
+  </Link>;
 }
 
 /** Label for a recent case, built only from API fields. */
@@ -49,8 +55,7 @@ export function recentLabel(summary: CaseSummary): string {
   return `${summary.keys.join(", ")}${pr}`;
 }
 
-function RecentCases() {
-  const cases = useResource(listCases, "cases");
+function RecentCases({ cases }: { cases: Resource<CaseSummary[]> }) {
   if (cases.state === "loading") return <p className="meta">Loading…</p>;
   if (cases.state === "error") return <ErrorNote error={cases.error} />;
   if (cases.data.length === 0) return <p className="meta">No stored cases yet.</p>;
@@ -65,21 +70,28 @@ function RecentCases() {
   })}</>;
 }
 
+/** Mode badge from GET /api/setup. Nothing is shown until the API answers. */
+function ModeBadge() {
+  const setup = useSetup();
+  if (setup.state !== "ready") return null;
+  const fixtures = setup.data.source_mode === "fixtures";
+  return <div className="mode"><Tag tone={fixtures ? "sage" : "info"}>{fixtures ? "Fixture mode" : "Live mode"}</Tag></div>;
+}
+
 export function Sidebar() {
   const { pathname } = useLocation();
+  const cases = useResource(listCases, "cases");
+  const total = cases.state === "ready" ? cases.data.length : undefined;
   return <aside className="side" aria-label="Main navigation">
     <Logo />
+    <ModeBadge />
     <nav className="nav" aria-label="Main">
-      {MAIN.map((item) => <NavLinkItem key={item.to} item={item} pathname={pathname} />)}
+      {MAIN.map((item) => <NavLinkItem key={item.to} item={item} pathname={pathname} count={item.to === "/cases" ? total : undefined} />)}
       <div className="sep" role="separator" />
       {SETTINGS.map((item) => <NavLinkItem key={item.to} item={item} pathname={pathname} />)}
     </nav>
     <h4 id="recent-cases">Recent cases</h4>
-    <div className="recent" role="group" aria-labelledby="recent-cases"><RecentCases /></div>
-    {/* Wording copied from the Jinja sidebar footer (templates/base.html). */}
-    <div className="foot">
-      <strong><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>Read-only</strong>
-      <span>Shows stored evidence bundles. Never writes to Jira or GitHub.</span>
-    </div>
+    <div className="recent" role="group" aria-labelledby="recent-cases"><RecentCases cases={cases} /></div>
+    <SafeAccess />
   </aside>;
 }
