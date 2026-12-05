@@ -2,9 +2,15 @@
 
 READINESS COMPLETE; CANDIDATE ONLY; NOT AUTHORITATIVE; GOVERNANCE NOT SCORED.
 
-## 1. Branches, PRs and exact revisions
+## 1. Branches, draft PRs and exact revisions
 
-Application candidate: b07af2a40f4095b2145f5419b97a27f99e21e217, tree ca7565c6236779613d22d89891ed75c023357c35. Local branch local/v2-candidate-2 at D:/cf2check-work/candidate. Fix-only branch fix/v2-integration-fixes at 3bd4450ed52f86bcb33674363bee0da4977ea0c1 has the identical final tree. Evaluator local/v2-eval-integration: 8f09dc82d745077241d8f52a86cb77fa682d862e. No new PR posted or push performed. Existing PR62/63/11 are https://github.com/codeatlas-fyp/codeatlas/pull/62 , https://github.com/codeatlas-fyp/codeatlas/pull/63 , https://github.com/codeatlas-fyp/codeatlas-eval/pull/11 . Review drafts and28 patches: fix-pr/, eval-pr/, patch-manifest.json.
+Published for review only; NOT MERGED. Application fix PR #64: https://github.com/codeatlas-fyp/codeatlas/pull/64 (base develop; merge after #62 then #63). Docs PR #65: https://github.com/codeatlas-fyp/codeatlas/pull/65 (base develop; new docs files only). Evaluator guards PR #12: https://github.com/codeatlas-fyp/codeatlas-eval/pull/12 (stacked on PR #11 branch fix/challenge-scorer-full-denominator; merge after #11).
+
+Pinned published application fix head e85589ab518078c65815ea57195b837b974a578b. Pinned published evaluator head8f09dc82d745077241d8f52a86cb77fa682d862e. Review candidate d5a506c adds only test patch28 relative to readiness b07af2a; candidate/fix final trees match. The28 readiness records remain pinned to b07af2a and have not been relabeled. Both pinned publication branches are unchanged.
+
+Docs first commit b2d797d7747c099cb6bf2ca68b2eef38c8a312de; a separate docs-only link update follows because PR URLs are assigned only after the first branch push. No history was amended or rewritten. All draft PRs have no requested reviewers/labels and are not merged. Raw dossiers remain private.
+
+Docs quality: ruff/format PASS after unchanged scripts were packaged as .py.txt; all5 import contracts PASS. Docs-base mypy timed out at180s and240s without a type-error result; this is NOT a passing check. Readiness code quality/full-suite evidence belongs to the separately pinned application candidate. See review-publication.json. Audit under Saleha's revised reserved-domain/classified-credential policy PASS for all3 branches; local trial merges PASS.
 
 ## 2. Issue dispositions
 
