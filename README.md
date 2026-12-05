@@ -40,6 +40,9 @@ process starts. The UI is part of the FastAPI service; there is no separate fron
 
 ## Local development
 
+For a step-by-step Windows guide (Docker Compose or a SQLite fallback, the UI editing loop and
+fixture mode), see [docs/local-dev.md](docs/local-dev.md) and `scripts/dev.ps1`.
+
 Install dependencies and start PostgreSQL (for example, with `docker compose up db -d`). Then run
 migrations and start the API and worker in separate terminals:
 
