@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { useParams } from "react-router";
+import { Link, useParams } from "react-router";
 import { getRequirementView } from "../../api/endpoints";
 import type { RequirementView } from "../../api/types";
 import { formatUtc } from "../../app/format";
 import { useResource } from "../../hooks/useResource";
-import { ErrorNote } from "../../ui/ErrorNote";
+import { ErrorPage } from "../../ui/ErrorPage";
 import { Tag } from "../../ui/Tag";
 import { toneOf } from "../../ui/tone";
 
@@ -131,7 +131,9 @@ export function TimelineTab() {
   const { hash = "", key = "" } = useParams();
   const view = useResource((signal) => getRequirementView(hash, key, signal), `${hash}/${key}`);
   if (view.state === "loading") return <p className="meta" role="status">Loading the {key} timeline…</p>;
-  if (view.state === "error") return <ErrorNote error={view.error} />;
+  if (view.state === "error") {
+    return <ErrorPage error={view.error} actions={<><Link className="btn" to={`/cases/${encodeURIComponent(hash)}`}>Back to the case overview</Link><Link className="btn ghost" to="/cases">All cases</Link></>} />;
+  }
   const data = view.data;
   return <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
     <section className="card" aria-labelledby="tl-h">

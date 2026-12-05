@@ -1,9 +1,11 @@
 import { useState } from "react";
-import { Outlet, useParams } from "react-router";
+import { Link, Outlet, useLocation, useParams } from "react-router";
+import { ApiError } from "../api/client";
 import { getCaseView, getReplay } from "../api/endpoints";
 import type { CaseView } from "../api/types";
 import { useResource } from "../hooks/useResource";
 import { ErrorNote } from "../ui/ErrorNote";
+import { ErrorPage } from "../ui/ErrorPage";
 import { Stamp } from "../ui/Stamp";
 import { Tag } from "../ui/Tag";
 import { toneOf } from "../ui/tone";
@@ -33,18 +35,33 @@ function CaseHead({ view }: { view: CaseView }) {
 /** Header, tabs and the current tab for /app/cases/:hash/... Loads the case view and replay once. */
 export function CaseLayout() {
   const { hash = "" } = useParams();
+  const { pathname } = useLocation();
   const [replayRun, setReplayRun] = useState(0);
   const view = useResource((signal) => getCaseView(hash, signal), hash);
   const replay = useResource((signal) => getReplay(hash, signal), `${hash}#${replayRun}`);
   const crumbs = [{ label: "Cases", to: "/cases" }, { label: shortHash(hash), mono: true }];
   const context: CaseContext = { bundleHash: hash, view, replay, rerunReplay: () => setReplayRun((n) => n + 1) };
+  const onReplay = pathname.endsWith("/replay");
+  const tabs = <CaseTabs bundleHash={hash} keys={view.state === "ready" ? view.data.summary.keys : []} replay={replay.state === "ready" ? replay.data : undefined} />;
+  if (view.state === "error") {
+    const corrupt = view.error instanceof ApiError && view.error.code === "bundle_corrupt";
+    // A corrupt bundle can still be replayed (REFUSED); every other screen needs the case view.
+    if (corrupt && onReplay) {
+      return <><PageHeader crumbs={crumbs} eyebrow="Stored case" title={<span className="mono">{shortHash(hash, 16)}</span>} />
+        <ErrorNote error={view.error} />{tabs}<Outlet context={context} /></>;
+    }
+    const replayPath = `/cases/${encodeURIComponent(hash)}/replay`;
+    return <><Crumbs crumbs={crumbs} />
+      <ErrorPage error={view.error} actions={corrupt
+        ? <><Link className="btn" to={replayPath}>See the replay</Link><Link className="btn ghost" to="/cases">All cases</Link></>
+        : undefined} /></>;
+  }
   return <>
     {view.state === "ready"
       ? <><Crumbs crumbs={crumbs} /><CaseHead view={view.data} /></>
       : <PageHeader crumbs={crumbs} eyebrow="Stored case" title={<span className="mono">{shortHash(hash, 16)}</span>} />}
     {view.state === "loading" && <p className="meta" role="status">Loading case…</p>}
-    {view.state === "error" && <ErrorNote error={view.error} />}
-    <CaseTabs bundleHash={hash} keys={view.state === "ready" ? view.data.summary.keys : []} replay={replay.state === "ready" ? replay.data : undefined} />
+    {tabs}
     <Outlet context={context} />
   </>;
 }

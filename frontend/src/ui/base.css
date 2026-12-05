@@ -138,6 +138,7 @@ td{padding:8px;border-bottom:1px solid var(--hair);vertical-align:top}
 .empty h2,.empty h1{margin-bottom:6px}
 .empty .row{justify-content:center;margin-top:18px}
 .notfound{margin-top:60px;background:var(--white)}
+.errorpage{margin-top:24px;background:var(--white)}
 
 /* ===== focus: always visible for keyboard users ===== */
 a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--primary);outline-offset:2px;border-radius:6px}
