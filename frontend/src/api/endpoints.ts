@@ -1,6 +1,7 @@
 import { request } from "./client";
 import type {
-  CaseSummary, CaseView, EvaluationJob, EvaluationStages, EvaluationSummary, GraphView, LinksView, ReplayOutcome, RequirementView, SemanticRun, Setup,
+  CaseSummary, CaseView, EvaluationJob, EvaluationStages, EvaluationSummary, GraphView, JiraProject, LinksView, ReplayOutcome, Repository,
+  RequirementView, SemanticRun, Setup,
 } from "./types";
 
 const segment = encodeURIComponent;
@@ -23,6 +24,19 @@ export function validateConnection(provider: Provider, body: Record<string, stri
 /** POST /api/connections/{provider}: validates again, encrypts and saves (replacing any earlier one). */
 export function saveConnection(provider: Provider, body: Record<string, string>): Promise<{ provider: string; connected: boolean; display_name: string }> {
   return request<{ provider: string; connected: boolean; display_name: string }>(`/api/connections/${provider}`, { method: "POST", body });
+}
+
+export function listJiraProjects(signal?: AbortSignal): Promise<JiraProject[]> {
+  return request<JiraProject[]>("/api/jira/projects", { signal });
+}
+
+export function listRepositories(signal?: AbortSignal): Promise<Repository[]> {
+  return request<Repository[]>("/api/github/repositories", { signal });
+}
+
+/** PUT /api/project-config: the API checks the selection against the connected accounts. */
+export function saveProject(body: { jira_project: string; github_repository: string }): Promise<{ id: string; name: string; jira_project: string; github_repository: string }> {
+  return request<{ id: string; name: string; jira_project: string; github_repository: string }>("/api/project-config", { method: "PUT", body });
 }
 
 export function listCases(signal?: AbortSignal): Promise<CaseSummary[]> {

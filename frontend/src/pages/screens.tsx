@@ -22,9 +22,3 @@ export function EvaluatePage() {
   </>;
 }
 
-export function ProjectPage() {
-  return <>
-    <PageHeader eyebrow="Settings" title="Project" sub="The one repository and Jira project this CodeAtlas evaluates." />
-    <Placeholder sources={["GET /api/jira/projects", "GET /api/github/repositories", "PUT /api/project-config"]} />
-  </>;
-}
