@@ -34,6 +34,12 @@ export interface Setup {
   source_mode: SourceMode;
 }
 
+/** GET /api/jira/projects item. */
+export interface JiraProject { key: string; name: string }
+
+/** GET /api/github/repositories item. */
+export interface Repository { full_name: string; name: string; private: string }
+
 /** GET /api/cases item (api/cases.py CaseSummary). */
 export interface CaseSummary {
   bundle_hash: string;
