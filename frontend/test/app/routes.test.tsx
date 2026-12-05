@@ -25,8 +25,14 @@ describe("routes", () => {
     expect(screen.getByRole("main")).toBeInTheDocument();
   });
 
-  it("/ redirects to Evaluate, where the existing workspace still works", async () => {
-    renderApp("/", { "/api/evaluation-profiles": "pending", "/api/jira/projects": "pending", "/api/github/repositories": "pending" });
+  it("/ lands on the Overview home", async () => {
+    renderApp("/");
+    expect(await screen.findByRole("heading", { level: 1, name: "Overview" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("/evaluate still runs the existing workspace", async () => {
+    renderApp("/evaluate", { "/api/evaluation-profiles": "pending", "/api/jira/projects": "pending", "/api/github/repositories": "pending" });
     expect(await screen.findByText("Start an evaluation")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Evaluate" })).toHaveAttribute("aria-current", "page");
   });

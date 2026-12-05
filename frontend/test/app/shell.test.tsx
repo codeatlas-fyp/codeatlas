@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { SAFE_ACCESS_TEXT } from "../../src/app/SafeAccess";
 import { FIXTURE_BANNER } from "../../src/app/Shell";
 import { recentLabel } from "../../src/app/Sidebar";
 import cases from "../fixtures/cases.json";
@@ -8,12 +9,14 @@ import { json } from "../support/api";
 import { renderApp } from "../support/render";
 
 const sidebar = () => screen.getByRole("complementary", { name: "Main navigation" });
+/** The visible label of a nav link, without the case count. */
+const label = (link: HTMLElement) => link.querySelector(".grow")?.textContent ?? "";
 
 describe("sidebar", () => {
   it("has the logo and the mock-up's navigation in order", async () => {
     renderApp("/cases");
     const nav = within(sidebar()).getByRole("navigation", { name: "Main" });
-    expect(within(nav).getAllByRole("link").map((link) => link.textContent)).toEqual(["Overview", "Evaluate", "Evaluations", "Cases", "Connections", "Project"]);
+    expect(within(nav).getAllByRole("link").map(label)).toEqual(["Overview", "Evaluate", "Evaluations", "Cases", "Connections", "Project"]);
     const logo = within(sidebar()).getByRole("link", { name: "CodeAtlas home" });
     expect(logo).toHaveAttribute("href", "/overview");
     expect(logo.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
@@ -28,7 +31,7 @@ describe("sidebar", () => {
     renderApp(path, { "/api/evaluation-profiles": "pending", "/api/jira/projects": "pending", "/api/github/repositories": "pending" });
     const nav = within(sidebar()).getByRole("navigation", { name: "Main" });
     const on = within(nav).getAllByRole("link").filter((link) => link.getAttribute("aria-current") === "page");
-    expect(on.map((link) => link.textContent)).toEqual([current]);
+    expect(on.map(label)).toEqual([current]);
     expect(on[0]).toHaveClass("on");
     await waitFor(() => expect(within(sidebar()).queryByText("Loading…")).toBeNull());
   });
@@ -71,15 +74,55 @@ describe("sidebar", () => {
     expect(alert).toHaveTextContent("The request could not be completed.");
   });
 
-  it("keeps the Jinja read-only footer wording", () => {
+  it("ends with the shared Safe access statement", () => {
     renderApp("/cases");
-    expect(within(sidebar()).getByText("Read-only")).toBeInTheDocument();
-    expect(within(sidebar()).getByText("Shows stored evidence bundles. Never writes to Jira or GitHub.")).toBeInTheDocument();
+    expect(within(sidebar()).getByText("Safe access")).toBeInTheDocument();
+    expect(within(sidebar()).getByText(SAFE_ACCESS_TEXT)).toBeInTheDocument();
+    expect(SAFE_ACCESS_TEXT).toBe("CodeAtlas reads Jira and GitHub with read-only access. It never edits your tickets, code or pull requests.");
+    expect(within(sidebar()).queryByText(/Shows stored evidence bundles/)).toBeNull();
+  });
+
+  it("shows the total case count next to Cases, from /api/cases", async () => {
+    renderApp("/overview");
+    const nav = within(sidebar()).getByRole("navigation", { name: "Main" });
+    const cases = within(nav).getAllByRole("link").find((link) => label(link) === "Cases")!;
+    await waitFor(() => expect(cases.querySelector(".count")).toHaveTextContent("3"));
+    expect(cases.querySelector(".count")).toHaveAttribute("aria-hidden", "true");
+    expect(cases).toHaveTextContent(", 3 stored");
+    expect(within(nav).getAllByRole("link").filter((link) => link.querySelector(".count"))).toHaveLength(1);
+  });
+
+  it("shows no count while /api/cases fails", async () => {
+    renderApp("/overview", { "/api/cases": json({ error: { code: "internal_error", message: "x", details: {} } }, 500) });
+    await within(sidebar()).findByRole("alert");
+    expect(sidebar().querySelector(".nav .count")).toBeNull();
   });
 
   it("builds recent labels only from API fields", () => {
     expect(recentLabel({ ...cases[0], pr_number: null })).toBe("SBX-2");
     expect(recentLabel({ ...cases[0], keys: [] })).toBe("cb973272…");
+  });
+});
+
+describe("mode badge", () => {
+  it("says Fixture mode when /api/setup reports fixtures", async () => {
+    renderApp("/cases", { "/api/setup": json(setupFixtures) });
+    expect(await within(sidebar()).findByText("Fixture mode")).toHaveClass("tag", "sage");
+    expect(within(sidebar()).queryByText("Live mode")).toBeNull();
+  });
+
+  it("says Live mode in live mode", async () => {
+    renderApp("/cases");
+    expect(await within(sidebar()).findByText("Live mode")).toHaveClass("tag", "info");
+  });
+
+  it("shows nothing while setup is loading or failed", async () => {
+    const pending = renderApp("/cases", { "/api/setup": "pending" });
+    expect(within(sidebar()).queryByText(/mode$/)).toBeNull();
+    pending.unmount();
+    renderApp("/cases", { "/api/setup": json({ error: { code: "internal_error", message: "x", details: {} } }, 500) });
+    await screen.findAllByText("SBX-2 · PR #2");
+    expect(within(sidebar()).queryByText(/mode$/)).toBeNull();
   });
 });
 
