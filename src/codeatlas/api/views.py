@@ -18,6 +18,7 @@ from pydantic import BaseModel, ConfigDict
 
 from codeatlas.api.cases import CaseError, CaseSummary, frozen_history
 from codeatlas.api.routes import Store
+from codeatlas.jobs.service import STAGES, _safe_failure_message, _stage_message
 from codeatlas.schema import CheckResult
 from codeatlas.schema.types import CaseId, LinkState, Outcome, VerdictValue
 from codeatlas.views import (
@@ -504,4 +505,74 @@ def get_links_view(bundle_hash: str, store: Store) -> LinksViewV1:
             "c9_rule_version": case.bundle.c9_rule_version,
             "c9": _check(view.c9, results) if view.c9 else None,
         }
+    )
+
+
+# --- G5: evaluation stages -----------------------------------------------------------------
+
+
+FailureAction = Literal[
+    "reconnect_jira", "reconnect_github", "check_repository", "refresh_prs", "submit_again", "none"
+]
+
+# What the user can do after each failure code, read from the code's own message in
+# jobs.service._safe_failure_message. React renders this; it never maps codes itself.
+# "none": worker_lost is terminal, and the evaluation_failed fallback names no single action.
+FAILURE_ACTIONS: dict[str, FailureAction] = {
+    "jira_auth": "reconnect_jira",
+    "github_auth": "reconnect_github",
+    "repo_fetch": "check_repository",
+    "sha_mismatch": "refresh_prs",
+    "missing_ref": "refresh_prs",
+    "worker_lost": "none",
+    "historical_source_changed": "submit_again",
+    "evaluation_failed": "none",
+}
+
+# jobs.service has no label for the first and last stage (plan GAP-S1).
+_EDGE_STAGE_LABELS = {"queued": "Queued", "complete": "Completed"}
+_PROBE = "\x00"
+
+
+def stage_label(stage: str) -> str:
+    """The stage's label from jobs.service._stage_message, without the status suffix."""
+    if stage in _EDGE_STAGE_LABELS:
+        return _EDGE_STAGE_LABELS[stage]
+    return _stage_message(stage, _PROBE).removesuffix(f" {_PROBE}.")
+
+
+class StageOut(_Out):
+    id: str
+    label: str
+
+
+class FailureCodeOut(_Out):
+    code: str
+    message: str
+    action: FailureAction
+
+
+class EvaluationStagesV1(_Out):
+    schema_version: Literal["evaluation-stages-v1"] = "evaluation-stages-v1"
+    stages: list[StageOut]
+    job_statuses: list[Literal["queued", "running", "succeeded", "failed"]]
+    terminal_job_statuses: list[Literal["succeeded", "failed"]]
+    event_statuses: list[Literal["queued", "started", "completed", "failed", "recovered"]]
+    failure_codes: list[FailureCodeOut]
+    # A job can carry a code missing from failure_codes (e.g. one raised by a connector); it
+    # then shows this code's message and action.
+    fallback_failure_code: Literal["evaluation_failed"] = "evaluation_failed"
+
+
+@router.get("/evaluation-stages", response_model=EvaluationStagesV1)
+def get_evaluation_stages() -> EvaluationStagesV1:
+    return EvaluationStagesV1(
+        stages=[StageOut(id=s, label=stage_label(s)) for s in STAGES],
+        job_statuses=["queued", "running", "succeeded", "failed"],
+        terminal_job_statuses=["succeeded", "failed"],
+        event_statuses=["queued", "started", "completed", "failed", "recovered"],
+        failure_codes=[
+            FailureCodeOut(code=code, message=_safe_failure_message(code), action=action)
+            for code, action in FAILURE_ACTIONS.items()
+        ],
     )
