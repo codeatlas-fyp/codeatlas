@@ -56,6 +56,7 @@ describe("routes", () => {
 
   it.each([
     [`/cases/${viewHash}/requirements/SBX-4`, "Timeline", "SBX-4: what happened, in order"],
+    [`/cases/${viewHash}/links`, "Trace links", "Every link and why"],
   ])("%s opens the %s tab with real content", async (path, tab, heading) => {
     renderApp(path, {
       ...caseRoutes(viewHash, json(caseView), json(replayMatch)),
@@ -69,7 +70,6 @@ describe("routes", () => {
 
   // Built in this batch's later commits; until then these tabs are placeholders.
   it.each([
-    [`/cases/${viewHash}/links`, "Trace links"],
     [`/cases/${viewHash}/graph`, "Graph"],
   ])("%s opens the case with the %s tab current", async (path, tab) => {
     renderApp(path, caseRoutes(viewHash, json(caseView), json(replayMatch)));
