@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router";
 import { request as api } from "../../api/client";
 import { GraphVisualization } from "./GraphVisualization";
 import { evaluationRequest, findingLabel } from "./helpers";
@@ -10,8 +11,9 @@ import "./workspace.css";
 /**
  * The existing evaluation workspace (formerly `App` in src/main.tsx), kept working
  * inside the new shell until F2 to F4 replace it screen by screen.
- * Changes from the original: requests go through api/client.ts, and the old
- * second sidebar is now an in-page link row (the shell has the main sidebar).
+ * Changes from the original: requests go through api/client.ts, the old second
+ * sidebar is now an in-page link row (the shell has the main sidebar), and its links
+ * open /app screens (/app/connections, /app/cases/<hash>) instead of classic pages.
  */
 export function Workspace() {
   const [setup, setSetup] = useState<Setup | null>(null);
@@ -108,8 +110,8 @@ export function Workspace() {
   const active = jobs.find((job) => job.id === selected);
   const completed = jobs.filter((job) => job.status === "succeeded");
   return <div className="ws" id="top">
-    <header className="ws-head"><div><p className="eyebrow">CODEATLAS / WORKSPACE</p><h1>Evaluations</h1><p className="sub">Review changes against frozen evidence and the effective policy.</p></div><a className="btn ghost" href="/setup">Connections and classic view ↗</a></header>
-    <nav className="ws-nav" aria-label="Workspace navigation"><a href="#start">New evaluation</a><a href="#history">History</a><a href="#compare">Compare</a>{result && <a href="#evidence">Evidence</a>}<a href="/setup">Connections</a></nav>
+    <header className="ws-head"><div><p className="eyebrow">CODEATLAS / WORKSPACE</p><h1>Evaluations</h1><p className="sub">Review changes against frozen evidence and the effective policy.</p></div><a className="btn ghost" href="/classic">Classic view ↗</a></header>
+    <nav className="ws-nav" aria-label="Workspace navigation"><a href="#start">New evaluation</a><a href="#history">History</a><a href="#compare">Compare</a>{result && <a href="#evidence">Evidence</a>}<Link to="/connections">Connections</Link></nav>
     {error && <p className="notice error" role="alert">{error}</p>}
     <section className="card" id="start"><div className="section-head"><div><h2>Start an evaluation</h2><p>Select a configured Jira project and GitHub repository.</p></div><span className="tag">{setup ? `${setup.source_mode} mode` : "Loading"}</span></div>
       <div className="form-grid"><label>Jira project<select value={project} onChange={(e) => { setProject(e.target.value); setSaved(false); setPr(""); }}><option value="">Select project</option>{projects.map((p) => <option key={p.key} value={p.key}>{p.name} ({p.key})</option>)}</select></label>
@@ -128,7 +130,7 @@ export function Workspace() {
         <div className="columns">{[comparison.before, comparison.after].map((side, index) => <div key={index}><h3>{index ? "After" : "Before"}: {side.verdict}</h3><p>{side.repo} · PR #{side.pr_number} · {side.source_mode || "source mode not recorded"}</p><p>Policy: {side.policy_source || "source not recorded"} · {side.policy_hash.slice(0, 12)}</p><p>Identity map: {side.identity_map_source || "source not recorded"} · {(side.identity_hash ?? "").slice(0, 12)}</p><p>Base {side.base_sha.slice(0, 12)} · head {side.head_sha.slice(0, 12)} · merge base {side.merge_base_sha.slice(0, 12)}</p><p>Cutoff {side.cutoff} · {side.ruleset_version}</p><p>Graph: {side.graph.entities} recorded entities, {side.graph.edges} edges. Semantic: {side.semantic.criteria} criteria, {side.semantic.candidates} candidates.</p><button className="secondary" onClick={() => setSelected(side.evaluation_id)}>Open {index ? "after" : "before"} evaluation</button></div>)}</div>
         <h3>Findings</h3><ul className="checks">{comparison.findings.map((finding) => <li key={finding.case}><strong>{finding.case} · {findingLabel(finding.change)}</strong><p>Before: {finding.before ? `${finding.before.outcome} · ${finding.before.severity} (${finding.before.message})` : "not recorded"}</p><p>After: {finding.after ? `${finding.after.outcome} · ${finding.after.severity} (${finding.after.message})` : "not recorded"}</p></li>)}</ul><p>{comparison.graph_note}</p><p>{comparison.semantic_note}</p></div>}
     </section>
-    {result && <section className="card" id="evidence"><div className="section-head"><div><p className="eyebrow">FROZEN BUNDLE</p><h2>Verdict: {result.verdict.value}</h2></div><a href={`/cases/${result.bundle_hash}`}>Open detailed evidence ↗</a></div><SemanticProvenance checks={result.verdict.results} rulesetVersion={result.verdict.ruleset_version} /><p>Policy source: {result.bundle.policy_source || "Not recorded"}</p><p>Identity map source: {result.bundle.identity_map_source || "Not recorded"}</p><p>Replay: {replay ? (replay.refused ? "Refused" : replay.match ? "Match" : "Mismatch") : "Not loaded"}</p>{replay?.limitations.map((note) => <p key={note}>{note}</p>)}
+    {result && <section className="card" id="evidence"><div className="section-head"><div><p className="eyebrow">FROZEN BUNDLE</p><h2>Verdict: {result.verdict.value}</h2></div><Link to={`/cases/${encodeURIComponent(result.bundle_hash)}`}>Open detailed evidence</Link></div><SemanticProvenance checks={result.verdict.results} rulesetVersion={result.verdict.ruleset_version} /><p>Policy source: {result.bundle.policy_source || "Not recorded"}</p><p>Identity map source: {result.bundle.identity_map_source || "Not recorded"}</p><p>Replay: {replay ? (replay.refused ? "Refused" : replay.match ? "Match" : "Mismatch") : "Not loaded"}</p>{replay?.limitations.map((note) => <p key={note}>{note}</p>)}
       <ul className="checks">{result.verdict.results.map((check) => <li key={check.case}><strong>{check.case} · {check.outcome}</strong><p>{check.message}</p><small>{check.evidence_ids.join(", ") || "No evidence references"}</small></li>)}</ul>
       {result.collection_notes.map((note) => <p key={note} className="notice">{note}</p>)}
       <h3>Graph evidence</h3><p>{graph ? `${graph.status} · ${graph.nodes.length} nodes · ${graph.edges.length} edges` : "Not loaded"}</p>{graph?.limitations.map((note) => <p key={note}>{note}</p>)}{graph && <GraphVisualization graph={graph} />}<ul>{graph?.edges.slice(0, 25).map((edge) => <li key={edge.id}>{edge.kind}: {edge.src} → {edge.dst} · {edge.confident === null ? "confidence unavailable" : edge.confident ? "confident static resolution" : "uncertain static resolution"}</li>)}</ul>{graph && graph.edges.length > 25 && <details><summary>Show the remaining {graph.edges.length - 25} recorded edges</summary><ul>{graph.edges.slice(25).map((edge) => <li key={edge.id}>{edge.kind}: {edge.src} → {edge.dst} · {edge.confident === null ? "confidence unavailable" : edge.confident ? "confident static resolution" : "uncertain static resolution"}</li>)}</ul></details>}

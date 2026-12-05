@@ -1,5 +1,5 @@
 import { request } from "./client";
-import type { CaseDetail, CaseSummary, EvaluationSummary, Setup } from "./types";
+import type { CaseDetail, CaseSummary, EvaluationStages, EvaluationSummary, Setup } from "./types";
 
 const segment = encodeURIComponent;
 
@@ -17,4 +17,8 @@ export function getCase(bundleHash: string, signal?: AbortSignal): Promise<CaseD
 
 export function listEvaluations(signal?: AbortSignal): Promise<EvaluationSummary[]> {
   return request<EvaluationSummary[]>("/api/evaluations", { signal });
+}
+
+export function getEvaluationStages(signal?: AbortSignal): Promise<EvaluationStages> {
+  return request<EvaluationStages>("/api/evaluation-stages", { signal });
 }
