@@ -319,6 +319,7 @@ class TimelineEvent:
     evidence_id: str | None
     problem: bool
     above: bool  # label above the line (alternates so labels never overlap)
+    at_utc: datetime | None = None  # raw time for the JSON view (React formats it)
 
 
 @dataclass(frozen=True)
@@ -359,7 +360,10 @@ class RequirementView:
     diff_title: str
     criteria_now: list[str]
     flagged_cases: dict[str, str]  # case -> tone, for C3/C4 tags in the table
-    unresolved_note: str | None
+    unresolved_note: str | None  # what the page shows: the history note replaces the other
+    # The two notes kept apart for the JSON view (plan G2), so neither hides the other.
+    unresolved_fields_note: str | None = None
+    history_note: str | None = None
 
 
 def _facts(bundle: EvidenceBundle, key: str) -> LifecycleFacts | None:
@@ -374,6 +378,25 @@ def _frozen_edit_detail(history: dict[str, Any], field: str) -> str:
     if history.get("source") == "apache_mail_archive":
         detail += " The time is when the notification email was sent, not the exact edit time."
     return detail
+
+
+def history_provenance(bundle: EvidenceBundle, key: str) -> dict[str, Any] | None:
+    """How far a frozen6 key's rebuilt edit history can be trusted, or None for other keys.
+
+    Shared by `GET /api/cases/{hash}/requirements/{key}` (`change_events_provenance`) and the
+    requirement view API. actor_account_id None means "author unknown" here, not automation.
+    """
+    history = frozen_history(bundle, key)
+    if history is None:
+        return None
+    return {
+        "partial_history": True,
+        "author": "unknown",
+        "fields": ["summary", "description"],
+        "time": "notification email time"
+        if history.get("source") == "apache_mail_archive"
+        else "Jira changelog time",
+    }
 
 
 def _in_window(at: datetime, version: RequirementVersion) -> bool:
@@ -527,6 +550,7 @@ def requirement_view(case: Case, key: str) -> RequirementView:
             evidence_id=eid,
             problem=eid in problem_ids if eid else False,
             above=i % 2 == 0,
+            at_utc=at,
         )
         for i, (at, _, kind, title, detail, label, eid) in enumerate(raw)
     ]
@@ -617,8 +641,10 @@ def requirement_view(case: Case, key: str) -> RequirementView:
         if unresolved
         else None
     )
+    fields_note = note
+    history_note: str | None = None
     if frozen:
-        note = (
+        note = history_note = (
             "Partial history: only summary and description edits up to the frozen cutoff are "
             "shown, read from frozen evidence. Their authors are unknown, and status, approvals, "
             "priority, assignee and labels are not part of this history."
@@ -640,6 +666,8 @@ def requirement_view(case: Case, key: str) -> RequirementView:
             c: ("fail" if r.severity == "block" else "review") for c, r in flagged.items()
         },
         unresolved_note=note,
+        unresolved_fields_note=fields_note,
+        history_note=history_note,
     )
 
 
@@ -675,6 +703,14 @@ class CandidateRow:
     bar: int  # percent of the best score in this list
     state: str
     state_label: str
+    # Raw values for the JSON view; the strings above are what the page prints.
+    entity_id: str = ""
+    file: str | None = None
+    start_line: int | None = None
+    end_line: int | None = None
+    bm25_rank: int | None = None
+    dense_rank: int | None = None
+    fused_score: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -682,6 +718,7 @@ class CriterionView:
     criterion_id: str
     text: str
     rows: list[CandidateRow]
+    key: str = ""
 
 
 @dataclass(frozen=True)
@@ -692,6 +729,7 @@ class LinkRow:
     state_label: str
     reasons: list[str]
     evidence: list[EvidenceChip]
+    criterion_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -789,9 +827,18 @@ def links_view(case: Case, links: list[TraceLink]) -> LinksView:
                     bar=max(4, round(100 * c.fused_score / best)),
                     state=state,
                     state_label=LINK_LABELS[state],
+                    entity_id=c.entity_id,
+                    file=entities[c.entity_id].file if c.entity_id in entities else None,
+                    start_line=entities[c.entity_id].start_line
+                    if c.entity_id in entities
+                    else None,
+                    end_line=entities[c.entity_id].end_line if c.entity_id in entities else None,
+                    bm25_rank=c.bm25_rank,
+                    dense_rank=c.dense_rank,
+                    fused_score=c.fused_score,
                 )
             )
-        criteria.append(CriterionView(crit.criterion_id, crit.text, rows))
+        criteria.append(CriterionView(crit.criterion_id, crit.text, rows, key=crit.key))
 
     c9 = next((r for r in case.verdict.results if r.case == "C9"), None)
     return LinksView(
@@ -809,6 +856,7 @@ def links_view(case: Case, links: list[TraceLink]) -> LinksView:
                 state_label=LINK_LABELS[link.state],
                 reasons=link.reasons,
                 evidence=chips(index, link.evidence_ids),
+                criterion_id=link.criterion_id,
             )
             for link in links
         ],
