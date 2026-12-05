@@ -1,0 +1,98 @@
+{
+  "schema_version": "requirement-view-v1",
+  "bundle_hash": "42feb53e7a18c71fde15ab58720821d813cfc73af76a15b3f9b07aab9fc71ab2",
+  "key": "SBX-4",
+  "events": [
+    {
+      "index": 0,
+      "at": "2026-10-07T11:27:35Z",
+      "at_label": "2026-10-07 11:27 UTC",
+      "kind": "assignee",
+      "kind_label": "Assignee",
+      "title": "Assigned to nobody",
+      "detail": "Assignee set to nobody.",
+      "evidence_id": null,
+      "problem": false
+    },
+    {
+      "index": 1,
+      "at": "2026-10-08T09:15:00Z",
+      "at_label": "2026-10-08 09:15 UTC",
+      "kind": "commit",
+      "kind_label": "Commit",
+      "title": "Commit 7fb10cb",
+      "detail": "user-01: feat(payments): add round_fee_to_cents helper for display (SBX-4)",
+      "evidence_id": "git:commit:7fb10cb99b53498760ee064096581631377411a7",
+      "problem": false
+    },
+    {
+      "index": 2,
+      "at": "2026-10-08T10:00:00Z",
+      "at_label": "2026-10-08 10:00 UTC",
+      "kind": "review",
+      "kind_label": "Review",
+      "title": "Review: approved",
+      "detail": "user-02 approved commit 7fb10cb.",
+      "evidence_id": "github:review:1:1001",
+      "problem": false
+    }
+  ],
+  "bands": [
+    {
+      "version_no": 1,
+      "label": "Version 1 Â· not approved",
+      "approved": false,
+      "first_event_index": 0,
+      "last_event_index": 2
+    }
+  ],
+  "rows": [
+    {
+      "version_no": 1,
+      "window": "2026-10-07 11:27 UTC â now",
+      "current": true,
+      "requester": "user-01",
+      "approved_by": [],
+      "priority": "Medium",
+      "priority_by": "â",
+      "assignee": "â",
+      "implementers": [
+        {
+          "name": "user-01",
+          "resolved": false
+        }
+      ]
+    }
+  ],
+  "diff": [],
+  "diff_title": null,
+  "criteria_now": [],
+  "criteria": [
+    {
+      "criterion_id": "SBX-4:v1:ac1",
+      "version_no": 1,
+      "text": "Given a loan returned N days after its due date, when the return is processed, then a fee of 10 PKR Ã N is added to the member's account.",
+      "derived_from_description": false,
+      "source": null,
+      "cutoff": null,
+      "text_sha256": null,
+      "timeline_complete": null,
+      "provenance": null
+    },
+    {
+      "criterion_id": "SBX-4:v1:ac2",
+      "version_no": 1,
+      "text": "Given a loan returned on or before its due date, then no fee is added.",
+      "derived_from_description": false,
+      "source": null,
+      "cutoff": null,
+      "text_sha256": null,
+      "timeline_complete": null,
+      "provenance": null
+    }
+  ],
+  "flagged_cases": {},
+  "unresolved_note": null,
+  "history_note": null,
+  "history_provenance": null
+}

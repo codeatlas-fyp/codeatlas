@@ -1,0 +1,186 @@
+{
+  "schema_version": "graph-view-v1",
+  "status": "available",
+  "snapshot": {
+    "repo": "codeatlas-fyp/codeatlas-sandbox",
+    "base_sha": "043871375c6624b805ff6d94287d90d16573f365",
+    "head_sha": "7fb10cb99b53498760ee064096581631377411a7"
+  },
+  "nodes": [
+    {
+      "id": "change:codeatlas-fyp/codeatlas-sandbox#1@7fb10cb99b53498760ee064096581631377411a7",
+      "kind": "change",
+      "entity_id": null,
+      "file": null,
+      "start_line": null,
+      "end_line": null,
+      "revision": "7fb10cb99b53498760ee064096581631377411a7"
+    },
+    {
+      "id": "req:SBX-4",
+      "kind": "requirement",
+      "entity_id": null,
+      "file": null,
+      "start_line": null,
+      "end_line": null,
+      "revision": null
+    },
+    {
+      "id": "crit:SBX-4:v1:ac1",
+      "kind": "criterion",
+      "entity_id": null,
+      "file": null,
+      "start_line": null,
+      "end_line": null,
+      "revision": null
+    },
+    {
+      "id": "crit:SBX-4:v1:ac2",
+      "kind": "criterion",
+      "entity_id": null,
+      "file": null,
+      "start_line": null,
+      "end_line": null,
+      "revision": null
+    },
+    {
+      "id": "code:loans@7fb10cb99b53498760ee064096581631377411a7",
+      "kind": "module",
+      "entity_id": "loans",
+      "file": "loans.py",
+      "start_line": 1,
+      "end_line": 17,
+      "revision": "7fb10cb99b53498760ee064096581631377411a7"
+    },
+    {
+      "id": "code:payments.fees@7fb10cb99b53498760ee064096581631377411a7",
+      "kind": "module",
+      "entity_id": "payments.fees",
+      "file": "payments/fees.py",
+      "start_line": 1,
+      "end_line": 29,
+      "revision": "7fb10cb99b53498760ee064096581631377411a7"
+    },
+    {
+      "id": "code:payments@7fb10cb99b53498760ee064096581631377411a7",
+      "kind": "module",
+      "entity_id": "payments",
+      "file": "payments/__init__.py",
+      "start_line": 1,
+      "end_line": 1,
+      "revision": "7fb10cb99b53498760ee064096581631377411a7"
+    },
+    {
+      "id": "code:loans.Loan@7fb10cb99b53498760ee064096581631377411a7",
+      "kind": "class",
+      "entity_id": "loans.Loan",
+      "file": "loans.py",
+      "start_line": 6,
+      "end_line": 16,
+      "revision": "7fb10cb99b53498760ee064096581631377411a7"
+    },
+    {
+      "id": "code:payments.fees.calculate_late_fee@7fb10cb99b53498760ee064096581631377411a7",
+      "kind": "function",
+      "entity_id": "payments.fees.calculate_late_fee",
+      "file": "payments/fees.py",
+      "start_line": 9,
+      "end_line": 14,
+      "revision": "7fb10cb99b53498760ee064096581631377411a7"
+    },
+    {
+      "id": "code:payments.fees.format_receipt@7fb10cb99b53498760ee064096581631377411a7",
+      "kind": "function",
+      "entity_id": "payments.fees.format_receipt",
+      "file": "payments/fees.py",
+      "start_line": 22,
+      "end_line": 24,
+      "revision": "7fb10cb99b53498760ee064096581631377411a7"
+    },
+    {
+      "id": "code:payments.fees.is_fee_waivable@7fb10cb99b53498760ee064096581631377411a7",
+      "kind": "function",
+      "entity_id": "payments.fees.is_fee_waivable",
+      "file": "payments/fees.py",
+      "start_line": 17,
+      "end_line": 19,
+      "revision": "7fb10cb99b53498760ee064096581631377411a7"
+    },
+    {
+      "id": "code:payments.fees.round_fee_to_cents@7fb10cb99b53498760ee064096581631377411a7",
+      "kind": "function",
+      "entity_id": "payments.fees.round_fee_to_cents",
+      "file": "payments/fees.py",
+      "start_line": 27,
+      "end_line": 28,
+      "revision": "7fb10cb99b53498760ee064096581631377411a7"
+    },
+    {
+      "id": "code:loans.Loan.__init__@7fb10cb99b53498760ee064096581631377411a7",
+      "kind": "method",
+      "entity_id": "loans.Loan.__init__",
+      "file": "loans.py",
+      "start_line": 9,
+      "end_line": 12,
+      "revision": "7fb10cb99b53498760ee064096581631377411a7"
+    },
+    {
+      "id": "code:loans.Loan.mark_returned@7fb10cb99b53498760ee064096581631377411a7",
+      "kind": "method",
+      "entity_id": "loans.Loan.mark_returned",
+      "file": "loans.py",
+      "start_line": 14,
+      "end_line": 16,
+      "revision": "7fb10cb99b53498760ee064096581631377411a7"
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge:81c2991bbf9942c12532b822c65db5e979d2437440c69180cf9917acc82b3f13",
+      "src": "change:codeatlas-fyp/codeatlas-sandbox#1@7fb10cb99b53498760ee064096581631377411a7",
+      "dst": "code:payments.fees.round_fee_to_cents@7fb10cb99b53498760ee064096581631377411a7",
+      "kind": "CHANGES",
+      "confident": true,
+      "resolution_status": "modified",
+      "evidence_refs": [
+        "changed:payments/fees.py:27-28:payments.fees.round_fee_to_cents"
+      ]
+    },
+    {
+      "id": "edge:67e88dfc74146b139c49d21b2cd1ec4f0d3c44e4b0c4a379dcc11f581fff4b80",
+      "src": "req:SBX-4",
+      "dst": "crit:SBX-4:v1:ac1",
+      "kind": "HAS_CRITERION",
+      "confident": true,
+      "resolution_status": "acceptance_criteria",
+      "evidence_refs": []
+    },
+    {
+      "id": "edge:e8a83c2a977457c9e37ee39875ac452d5ee62df87331600b26c37173f8078160",
+      "src": "req:SBX-4",
+      "dst": "crit:SBX-4:v1:ac2",
+      "kind": "HAS_CRITERION",
+      "confident": true,
+      "resolution_status": "acceptance_criteria",
+      "evidence_refs": []
+    },
+    {
+      "id": "edge:274cee1467e489879134df27eb5dd90e3c3ff6a8299c0060d9c107d6ea64429f",
+      "src": "req:SBX-4",
+      "dst": "code:payments.fees.round_fee_to_cents@7fb10cb99b53498760ee064096581631377411a7",
+      "kind": "TRACE",
+      "confident": true,
+      "resolution_status": "observed",
+      "evidence_refs": [
+        "changed:payments/fees.py:27-28:payments.fees.round_fee_to_cents",
+        "commit:7fb10cb99b53498760ee064096581631377411a7"
+      ]
+    }
+  ],
+  "limitations": [
+    "Static edges do not prove execution.",
+    "CALLS and IMPORTS edges are never used to create trace links.",
+    "IMPORTS and CALLS edges carry no source span; their provenance is the extractor version recorded in the bundle.",
+    "2 IMPORTS edge(s) to modules outside the repository are not drawn."
+  ]
+}
