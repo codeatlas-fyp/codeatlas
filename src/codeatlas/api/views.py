@@ -528,6 +528,7 @@ FAILURE_ACTIONS: dict[str, FailureAction] = {
     "repo_fetch": "check_repository",
     "sha_mismatch": "refresh_prs",
     "missing_ref": "refresh_prs",
+    "base_not_in_history": "refresh_prs",
     "worker_lost": "none",
     "historical_source_changed": "submit_again",
     "evaluation_failed": "none",
