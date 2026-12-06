@@ -53,6 +53,16 @@ def test_copy_to_compose_uses_the_compose_env_file() -> None:
     )
 
 
+def test_paths_do_not_depend_on_a_windows_drive() -> None:
+    # The -EvalRepo default is on D:\; Join-Path on a missing drive aborts before the -Out checks
+    # (Linux CI runners have PowerShell but no D: drive), and the inside-repo check must compare
+    # with one separator style.
+    text = _text()
+    assert "Join-Path $EvalRepo" not in text
+    assert "[System.IO.Path]::Combine($EvalRepo, 'eval', 'cases')" in text
+    assert ".Replace('\\', '/') + '/'" in text
+
+
 def _run(*args: str) -> subprocess.CompletedProcess[str]:
     assert SHELL is not None
     return subprocess.run(
