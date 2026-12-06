@@ -160,3 +160,8 @@ API's `reason` under the label and the raw status in a `title` attribute. Every 
 **Tables.** No table widens the page at 1280 or 1440 px: cards and grid columns may shrink,
 `.tablebox` scrolls a wide table inside its card, long ids in table cells wrap anywhere, and the
 suggestions and links tables on Trace links keep their first column in view (`sticky1`).
+
+**Project page.** The catalogs (`/api/jira/projects`, `/api/github/repositories`) are read only
+after `/api/setup` answers, and not at all in live mode while a connection is missing. The page
+then shows "Connect Jira and GitHub first" with a link to Connections, and each connection's
+state from `/api/setup` (`jira.connected: ...`) as small meta text.
