@@ -70,9 +70,35 @@ function EveryLink({ view }: { view: LinksView }) {
   })}</>;
 }
 
+/**
+ * Plain wording for two run statuses (UI audit 3.4). Every other status (accepted, review,
+ * abstained, ...) is shown as the API sends it; the raw status is always in the title attribute.
+ */
+export const RUN_STATUS_LABELS: Record<string, string> = {
+  fallback: "BM25 only: dense rankers did not run",
+  unavailable: "No semantic run recorded",
+};
+
+export const runStatusLabel = (run: SemanticRun) => RUN_STATUS_LABELS[run.status] ?? `semantic run: ${run.status}`;
+
 function RunStatus({ run }: { run: SemanticRun | undefined }) {
   if (!run) return <Tag>semantic run: not recorded</Tag>;
-  return <Tag>semantic run: {run.status}</Tag>;
+  return <span title={`status: ${run.status}`}><Tag>{runStatusLabel(run)}</Tag></span>;
+}
+
+function RunDetail({ run }: { run: SemanticRun }) {
+  const relabelled = run.status in RUN_STATUS_LABELS;
+  return <>
+    {relabelled
+      ? <div className="meta" style={{ margin: 0 }}><strong title={`status: ${run.status}`}>{runStatusLabel(run)}</strong><div>{run.reason}</div></div>
+      : <p className="meta" style={{ margin: 0 }} title={`status: ${run.status}`}>Semantic run {run.status}: {run.reason}</p>}
+    {run.rankers.length > 0 && <ul className="row" aria-label="Rankers" style={{ margin: 0, padding: 0, listStyle: "none" }}>
+      {run.rankers.map((ranker, i) => <li key={i} className="meta">
+        <span title={ranker.model_id ?? "model not recorded"}><Tag>{ranker.name ?? "ranker"} {ranker.state ?? "state not recorded"}</Tag></span>
+        {" "}<span className="mono">{ranker.model_id ?? "model not recorded"}</span>{ranker.reason ? ` · ${ranker.reason}` : ""}
+      </li>)}
+    </ul>}
+  </>;
 }
 
 function Suggestions({ view, runs }: { view: LinksView; runs: Resource<SemanticRun[]> }) {
@@ -84,10 +110,7 @@ function Suggestions({ view, runs }: { view: LinksView; runs: Resource<SemanticR
       {runs.state === "ready" && <RunStatus run={run} />}
       {crit.candidates.length === 0 && <Tag tone="unknown">no match</Tag>}
     </>}>
-      {run && <p className="meta" style={{ margin: 0 }}>Semantic run {run.status}: {run.reason}</p>}
-      {run && run.rankers.length > 0 && <ul className="meta" style={{ margin: 0, paddingLeft: 18 }}>
-        {run.rankers.map((ranker, i) => <li key={i}><span className="mono">{ranker.name ?? "ranker"}</span> · {ranker.state ?? "state not recorded"} · <span className="mono">{ranker.model_id ?? "model not recorded"}</span>{ranker.reason ? ` · ${ranker.reason}` : ""}</li>)}
-      </ul>}
+      {run && <RunDetail run={run} />}
       {crit.source && <div><Tag tone="sage">{crit.source}</Tag></div>}
       {crit.candidates.length === 0
         ? <p className="note">No match: no candidates were ranked for this criterion.</p>

@@ -150,3 +150,9 @@ for them), or the call fails (including `404 evaluation_not_found` and
 `409 evaluation_incomplete`), the page says "Comparability cannot be verified" with the reason or
 the error code, and never says the cases are compatible. The side-by-side table stays, marked as
 for reading only when comparability is not verified. The endpoint and its contract are unchanged.
+
+**Trace links: semantic run labels.** Two run statuses are shown in plain words: `fallback` as
+"BM25 only: dense rankers did not run" and `unavailable` as "No semantic run recorded", with the
+API's `reason` under the label and the raw status in a `title` attribute. Every other status
+(`accepted`, `review`, `abstained`, ...) is shown as sent, never relabelled. Each ranker is a chip
+("bm25 ok", "minilm unavailable") followed by its model id and reason.
