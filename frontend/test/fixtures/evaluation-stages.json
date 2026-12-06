@@ -98,6 +98,11 @@
                               "action":  "refresh_prs"
                           },
                           {
+                              "code":  "base_not_in_history",
+                              "message":  "The pull request's base commit is no longer on its base branch. Update the branch on GitHub and refresh.",
+                              "action":  "refresh_prs"
+                          },
+                          {
                               "code":  "worker_lost",
                               "message":  "The worker stopped repeatedly before finishing this evaluation.",
                               "action":  "none"

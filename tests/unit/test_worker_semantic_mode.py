@@ -59,7 +59,7 @@ def test_worker_request_uses_dense_rankers_only_in_live_mode(
 
     @contextmanager
     def sources(job, settings, factory, contract):  # type: ignore[no-untyped-def]
-        yield object(), object()
+        yield object(), SimpleNamespace(git=SimpleNamespace(notes=["base branch note"]))
 
     def collect(request, *args, **kwargs):  # type: ignore[no-untyped-def]
         seen.append(request)
@@ -75,4 +75,5 @@ def test_worker_request_uses_dense_rankers_only_in_live_mode(
     worker._execute(job, settings, lambda: None, jobs, "token")  # type: ignore[arg-type]
     assert [r.bm25_only for r in seen] == [bm25_only]
     assert f"explicit source mode: {mode}" in seen[0].notes
+    assert "base branch note" in seen[0].notes  # the prepared repository's notes are kept
     assert jobs.failed  # the stopped run is reported as failed, not published

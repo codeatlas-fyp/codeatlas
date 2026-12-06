@@ -123,6 +123,15 @@ describe("Run page", () => {
     expect(list.querySelector("li.failed")).toHaveTextContent(stages.stages.find((s) => s.id === running.stage)!.label);
   });
 
+  it("shows base_not_in_history with its message and a way to refresh the pull requests", async () => {
+    const message = stages.failure_codes.find((f) => f.code === "base_not_in_history")!.message;
+    open(failed("base_not_in_history", message));
+    const alert = await within(main()).findByRole("alert");
+    expect(within(alert).getByText("base_not_in_history")).toHaveClass("tag", "fail");
+    expect(within(alert).getByText(message)).toBeInTheDocument();
+    expect(within(alert).getByRole("link", { name: ACTION_LINKS.refresh_prs.label })).toHaveAttribute("href", "/evaluate");
+  });
+
   it("shows worker_lost as a terminal failure with no action button", async () => {
     open(failed("worker_lost", "The worker stopped repeatedly before finishing this evaluation."));
     const alert = await within(main()).findByRole("alert");
