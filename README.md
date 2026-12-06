@@ -37,6 +37,8 @@ docker compose up --build
 Open <http://localhost:8000>. The API and worker are separate processes sharing Postgres, the
 bundle volume, and the managed repository cache. Compose runs the migration service before either
 process starts. The UI is part of the FastAPI service; there is no separate frontend service.
+Live evaluations check the pull request's commits as described in
+[docs/live-mode.md](docs/live-mode.md).
 
 ## Local development
 
