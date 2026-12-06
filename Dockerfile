@@ -16,6 +16,10 @@ ARG GIT_SHA=unknown
 # torch so a live evaluation can run MiniLM and CodeT5+. Any other value builds the default image
 # with exactly the default commands below. Frozen and official runs stay BM25 only either way.
 ARG CODEATLAS_DENSE=false
+# Dense image only: the CPU build of the locked torch version, pinned by URL and SHA-256. uv.lock
+# resolves torch from PyPI, which on Linux is the CUDA build (about 5 GB of nvidia-* libraries).
+ARG TORCH_CPU_WHEEL=https://download-r2.pytorch.org/whl/cpu/torch-2.14.1%2Bcpu-cp312-cp312-manylinux_2_28_x86_64.whl
+ARG TORCH_CPU_SHA256=5a6363570c753812540a05eb82380e329469cbe668643e88111414c12627711f
 
 WORKDIR /app
 ENV UV_COMPILE_BYTECODE=1 \
@@ -28,7 +32,7 @@ ENV UV_COMPILE_BYTECODE=1 \
 COPY pyproject.toml uv.lock README.md ./
 COPY scripts/docker_excludes.py ./scripts/
 RUN if [ "$CODEATLAS_DENSE" = "true" ]; then \
-        uv sync --locked --no-dev --no-install-project; \
+        UV_NO_CACHE=1 uv sync --locked --no-dev --no-install-project $(python scripts/docker_excludes.py --cpu-torch uv.lock); \
     else \
         uv sync --locked --no-dev --no-install-project $(python scripts/docker_excludes.py uv.lock); \
     fi
@@ -40,7 +44,10 @@ COPY alembic.ini ./
 COPY tests/fixtures ./tests/fixtures
 COPY config ./config
 RUN if [ "$CODEATLAS_DENSE" = "true" ]; then \
-        uv sync --locked --no-dev; \
+        UV_NO_CACHE=1 uv sync --locked --no-dev $(python scripts/docker_excludes.py --cpu-torch uv.lock) \
+        && printf 'torch @ %s --hash=sha256:%s\n' "$TORCH_CPU_WHEEL" "$TORCH_CPU_SHA256" > /tmp/torch-cpu.txt \
+        && UV_NO_CACHE=1 uv pip install --no-deps --require-hashes -r /tmp/torch-cpu.txt \
+        && rm /tmp/torch-cpu.txt; \
     else \
         uv sync --locked --no-dev $(python scripts/docker_excludes.py uv.lock); \
     fi
