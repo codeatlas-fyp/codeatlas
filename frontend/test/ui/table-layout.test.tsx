@@ -14,7 +14,7 @@ const css = readFileSync(join(process.cwd(), "src", "ui", "base.css"), "utf8");
 
 describe("table layout rules (no horizontal cut-off)", () => {
   it("scrolls wide tables inside their card and lets cards shrink", () => {
-    expect(css).toMatch(/\.tablebox\{overflow-x:auto;max-width:100%\}/);
+    expect(css).toMatch(/\.tablebox\{overflow-x:auto;max-width:100%;position:relative\}/); // contains .sr-only children too
     expect(css).toMatch(/\.card,\.grid2>\*,\.gwrap>\*\{min-width:0\}/);
   });
 
