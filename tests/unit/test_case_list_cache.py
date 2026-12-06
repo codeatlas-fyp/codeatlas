@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from codeatlas.api import cases as cases_module
-from codeatlas.api.cases import CaseStore, clear_summary_cache
+from codeatlas.api.cases import CaseError, CaseStore, clear_summary_cache
 from codeatlas.bundle.store import BundleStore
 from codeatlas.pipeline import evaluate_bundle
 from tests.samples import BUNDLE
@@ -125,3 +125,49 @@ def test_stores_do_not_share_summaries(tmp_path: Path) -> None:
     CaseStore(good).list_cases()
     _tamper(bad / FIXTURE_HASHES[0] / "bundle.json")
     assert CaseStore(bad).list_cases()[0].corrupt
+
+
+# --- loaded cases (UI audit 4b) -----------------------------------------------------------------
+
+
+def test_a_loaded_case_is_reused_while_its_files_are_unchanged(
+    tmp_path: Path, loads: list[Path]
+) -> None:
+    root = _copy(tmp_path)
+    first = CaseStore(root).get(FIXTURE_HASHES[0])
+    assert CaseStore(root).get(FIXTURE_HASHES[0]) is first
+    assert len(loads) == 1
+
+
+@pytest.mark.parametrize("file", ["bundle.json", "verdict.json"])
+def test_a_changed_byte_after_loading_is_refused(tmp_path: Path, file: str) -> None:
+    root = _copy(tmp_path)
+    CaseStore(root).get(FIXTURE_HASHES[0])
+    _tamper(root / FIXTURE_HASHES[0] / file)
+    with pytest.raises(CaseError) as error:
+        CaseStore(root).get(FIXTURE_HASHES[0])
+    assert error.value.code == "bundle_corrupt"
+
+
+def test_replay_reads_the_files_even_when_the_case_is_cached(tmp_path: Path) -> None:
+    root = _copy(tmp_path)
+    CaseStore(root).get(FIXTURE_HASHES[0])
+    _tamper(root / FIXTURE_HASHES[0] / "bundle.json")
+    assert CaseStore(root).replay(FIXTURE_HASHES[0]).refused
+
+
+def test_only_a_few_loaded_cases_are_kept(tmp_path: Path, loads: list[Path]) -> None:
+    hashes = []
+    for i in range(cases_module._CASE_LIMIT + 1):
+        bundle = BUNDLE.model_copy(update={"run_id": f"run-{i}"})
+        store = BundleStore(tmp_path)
+        bundle_hash = store.save(bundle)
+        store.save_verdict(evaluate_bundle(bundle, bundle_hash))
+        hashes.append(str(bundle_hash))
+    for bundle_hash in hashes:
+        CaseStore(tmp_path).get(bundle_hash)
+    assert len(cases_module._CASES) == cases_module._CASE_LIMIT
+    loads.clear()
+    CaseStore(tmp_path).get(hashes[-1])  # still kept
+    CaseStore(tmp_path).get(hashes[0])  # the oldest was dropped
+    assert [p.name for p in loads] == [hashes[0]]
