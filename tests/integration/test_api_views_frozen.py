@@ -134,8 +134,8 @@ def test_c9_5_undetermined_case(tmp_path: Path) -> None:
     c9 = next(c for c in body["checks"] if c["case"] == "C9")
     assert (c9["outcome"], c9["required"]) == ("INSUFFICIENT_EVIDENCE", True)
     assert c9["message"].startswith("UNDETERMINED:")
-    # GAP-W1: the name still reads "Advisory" under C9@5; reworded only after Areej decides.
-    assert c9["name"].startswith("Advisory")
+    # GAP-W1 (UI audit 2.5): from C9@4 on, C9 can stop a PASS and is not called advisory.
+    assert c9["name"] == "Changed functions without a requirement link"
 
 
 def test_c9_6_case_view_carries_the_version(tmp_path: Path) -> None:
@@ -144,6 +144,16 @@ def test_c9_6_case_view_carries_the_version(tmp_path: Path) -> None:
     assert_view_parity(client, store, bundle_hash)
     body = assert_case_view(client, store, bundle_hash)
     assert body["c9_rule_version"] == "6"
+    assert "C9@6" in body["ruleset_version"].split(",")
+    c9 = next(c for c in body["checks"] if c["case"] == "C9")
+    assert c9["name"] == "Changed functions without a requirement link"
+    links = client.get(f"/api/cases/{bundle_hash}/links/view").json()
+    if links["c9"] is not None:
+        assert links["c9"]["name"] == c9["name"]
+    page = client.get(f"/cases/{bundle_hash}").text
+    assert "Changed functions without a requirement link" in page
+    assert "Advisory: changed functions" not in page
+    assert "C9@6" in client.get(f"/cases/{bundle_hash}/replay").text
 
 
 def test_c9_5_mixed_two_key_case_carries_criterion_provenance(tmp_path: Path) -> None:
