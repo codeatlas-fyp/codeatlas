@@ -101,6 +101,15 @@ function RunDetail({ run }: { run: SemanticRun }) {
   </>;
 }
 
+/** The lexical ranker; any other ranker that ran ("ok") is a dense model (MiniLM, CodeT5+). */
+const LEXICAL_RANKER = "bm25";
+export const DENSE_DEMO_NOTE = "Demo configuration: not the evaluated V2 configuration (BM25 only). Gate profile provisional.";
+
+/** True when a semantic run used a dense ranker: only the opt-in dense worker image does that. */
+export function ranDenseRankers(runs: SemanticRun[]): boolean {
+  return runs.some((run) => run.rankers.some((r) => r.name !== LEXICAL_RANKER && r.state === "ok"));
+}
+
 function Suggestions({ view, runs }: { view: LinksView; runs: Resource<SemanticRun[]> }) {
   const byCriterion = runs.state === "ready" ? new Map(runs.data.map((run) => [run.criterion_id, run])) : new Map<string, SemanticRun>();
   return <>{view.criteria.map((crit) => {
@@ -157,6 +166,7 @@ export function LinksTab() {
         <span className="row">{data.model_ids.map((m) => <Tag key={m}>{m}</Tag>)}<span className="meta">top {data.top_k}</span></span></div>
       {data.suggestions_are_unverified && <div className="unverified" role="note"><strong>UNVERIFIED</strong> Semantic suggestions rank which changed functions may match a criterion; they are never proof.</div>}
       {runs.state === "error" && <ErrorNote error={runs.error} />}
+      {runs.state === "ready" && ranDenseRankers(runs.data) && <p className="note" role="note">{DENSE_DEMO_NOTE}</p>}
       {data.criteria.length === 0 ? <p className="note">No criteria are available for semantic suggestions.</p> : <Suggestions view={data} runs={runs} />}
     </section>
 
