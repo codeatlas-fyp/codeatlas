@@ -213,3 +213,70 @@ def test_image_context_keeps_the_example_config_the_dockerfile_copies() -> None:
     assert "config" not in lines
     assert "!config/*.example.*" in lines
     assert (ROOT / "config" / "evaluation_profiles.example.json").is_file()
+
+
+# --- opt-in dense worker (UI audit Part 5) -----------------------------------------------------
+
+DEFAULT_SYNCS = (
+    "uv sync --locked --no-dev --no-install-project $(python scripts/docker_excludes.py uv.lock)",
+    "uv sync --locked --no-dev $(python scripts/docker_excludes.py uv.lock)",
+)
+
+
+def _run_blocks() -> list[str]:
+    """Each RUN instruction of the Dockerfile, continuation lines joined."""
+    text = (ROOT / "Dockerfile").read_text(encoding="utf-8").replace("\\\n", " ")
+    return [" ".join(line.split()) for line in text.splitlines() if line.startswith("RUN ")]
+
+
+def _command(block: str, dense: str) -> str:
+    """The shell command a RUN block runs for a CODEATLAS_DENSE value (its if/else branch)."""
+    prefix = 'RUN if [ "$CODEATLAS_DENSE" = "true" ]; then '
+    if not block.startswith(prefix):
+        return block.removeprefix("RUN ")
+    then, _, rest = block.removeprefix(prefix).partition("; else ")
+    then = then.removesuffix("; fi")  # a block without an else branch
+    other = rest.removesuffix("; fi") if rest else ""
+    return (then if dense == "true" else other).strip().rstrip(";")
+
+
+def test_dense_build_argument_defaults_to_off() -> None:
+    lines = (ROOT / "Dockerfile").read_text(encoding="utf-8").splitlines()
+    assert "ARG CODEATLAS_DENSE=false" in lines
+
+
+@pytest.mark.parametrize("value", ["false", "", "yes", "TRUE"])
+def test_default_build_runs_exactly_the_default_uv_sync_commands(value: str) -> None:
+    syncs = [_command(b, value) for b in _run_blocks() if "uv sync" in b]
+    assert syncs == list(DEFAULT_SYNCS)  # docker_excludes keeps the embedding stack out
+    assert all("hf-cache" not in _command(b, value) for b in _run_blocks())
+
+
+def test_dense_build_installs_the_embedding_stack_and_its_cache_folder() -> None:
+    blocks = _run_blocks()
+    syncs = [_command(b, "true") for b in blocks if "uv sync" in b]
+    assert syncs == [s.split(" $(")[0] for s in DEFAULT_SYNCS]  # the same sync, no excludes
+    assert "mkdir -p /data/hf-cache && chown codeatlas:codeatlas /data/hf-cache" in [
+        _command(b, "true") for b in blocks
+    ]
+
+
+def test_dense_compose_override_changes_only_the_worker() -> None:
+    import yaml
+
+    base = yaml.safe_load((ROOT / "docker-compose.yml").read_text(encoding="utf-8"))
+    dense = yaml.safe_load((ROOT / "docker-compose.dense.yml").read_text(encoding="utf-8"))
+    assert set(dense) == {"services", "volumes"}
+    assert set(dense["services"]) == {"worker"}
+    worker = dense["services"]["worker"]
+    assert worker == {
+        "build": {"context": ".", "args": {"CODEATLAS_DENSE": "true"}},
+        "image": "codeatlas-worker-dense",
+        "environment": {"HF_HOME": "/data/hf-cache"},
+        "volumes": ["hf-cache:/data/hf-cache"],
+    }
+    assert dense["volumes"] == {"hf-cache": None}
+    # The default stack is untouched: no dense argument, cache or HF_HOME anywhere in it.
+    text = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+    assert "CODEATLAS_DENSE" not in text and "hf-cache" not in text and "HF_HOME" not in text
+    assert base["services"]["api"]["build"] == "."
