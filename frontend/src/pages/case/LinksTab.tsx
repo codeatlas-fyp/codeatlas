@@ -56,7 +56,7 @@ function EveryLink({ view }: { view: LinksView }) {
   return <>{keys.map((key) => {
     const links = view.links.filter((l) => l.key === key);
     return <Disclosure key={key} level={2} defaultOpen summary={<><span className="cid">{key}</span><span className="grow">{links.length} {links.length === 1 ? "link" : "links"}</span></>}>
-      {links.length === 0 ? <p className="meta">No link for this requirement.</p> : <div className="tablebox"><table>
+      {links.length === 0 ? <p className="meta">No link for this requirement.</p> : <div className="tablebox"><table className="sticky1">
         <thead><tr><th scope="col">Function</th><th scope="col">Criterion</th><th scope="col">State</th><th scope="col">Why</th><th scope="col">Evidence</th></tr></thead>
         <tbody>{links.map((l, i) => <tr key={i}>
           <td><span className="mono">{label.get(l.entity_id) ?? l.entity_id}</span><div className="meta mono">{l.entity_id}</div></td>
@@ -114,7 +114,7 @@ function Suggestions({ view, runs }: { view: LinksView; runs: Resource<SemanticR
       {crit.source && <div><Tag tone="sage">{crit.source}</Tag></div>}
       {crit.candidates.length === 0
         ? <p className="note">No match: no candidates were ranked for this criterion.</p>
-        : <div className="tablebox"><table>
+        : <div className="tablebox"><table className="sticky1">
           <caption className="sr-only">Unverified suggestions for {crit.criterion_id}, in the API's rank order</caption>
           <thead><tr><th scope="col">#</th><th scope="col">Function</th><th scope="col">Location</th><th scope="col">BM25 rank</th><th scope="col">Embedding rank</th><th scope="col">Fused score</th><th scope="col">Link</th></tr></thead>
           <tbody>{crit.candidates.map((c) => <tr key={`${c.rank}-${c.entity_id}`}>

@@ -156,3 +156,7 @@ for reading only when comparability is not verified. The endpoint and its contra
 API's `reason` under the label and the raw status in a `title` attribute. Every other status
 (`accepted`, `review`, `abstained`, ...) is shown as sent, never relabelled. Each ranker is a chip
 ("bm25 ok", "minilm unavailable") followed by its model id and reason.
+
+**Tables.** No table widens the page at 1280 or 1440 px: cards and grid columns may shrink,
+`.tablebox` scrolls a wide table inside its card, long ids in table cells wrap anywhere, and the
+suggestions and links tables on Trace links keep their first column in view (`sticky1`).
