@@ -12,6 +12,10 @@ FROM ghcr.io/astral-sh/uv:python3.12-bookworm-slim
 
 # Set by the workflow: the commit SHA this image was built from (shown on /health).
 ARG GIT_SHA=unknown
+# Opt-in, demo only (docker-compose.dense.yml): "true" also installs sentence-transformers and
+# torch so a live evaluation can run MiniLM and CodeT5+. Any other value builds the default image
+# with exactly the default commands below. Frozen and official runs stay BM25 only either way.
+ARG CODEATLAS_DENSE=false
 
 WORKDIR /app
 ENV UV_COMPILE_BYTECODE=1 \
@@ -23,7 +27,11 @@ ENV UV_COMPILE_BYTECODE=1 \
 # configured semantic fallback rather than producing dense-model results.
 COPY pyproject.toml uv.lock README.md ./
 COPY scripts/docker_excludes.py ./scripts/
-RUN uv sync --locked --no-dev --no-install-project $(python scripts/docker_excludes.py uv.lock)
+RUN if [ "$CODEATLAS_DENSE" = "true" ]; then \
+        uv sync --locked --no-dev --no-install-project; \
+    else \
+        uv sync --locked --no-dev --no-install-project $(python scripts/docker_excludes.py uv.lock); \
+    fi
 
 COPY src ./src
 COPY --from=application-build /frontend/dist ./src/codeatlas/web/static/application
@@ -31,7 +39,11 @@ COPY migrations ./migrations
 COPY alembic.ini ./
 COPY tests/fixtures ./tests/fixtures
 COPY config ./config
-RUN uv sync --locked --no-dev $(python scripts/docker_excludes.py uv.lock)
+RUN if [ "$CODEATLAS_DENSE" = "true" ]; then \
+        uv sync --locked --no-dev; \
+    else \
+        uv sync --locked --no-dev $(python scripts/docker_excludes.py uv.lock); \
+    fi
 
 # Seed the default store with the bundled sandbox evaluations. A mounted volume
 # can replace this directory; an existing volume must be seeded separately.
@@ -40,6 +52,10 @@ COPY deploy/bundles /data/bundles
 # Run as a non-root user; the data directory remains writable for new bundles.
 RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin codeatlas
 RUN mkdir -p /data/bundles /data/repo-cache && chown -R codeatlas:codeatlas /data
+# Dense image only: the Hugging Face cache volume mounts here and must belong to uid 10001.
+RUN if [ "$CODEATLAS_DENSE" = "true" ]; then \
+        mkdir -p /data/hf-cache && chown codeatlas:codeatlas /data/hf-cache; \
+    fi
 
 ENV PATH="/app/.venv/bin:$PATH" \
     CODEATLAS_BUNDLE_DIR=/data/bundles \
