@@ -1,0 +1,108 @@
+name: deploy-aws
+
+# Continuous deployment to the AWS EC2 server (docs/deploy-aws.md).
+#   1. ci     - the whole CI workflow (pre-commit, import contracts, mypy, pytest, React tests and
+#               build, Docker image smoke test and end-to-end evaluation). Deploy waits for it.
+#   2. deploy - only after CI passes: SSH to the server (pinned host key), check out this exact
+#               commit, rebuild and restart the Compose stack (scripts/deploy_aws.sh), then
+#               smoke-test the live HTTPS site, including that /health reports this commit.
+# Triggers: a push to the branch named in the repository variable AWS_DEPLOY_BRANCH, or by hand
+# (Actions -> deploy-aws -> Run workflow, pick the branch). Until the AWS secrets and the
+# AWS_APP_URL variable exist, the deploy steps are skipped with a notice and CI still runs.
+
+on:
+  push:
+    branches: [main, develop, feature/react-foundation]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-aws
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    if: github.event_name == 'workflow_dispatch' || github.ref_name == vars.AWS_DEPLOY_BRANCH
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    needs: ci
+    runs-on: ubuntu-latest
+    environment:
+      name: aws
+      url: ${{ vars.AWS_APP_URL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the AWS settings
+        id: cfg
+        env:
+          HOST: ${{ secrets.AWS_HOST }}
+          KEY: ${{ secrets.AWS_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.AWS_KNOWN_HOSTS }}
+          WEB_USER: ${{ secrets.AWS_WEB_USER }}
+          WEB_PASSWORD: ${{ secrets.AWS_WEB_PASSWORD }}
+          APP_URL: ${{ vars.AWS_APP_URL }}
+        run: |
+          missing=""
+          [ -n "$HOST" ] || missing="$missing AWS_HOST"
+          [ -n "$KEY" ] || missing="$missing AWS_SSH_KEY"
+          [ -n "$KNOWN_HOSTS" ] || missing="$missing AWS_KNOWN_HOSTS"
+          [ -n "$WEB_USER" ] || missing="$missing AWS_WEB_USER"
+          [ -n "$WEB_PASSWORD" ] || missing="$missing AWS_WEB_PASSWORD"
+          [ -n "$APP_URL" ] || missing="$missing AWS_APP_URL(variable)"
+          if [ -n "$missing" ]; then
+            echo "::notice::AWS deploy skipped; not configured:$missing"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: SSH key and pinned host key
+        if: steps.cfg.outputs.ready == 'true'
+        env:
+          KEY: ${{ secrets.AWS_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.AWS_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/aws_deploy_key
+          chmod 600 ~/.ssh/aws_deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+
+      - name: Deploy this commit on the server
+        if: steps.cfg.outputs.ready == 'true'
+        env:
+          HOST: ${{ secrets.AWS_HOST }}
+          SSH_USER: ${{ vars.AWS_SSH_USER || 'ubuntu' }}
+        run: >
+          ssh -i ~/.ssh/aws_deploy_key
+          -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=20
+          "$SSH_USER@$HOST" bash -s -- "$GITHUB_SHA" < scripts/deploy_aws.sh
+
+      - name: Smoke test the live site
+        if: steps.cfg.outputs.ready == 'true'
+        env:
+          SMOKE_USER: ${{ secrets.AWS_WEB_USER }}
+          SMOKE_PASSWORD: ${{ secrets.AWS_WEB_PASSWORD }}
+        run: >
+          python3 scripts/smoke_test.py "${{ vars.AWS_APP_URL }}"
+          --commit "${{ github.sha }}"
+          --attempts 60 --delay 5 --timeout 60
+
+      - name: Remove the SSH key
+        if: always()
+        run: rm -f ~/.ssh/aws_deploy_key
+
+      - name: Summary
+        if: steps.cfg.outputs.ready == 'true'
+        run: |
+          {
+            echo "### Deployed to AWS EC2"
+            echo ""
+            echo "- Commit: \`${{ github.sha }}\` (${{ github.ref_name }})"
+            echo "- Site: ${{ vars.AWS_APP_URL }}/app"
+            echo "- CI passed before deploy; live smoke test passed (health + commit, Basic Auth, cases, replay, React app)"
+          } >> "$GITHUB_STEP_SUMMARY"
