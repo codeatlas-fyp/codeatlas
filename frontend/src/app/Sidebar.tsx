@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
 import { Link, useLocation } from "react-router";
-import { listCases } from "../api/endpoints";
 import type { CaseSummary } from "../api/types";
-import { useResource, type Resource } from "../hooks/useResource";
+import type { Resource } from "../hooks/useResource";
 import { ErrorNote } from "../ui/ErrorNote";
 import { Stamp } from "../ui/Stamp";
 import { Tag } from "../ui/Tag";
+import { useCases } from "./cases";
 import { shortHash } from "./format";
 import { Logo } from "./Logo";
 import { SafeAccess } from "./SafeAccess";
@@ -80,7 +80,7 @@ function ModeBadge() {
 
 export function Sidebar() {
   const { pathname } = useLocation();
-  const cases = useResource(listCases, "cases");
+  const cases = useCases();
   const total = cases.state === "ready" ? cases.data.length : undefined;
   return <aside className="side" aria-label="Main navigation">
     <Logo />

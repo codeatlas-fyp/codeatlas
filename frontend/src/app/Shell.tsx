@@ -1,5 +1,6 @@
 import { Outlet } from "react-router";
 import { Banner } from "../ui/Banner";
+import { CasesProvider } from "./cases";
 import { isFixtureMode, SetupProvider, useSetup } from "./setup";
 import { Sidebar } from "./Sidebar";
 
@@ -22,5 +23,5 @@ function Frame() {
 }
 
 export function Shell() {
-  return <SetupProvider><Frame /></SetupProvider>;
+  return <SetupProvider><CasesProvider><Frame /></CasesProvider></SetupProvider>;
 }

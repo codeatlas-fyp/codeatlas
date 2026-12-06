@@ -125,3 +125,9 @@ entity, file) adds the picked node and selects it. "Show all nodes" is offered o
 has fewer than 300 nodes. The node and edge tables cover the whole graph, 50 rows a page, with a
 kind filter and a search. Status, limitations, kind filters, keyboard selection (Enter or Space)
 and the side panel are kept; the tab never shows source code.
+
+**Case list.** `GET /api/cases` is loaded once per page load by a shared provider
+(`src/app/cases.tsx`); the sidebar, Overview, Cases and Compare read the same answer. The sidebar
+shows a small "Loading…" and never holds back the page. When a run page sees a finished
+evaluation whose bundle is not in the list, the list is loaded once more (the old list stays shown
+meanwhile).

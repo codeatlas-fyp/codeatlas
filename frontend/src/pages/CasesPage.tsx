@@ -1,9 +1,8 @@
 import { Link, useSearchParams } from "react-router";
-import { listCases } from "../api/endpoints";
 import type { CaseSummary } from "../api/types";
+import { useCases } from "../app/cases";
 import { formatUtc, shortHash } from "../app/format";
 import { PageHeader } from "../app/PageHeader";
-import { useResource } from "../hooks/useResource";
 import { EmptyState } from "../ui/EmptyState";
 import { ErrorNote } from "../ui/ErrorNote";
 import { Stamp } from "../ui/Stamp";
@@ -75,7 +74,7 @@ function CaseRow({ summary }: { summary: CaseSummary }) {
 }
 
 export function CasesPage() {
-  const cases = useResource(listCases, "cases");
+  const cases = useCases();
   const [params, setParams] = useSearchParams();
   const verdict = params.get("verdict") ?? ALL;
   const q = params.get("q") ?? "";

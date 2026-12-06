@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { getEvaluation, getEvaluationStages } from "../api/endpoints";
 import type { EvaluationJob, EvaluationStages } from "../api/types";
+import { useRefreshCasesFor } from "../app/cases";
 import { formatUtc, shortHash } from "../app/format";
 import { PageHeader } from "../app/PageHeader";
 import { usePolling } from "../hooks/usePolling";
@@ -76,6 +77,7 @@ function Failure({ job, stages }: { job: EvaluationJob; stages: Resource<Evaluat
 
 function RunBody({ job, stages }: { job: EvaluationJob; stages: Resource<EvaluationStages> }) {
   const done = isTerminal(job, stages);
+  useRefreshCasesFor(job.bundle_hash, done);
   const waiting = !done && !job.started_at;
   const now = useNow(waiting);
   const waited = Math.round((now - Date.parse(job.created_at)) / 1000);

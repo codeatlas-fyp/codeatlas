@@ -1,6 +1,7 @@
 import { Link } from "react-router";
-import { getEvaluationStages, listCases, listEvaluations } from "../api/endpoints";
+import { getEvaluationStages, listEvaluations } from "../api/endpoints";
 import type { CaseSummary, EvaluationStages, EvaluationSummary } from "../api/types";
+import { useCases } from "../app/cases";
 import { dayLabel, formatUtc, shortHash } from "../app/format";
 import { PageHeader } from "../app/PageHeader";
 import { useResource, type Resource } from "../hooks/useResource";
@@ -82,7 +83,7 @@ function LatestEvaluations({ evaluations, stages }: { evaluations: Resource<Eval
 }
 
 export function OverviewPage({ today = new Date() }: { today?: Date }) {
-  const cases = useResource(listCases, "cases");
+  const cases = useCases();
   const evaluations = useResource(listEvaluations, "evaluations");
   const stages = useResource(getEvaluationStages, "evaluation-stages");
   const latest = cases.state === "ready" ? cases.data[0] : undefined;

@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
-import { getCaseView, getLinksView, getReplay, listCases } from "../api/endpoints";
+import { getCaseView, getLinksView, getReplay } from "../api/endpoints";
 import type { CaseSummary, CaseView, LinksView, ReplayOutcome } from "../api/types";
+import { useCases } from "../app/cases";
 import { formatUtc, shortHash } from "../app/format";
 import { PageHeader } from "../app/PageHeader";
 import { replayState } from "../app/replay";
@@ -73,7 +74,7 @@ function Picker({ name, label, value, cases, onChange }: { name: string; label: 
 export function ComparePage() {
   const [params, setParams] = useSearchParams();
   const a = params.get("a") ?? "", b = params.get("b") ?? "";
-  const cases = useResource(listCases, "cases");
+  const cases = useCases();
   const left = useSide(a), right = useSide(b);
   const set = (key: "a" | "b", value: string) => { const next = { a, b, [key]: value }; setParams(Object.fromEntries(Object.entries(next).filter(([, v]) => v)), { replace: true }); };
   const usable = cases.state === "ready" ? cases.data.filter((c) => !c.corrupt && c.verdict !== null) : [];
