@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
-import { getEvaluation, getEvaluationStages } from "../api/endpoints";
+import { getEvaluation, getEvaluationStages, listJobs } from "../api/endpoints";
 import type { EvaluationJob, EvaluationStages } from "../api/types";
 import { useRefreshCasesFor } from "../app/cases";
 import { formatUtc, shortHash } from "../app/format";
@@ -12,6 +12,7 @@ import { ErrorPage } from "../ui/ErrorPage";
 import { Stamp } from "../ui/Stamp";
 import { Stepper, type StepperStage } from "../ui/Stepper";
 import { Tag } from "../ui/Tag";
+import { compareEvaluationsHref, previousEvaluation } from "./EvaluationComparePage";
 import { stageLabel } from "./OverviewPage";
 
 /** Seconds without a worker before the page says so. */
@@ -75,6 +76,13 @@ function Failure({ job, stages }: { job: EvaluationJob; stages: Resource<Evaluat
   </section>;
 }
 
+/** "Compare with previous run" when the same PR has an earlier evaluation with a bundle. */
+function PreviousRun({ job }: { job: EvaluationJob }) {
+  const jobs = useResource(listJobs, `previous:${job.id}`);
+  const previous = jobs.state === "ready" ? previousEvaluation(jobs.data, job) : null;
+  return previous ? <Link className="btn ghost" to={compareEvaluationsHref(previous.id, job.id)}>Compare with previous run</Link> : null;
+}
+
 function RunBody({ job, stages }: { job: EvaluationJob; stages: Resource<EvaluationStages> }) {
   const done = isTerminal(job, stages);
   useRefreshCasesFor(job.bundle_hash, done);
@@ -94,7 +102,7 @@ function RunBody({ job, stages }: { job: EvaluationJob; stages: Resource<Evaluat
     <Failure job={job} stages={stages} />
     {job.bundle_hash && <section className="card between" aria-labelledby="result-h">
       <span className="row"><h2 id="result-h" style={{ fontSize: 17 }}>Result</h2>{job.verdict && <Stamp label={job.verdict} size="lg" />}<span className="mono meta">{shortHash(job.bundle_hash)}</span></span>
-      <Link className="btn" to={`/cases/${encodeURIComponent(job.bundle_hash)}`}>View result</Link>
+      <span className="row"><PreviousRun job={job} /><Link className="btn" to={`/cases/${encodeURIComponent(job.bundle_hash)}`}>View result</Link></span>
     </section>}
     <div className="grid2" style={{ gridTemplateColumns: "minmax(0,1.4fr) minmax(0,1fr)" }}>
       <section className="card" aria-labelledby="stages-h">

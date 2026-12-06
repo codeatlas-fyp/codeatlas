@@ -165,3 +165,11 @@ suggestions and links tables on Trace links keep their first column in view (`st
 after `/api/setup` answers, and not at all in live mode while a connection is missing. The page
 then shows "Connect Jira and GitHub first" with a link to Connections, and each connection's
 state from `/api/setup` (`jira.connected: ...`) as small meta text.
+
+**Compare with previous run.** The Evaluations list and a finished Run page offer "Compare with
+previous run" when the same repository and pull request has an earlier evaluation with a bundle.
+It opens `/app/evaluations/compare?before=<id>&after=<id>`, which calls
+`GET /api/evaluations/compare` and shows exactly what it returns: `directly_comparable`, every
+item of `limitations`, every field of `before` and `after`, each finding's `change` label as sent
+(`resolved`, `new`, `not_comparable`, ...), and `graph_note` and `semantic_note`. An API error
+is shown as sent.

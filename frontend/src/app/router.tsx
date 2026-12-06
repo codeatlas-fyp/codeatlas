@@ -6,6 +6,7 @@ import { ReplayTab } from "../pages/case/ReplayTab";
 import { TimelineTab } from "../pages/case/TimelineTab";
 import { CasesPage } from "../pages/CasesPage";
 import { OverviewPage } from "../pages/OverviewPage";
+import { EvaluationComparePage } from "../pages/EvaluationComparePage";
 import { EvaluationsPage } from "../pages/EvaluationsPage";
 import { RunPage } from "../pages/RunPage";
 import { ComparePage } from "../pages/ComparePage";
@@ -29,6 +30,7 @@ export function AppRoutes() {
       <Route path="overview" element={<OverviewPage />} />
       <Route path="evaluate" element={<EvaluatePage />} />
       <Route path="evaluations" element={<EvaluationsPage />} />
+      <Route path="evaluations/compare" element={<EvaluationComparePage />} />
       <Route path="evaluations/:id" element={<RunPage />} />
       <Route path="compare" element={<ComparePage />} />
       <Route path="cases" element={<CasesPage />} />
