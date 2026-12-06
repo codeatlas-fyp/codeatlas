@@ -24,7 +24,7 @@
 {%- set h = case.summary.bundle_hash if case else bundle_hash -%}
 <div class="casehead">
   <div class="wrap casehead__inner">
-    <nav aria-label="Breadcrumb" class="crumbs"><a href="/">Cases</a><span aria-hidden="true">/</span><span class="mono">{{ short(h, 8) }}</span></nav>
+    <nav aria-label="Breadcrumb" class="crumbs"><a href="/classic">Cases</a><span aria-hidden="true">/</span><span class="mono">{{ short(h, 8) }}</span></nav>
     <div class="casehead__title">
       {{ stamp(case.summary.verdict if case else None, big=true) }}
       <h1>

@@ -37,6 +37,8 @@ docker compose up --build
 Open <http://localhost:8000>. The API and worker are separate processes sharing Postgres, the
 bundle volume, and the managed repository cache. Compose runs the migration service before either
 process starts. The UI is part of the FastAPI service; there is no separate frontend service.
+Live evaluations check the pull request's commits as described in
+[docs/live-mode.md](docs/live-mode.md).
 
 ## Local development
 
@@ -147,6 +149,7 @@ replay of a stored bundle. With `--evaluate PR` it also submits a new evaluation
 request, waits for the worker to finish it (`--job-timeout`, default 300 s), and replays the new
 bundle, so it fails when no worker is running against the same database. Add `--fixture-project`
 on a service in fixture mode to select the recorded SBX project and sandbox repository first.
+Use `--timeout` (seconds per request, default 15) against a server with many stored cases.
 
 ```powershell
 uv run python scripts/smoke_test.py http://127.0.0.1:8000 --evaluate 1 --fixture-project
@@ -155,6 +158,14 @@ uv run python scripts/smoke_test.py http://127.0.0.1:8000 --evaluate 1 --fixture
 CI runs this against the built image with an API container and a worker container sharing one
 SQLite volume. CD runs the evaluation step on the live site only when the repository variable
 `SMOKE_EVALUATE_PR` is set (with `SMOKE_FIXTURE_PROJECT=true` for a fixture-mode deployment).
+
+## Deployment (AWS EC2)
+
+The service is deployed to an AWS EC2 server by `.github/workflows/deploy-aws.yml`: a push to the
+deploy branch runs the full CI workflow, and only if it passes the exact commit is checked out on
+the server (`scripts/deploy_aws.sh`), the Compose stack is rebuilt behind Caddy HTTPS
+(`deploy/aws/`), and `scripts/smoke_test.py` checks the live site, including that `/health`
+reports that commit. Setup, secrets, rollback and limitations: [docs/deploy-aws.md](docs/deploy-aws.md).
 
 ## Known limitations
 

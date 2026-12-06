@@ -1,0 +1,93 @@
+import { screen, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import caseView from "../fixtures/case-view.json";
+import graph from "../fixtures/graph.json";
+import jobs from "../fixtures/jobs.json";
+import linksView from "../fixtures/links-view.json";
+import replayMatch from "../fixtures/replay-match.json";
+import requirementView from "../fixtures/requirement-view.json";
+import semanticRuns from "../fixtures/semantic-runs.json";
+import { json } from "../support/api";
+import { caseRoutes, caseTabRoutes, renderApp } from "../support/render";
+
+const viewHash = caseView.bundle_hash;
+
+// [path under /app, expected level-1 heading]
+const pages: [string, string][] = [
+  ["/overview", "Overview"],
+  ["/evaluate", "Evaluate a pull request"],
+  ["/evaluations", "Evaluations"],
+  ["/compare", "Compare two cases"],
+  ["/cases", "Cases"],
+  ["/connections", "Connections"],
+  ["/project", "Project"],
+];
+
+describe("routes", () => {
+  it.each(pages)("%s renders its page inside the shell", async (path, heading) => {
+    renderApp(path, { "/api/evaluation-profiles": "pending", "/api/jira/projects": "pending", "/api/github/repositories": "pending" });
+    expect(await screen.findByRole("heading", { level: 1, name: heading })).toBeInTheDocument();
+    expect(screen.getByRole("complementary", { name: "Main navigation" })).toBeInTheDocument();
+    expect(screen.getByRole("main")).toBeInTheDocument();
+  });
+
+  it("/ lands on the Overview home", async () => {
+    renderApp("/");
+    expect(await screen.findByRole("heading", { level: 1, name: "Overview" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("/evaluate opens the Evaluate page", async () => {
+    renderApp("/evaluate", { "/api/evaluation-profiles": "pending" });
+    expect(await screen.findByRole("heading", { level: 1, name: "Evaluate a pull request" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Evaluate" })).toHaveAttribute("aria-current", "page");
+    expect(screen.queryByText("Start an evaluation")).toBeNull();
+  });
+
+  it.each([
+    [`/cases/${viewHash}`, "Overview", "Why this verdict"],
+    [`/cases/${viewHash}/replay`, "Replay", "MATCH: same verdict, same hash"],
+  ])("%s opens the case with the %s tab current and real content", async (path, tab, content) => {
+    renderApp(path, caseRoutes(viewHash, json(caseView), json(replayMatch)));
+    const tabs = await screen.findByRole("navigation", { name: "Case sections" });
+    expect(within(tabs).getByRole("link", { name: new RegExp(`^${tab}`) })).toHaveAttribute("aria-current", "page");
+    expect(await screen.findByText(content)).toBeInTheDocument();
+    expect(screen.queryByText("This screen is not built yet")).toBeNull();
+  });
+
+  it.each([
+    [`/cases/${viewHash}/requirements/SBX-4`, "Timeline", "SBX-4: what happened, in order"],
+    [`/cases/${viewHash}/links`, "Trace links", "Every link and why"],
+    [`/cases/${viewHash}/graph`, "Graph", "Selected node"],
+  ])("%s opens the %s tab with real content", async (path, tab, heading) => {
+    renderApp(path, {
+      ...caseRoutes(viewHash, json(caseView), json(replayMatch)),
+      ...caseTabRoutes(viewHash, "SBX-4", { requirement: json(requirementView), links: json(linksView), runs: json(semanticRuns), graph: json(graph) }),
+    });
+    const tabs = await screen.findByRole("navigation", { name: "Case sections" });
+    expect(within(tabs).getByRole("link", { name: tab })).toHaveAttribute("aria-current", "page");
+    expect(await screen.findByRole("heading", { name: heading })).toBeInTheDocument();
+    expect(screen.queryByText("This screen is not built yet")).toBeNull();
+  });
+
+  it.each(["/nope", "/cases/abc/unknown-tab", "/evaluations/1/2/3"])("%s shows Not found", async (path) => {
+    renderApp(path);
+    expect(await screen.findByRole("heading", { level: 1, name: "Page not found" })).toBeInTheDocument();
+    expect(screen.getByText("This link does not match any page or stored case.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back to Overview" })).toHaveAttribute("href", "/overview");
+    expect(screen.getByRole("link", { name: "All cases" })).toHaveAttribute("href", "/cases");
+  });
+
+  it("/evaluations/:id opens the Run page for that evaluation", async () => {
+    const job = jobs[0];
+    renderApp(`/evaluations/${job.id}`, { [`/api/evaluations/${job.id}`]: json(job) });
+    expect(await screen.findByRole("list", { name: "Evaluation stages" })).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Breadcrumb" })).toHaveTextContent(`Evaluations›${job.id.slice(0, 8)}…`);
+    expect(screen.queryByText("This screen is not built yet")).toBeNull();
+  });
+
+  it("compare without two cases asks for them", async () => {
+    renderApp("/compare");
+    expect(await screen.findByRole("heading", { name: "Pick two cases" })).toBeInTheDocument();
+  });
+});

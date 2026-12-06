@@ -1,0 +1,22 @@
+# Opt-in, demo only: the worker runs the full semantic engine (BM25 + MiniLM + CodeT5+) for
+# live sandbox evaluations. Not the evaluated V2 configuration (BM25 only); gate profile
+# provisional. Frozen cases and collect-frozen are unchanged and stay BM25 only.
+#
+#   docker compose --env-file .env.compose -f docker-compose.yml -f docker-compose.dense.yml up -d --build
+#
+# Only the worker changes; the api service keeps the light image. Models are downloaded on first
+# use, at the revisions pinned in analyze/model_registry.py, into the hf-cache volume.
+services:
+  worker:
+    build:
+      context: .
+      args:
+        CODEATLAS_DENSE: "true"
+    image: codeatlas-worker-dense
+    environment:
+      HF_HOME: /data/hf-cache
+    volumes:
+      - hf-cache:/data/hf-cache
+
+volumes:
+  hf-cache:

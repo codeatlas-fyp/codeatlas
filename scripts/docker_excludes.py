@@ -48,9 +48,40 @@ def excluded_packages(lock_path: Path) -> list[str]:
     return sorted(reachable(graph, PROJECT) - reachable(graph, PROJECT, skip=HEAVY))
 
 
+TORCH = "torch"
+CUDA_PREFIXES = ("nvidia-", "cuda-")
+CUDA_NAMES = ("triton",)
+
+
+def is_cuda(name: str) -> bool:
+    return name.startswith(CUDA_PREFIXES) or name in CUDA_NAMES
+
+
+def cpu_torch_excludes(lock_path: Path) -> list[str]:
+    """torch and every package needed only through torch's CUDA dependencies.
+
+    For the opt-in dense image, which installs the CPU build of the same torch version from the
+    PyTorch CPU index instead. torch's other dependencies (sympy, networkx, filelock, jinja2,
+    fsspec, ...) are still installed from the lockfile.
+    """
+    graph = dependency_graph(tomllib.loads(lock_path.read_text(encoding="utf-8")))
+    everything = reachable(graph, PROJECT)
+    without_cuda = {**graph, TORCH: {d for d in graph.get(TORCH, set()) if not is_cuda(d)}}
+    kept = reachable(without_cuda, PROJECT)
+    return sorted((everything - kept) | {TORCH})
+
+
 def main(argv: list[str]) -> int:
-    lock_path = Path(argv[1]) if len(argv) > 1 else Path("uv.lock")
-    print(" ".join(f"--no-install-package {name}" for name in excluded_packages(lock_path)))
+    """`docker_excludes.py [uv.lock]`: the default image's excludes (sentence-transformers stack).
+
+    `docker_excludes.py --cpu-torch [uv.lock]`: the dense image's excludes (torch's CUDA build).
+    """
+    args = [a for a in argv[1:] if not a.startswith("--")]
+    lock_path = Path(args[0]) if args else Path("uv.lock")
+    names = (
+        cpu_torch_excludes(lock_path) if "--cpu-torch" in argv[1:] else excluded_packages(lock_path)
+    )
+    print(" ".join(f"--no-install-package {name}" for name in names))
     return 0
 
 

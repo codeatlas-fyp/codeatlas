@@ -100,6 +100,8 @@ def _execute(
                     f"explicit source mode: {contract.source_mode}",
                     "Submission cutoff is frozen; live source state may have changed "
                     "before collection.",
+                    # e.g. the base branch has moved on since the PR's recorded base.
+                    *getattr(sources.git, "notes", []),
                 ],
                 target=PullRequestTarget(repo=job.repository, number=job.pr_number),
                 bm25_only=contract.source_mode == "fixtures",

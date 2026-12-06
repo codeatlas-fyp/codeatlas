@@ -1,0 +1,498 @@
+[
+  {
+    "id": "a1f2f9b2-96e6-4570-81b2-bfaf7fae8f70",
+    "project_id": "ded67ede-569a-41ee-9f97-8e0c302f7165",
+    "repository": "codeatlas-fyp/codeatlas-sandbox",
+    "pull_request_number": 1,
+    "base_sha": null,
+    "head_sha": null,
+    "status": "succeeded",
+    "stage": "complete",
+    "attempt": 1,
+    "safe_error_code": null,
+    "error": null,
+    "created_at": "2026-12-05T17:49:28.280335+00:00",
+    "started_at": "2026-12-05T17:49:28.497096+00:00",
+    "completed_at": "2026-12-05T17:49:28.937568+00:00",
+    "events": [
+      {
+        "id": 76,
+        "stage": "queued",
+        "status": "queued",
+        "message": "Evaluation queued",
+        "at": "2026-12-05T17:49:28.284152+00:00",
+        "started_at": null,
+        "ended_at": null
+      },
+      {
+        "id": 77,
+        "stage": "resolve_change",
+        "status": "started",
+        "message": "Preparing source evidence",
+        "at": "2026-12-05T17:49:28.512515+00:00",
+        "started_at": "2026-12-05T17:49:28.512515+00:00",
+        "ended_at": null
+      },
+      {
+        "id": 78,
+        "stage": "resolve_change",
+        "status": "started",
+        "message": "Fetching pull request and preparing repository started.",
+        "at": "2026-12-05T17:49:28.624826+00:00",
+        "started_at": "2026-12-05T17:49:28.624826+00:00",
+        "ended_at": null
+      },
+      {
+        "id": 79,
+        "stage": "resolve_change",
+        "status": "completed",
+        "message": "Fetching pull request and preparing repository completed.",
+        "at": "2026-12-05T17:49:28.642478+00:00",
+        "started_at": null,
+        "ended_at": "2026-12-05T17:49:28.642478+00:00"
+      },
+      {
+        "id": 80,
+        "stage": "collect_requirements",
+        "status": "started",
+        "message": "Collecting linked Jira requirements and history started.",
+        "at": "2026-12-05T17:49:28.648340+00:00",
+        "started_at": "2026-12-05T17:49:28.648340+00:00",
+        "ended_at": null
+      },
+      {
+        "id": 81,
+        "stage": "lifecycle",
+        "status": "started",
+        "message": "Reconstructing requirement lifecycle started.",
+        "at": "2026-12-05T17:49:28.658842+00:00",
+        "started_at": "2026-12-05T17:49:28.658842+00:00",
+        "ended_at": null
+      },
+      {
+        "id": 82,
+        "stage": "lifecycle",
+        "status": "completed",
+        "message": "Reconstructing requirement lifecycle completed.",
+        "at": "2026-12-05T17:49:28.668484+00:00",
+        "started_at": null,
+        "ended_at": "2026-12-05T17:49:28.668484+00:00"
+      },
+      {
+        "id": 83,
+        "stage": "collect_requirements",
+        "status": "completed",
+        "message": "Collecting linked Jira requirements and history completed.",
+        "at": "2026-12-05T17:49:28.676219+00:00",
+        "started_at": null,
+        "ended_at": "2026-12-05T17:49:28.676219+00:00"
+      },
+      {
+        "id": 84,
+        "stage": "diff",
+        "status": "started",
+        "message": "Reading pull request changes started.",
+        "at": "2026-12-05T17:49:28.684651+00:00",
+        "started_at": "2026-12-05T17:49:28.684651+00:00",
+        "ended_at": null
+      },
+      {
+        "id": 85,
+        "stage": "diff",
+        "status": "completed",
+        "message": "Reading pull request changes completed.",
+        "at": "2026-12-05T17:49:28.701075+00:00",
+        "started_at": null,
+        "ended_at": "2026-12-05T17:49:28.701075+00:00"
+      },
+      {
+        "id": 86,
+        "stage": "governance",
+        "status": "started",
+        "message": "Analyzing repository governance started.",
+        "at": "2026-12-05T17:49:28.708280+00:00",
+        "started_at": "2026-12-05T17:49:28.708280+00:00",
+        "ended_at": null
+      },
+      {
+        "id": 87,
+        "stage": "governance",
+        "status": "completed",
+        "message": "Analyzing repository governance completed.",
+        "at": "2026-12-05T17:49:28.723300+00:00",
+        "started_at": null,
+        "ended_at": "2026-12-05T17:49:28.723300+00:00"
+      },
+      {
+        "id": 88,
+        "stage": "code",
+        "status": "started",
+        "message": "Analyzing changed code started.",
+        "at": "2026-12-05T17:49:28.731483+00:00",
+        "started_at": "2026-12-05T17:49:28.731483+00:00",
+        "ended_at": null
+      },
+      {
+        "id": 89,
+        "stage": "code",
+        "status": "completed",
+        "message": "Analyzing changed code completed.",
+        "at": "2026-12-05T17:49:28.778083+00:00",
+        "started_at": null,
+        "ended_at": "2026-12-05T17:49:28.778083+00:00"
+      },
+      {
+        "id": 90,
+        "stage": "criteria",
+        "status": "started",
+        "message": "Extracting acceptance criteria started.",
+        "at": "2026-12-05T17:49:28.785071+00:00",
+        "started_at": "2026-12-05T17:49:28.785071+00:00",
+        "ended_at": null
+      },
+      {
+        "id": 91,
+        "stage": "criteria",
+        "status": "completed",
+        "message": "Extracting acceptance criteria completed.",
+        "at": "2026-12-05T17:49:28.792303+00:00",
+        "started_at": null,
+        "ended_at": "2026-12-05T17:49:28.792303+00:00"
+      },
+      {
+        "id": 92,
+        "stage": "semantic",
+        "status": "started",
+        "message": "Matching criteria to code started.",
+        "at": "2026-12-05T17:49:28.798652+00:00",
+        "started_at": "2026-12-05T17:49:28.798652+00:00",
+        "ended_at": null
+      },
+      {
+        "id": 93,
+        "stage": "semantic",
+        "status": "completed",
+        "message": "Matching criteria to code completed.",
+        "at": "2026-12-05T17:49:28.840765+00:00",
+        "started_at": null,
+        "ended_at": "2026-12-05T17:49:28.840765+00:00"
+      },
+      {
+        "id": 94,
+        "stage": "freeze",
+        "status": "started",
+        "message": "Freezing evidence bundle started.",
+        "at": "2026-12-05T17:49:28.847624+00:00",
+        "started_at": "2026-12-05T17:49:28.847624+00:00",
+        "ended_at": null
+      },
+      {
+        "id": 95,
+        "stage": "freeze",
+        "status": "completed",
+        "message": "Freezing evidence bundle completed.",
+        "at": "2026-12-05T17:49:28.864212+00:00",
+        "started_at": null,
+        "ended_at": "2026-12-05T17:49:28.864212+00:00"
+      },
+      {
+        "id": 96,
+        "stage": "store",
+        "status": "started",
+        "message": "Storing evidence bundle started.",
+        "at": "2026-12-05T17:49:28.869887+00:00",
+        "started_at": "2026-12-05T17:49:28.869887+00:00",
+        "ended_at": null
+      },
+      {
+        "id": 97,
+        "stage": "store",
+        "status": "completed",
+        "message": "Storing evidence bundle completed.",
+        "at": "2026-12-05T17:49:28.898573+00:00",
+        "started_at": null,
+        "ended_at": "2026-12-05T17:49:28.898573+00:00"
+      },
+      {
+        "id": 98,
+        "stage": "evaluate",
+        "status": "started",
+        "message": "Evaluating evidence and rules started.",
+        "at": "2026-12-05T17:49:28.907211+00:00",
+        "started_at": "2026-12-05T17:49:28.907211+00:00",
+        "ended_at": null
+      },
+      {
+        "id": 99,
+        "stage": "evaluate",
+        "status": "completed",
+        "message": "Evaluating evidence and rules completed.",
+        "at": "2026-12-05T17:49:28.921617+00:00",
+        "started_at": null,
+        "ended_at": "2026-12-05T17:49:28.921617+00:00"
+      },
+      {
+        "id": 100,
+        "stage": "complete",
+        "status": "completed",
+        "message": "Evaluation completed",
+        "at": "2026-12-05T17:49:28.937589+00:00",
+        "started_at": null,
+        "ended_at": "2026-12-05T17:49:28.937589+00:00"
+      }
+    ],
+    "bundle_hash": "42feb53e7a18c71fde15ab58720821d813cfc73af76a15b3f9b07aab9fc71ab2",
+    "verdict": "UNKNOWN",
+    "policy_source": "built-in default at submission",
+    "identity_map_source": "empty default at submission",
+    "policy_hash": "9eb7388cea95de031e03e9d96a1c777780a8e17f28edff25e55e8e61a3b43474"
+  },
+  {
+    "id": "0f974f88-0382-4b3b-bb46-a2b1079321b2",
+    "project_id": "ded67ede-569a-41ee-9f97-8e0c302f7165",
+    "repository": "codeatlas-fyp/codeatlas-sandbox",
+    "pull_request_number": 1,
+    "base_sha": null,
+    "head_sha": null,
+    "status": "succeeded",
+    "stage": "complete",
+    "attempt": 1,
+    "safe_error_code": null,
+    "error": null,
+    "created_at": "2026-12-05T17:21:12.152944+00:00",
+    "started_at": "2026-12-05T17:21:12.477694+00:00",
+    "completed_at": "2026-12-05T17:21:12.898767+00:00",
+    "events": [
+      {
+        "id": 51,
+        "stage": "queued",
+        "status": "queued",
+        "message": "Evaluation queued",
+        "at": "2026-12-05T17:21:12.156198+00:00",
+        "started_at": null,
+        "ended_at": null
+      },
+      {
+        "id": 52,
+        "stage": "resolve_change",
+        "status": "started",
+        "message": "Preparing source evidence",
+        "at": "2026-12-05T17:21:12.487620+00:00",
+        "started_at": "2026-12-05T17:21:12.487620+00:00",
+        "ended_at": null
+      },
+      {
+        "id": 53,
+        "stage": "resolve_change",
+        "status": "started",
+        "message": "Fetching pull request and preparing repository started.",
+        "at": "2026-12-05T17:21:12.567723+00:00",
+        "started_at": "2026-12-05T17:21:12.567723+00:00",
+        "ended_at": null
+      },
+      {
+        "id": 54,
+        "stage": "resolve_change",
+        "status": "completed",
+        "message": "Fetching pull request and preparing repository completed.",
+        "at": "2026-12-05T17:21:12.594154+00:00",
+        "started_at": null,
+        "ended_at": "2026-12-05T17:21:12.594154+00:00"
+      },
+      {
+        "id": 55,
+        "stage": "collect_requirements",
+        "status": "started",
+        "message": "Collecting linked Jira requirements and history started.",
+        "at": "2026-12-05T17:21:12.604797+00:00",
+        "started_at": "2026-12-05T17:21:12.604797+00:00",
+        "ended_at": null
+      },
+      {
+        "id": 56,
+        "stage": "lifecycle",
+        "status": "started",
+        "message": "Reconstructing requirement lifecycle started.",
+        "at": "2026-12-05T17:21:12.620916+00:00",
+        "started_at": "2026-12-05T17:21:12.620916+00:00",
+        "ended_at": null
+      },
+      {
+        "id": 57,
+        "stage": "lifecycle",
+        "status": "completed",
+        "message": "Reconstructing requirement lifecycle completed.",
+        "at": "2026-12-05T17:21:12.639084+00:00",
+        "started_at": null,
+        "ended_at": "2026-12-05T17:21:12.639084+00:00"
+      },
+      {
+        "id": 58,
+        "stage": "collect_requirements",
+        "status": "completed",
+        "message": "Collecting linked Jira requirements and history completed.",
+        "at": "2026-12-05T17:21:12.647879+00:00",
+        "started_at": null,
+        "ended_at": "2026-12-05T17:21:12.647879+00:00"
+      },
+      {
+        "id": 59,
+        "stage": "diff",
+        "status": "started",
+        "message": "Reading pull request changes started.",
+        "at": "2026-12-05T17:21:12.656618+00:00",
+        "started_at": "2026-12-05T17:21:12.656618+00:00",
+        "ended_at": null
+      },
+      {
+        "id": 60,
+        "stage": "diff",
+        "status": "completed",
+        "message": "Reading pull request changes completed.",
+        "at": "2026-12-05T17:21:12.674657+00:00",
+        "started_at": null,
+        "ended_at": "2026-12-05T17:21:12.674657+00:00"
+      },
+      {
+        "id": 61,
+        "stage": "governance",
+        "status": "started",
+        "message": "Analyzing repository governance started.",
+        "at": "2026-12-05T17:21:12.683842+00:00",
+        "started_at": "2026-12-05T17:21:12.683842+00:00",
+        "ended_at": null
+      },
+      {
+        "id": 62,
+        "stage": "governance",
+        "status": "completed",
+        "message": "Analyzing repository governance completed.",
+        "at": "2026-12-05T17:21:12.699951+00:00",
+        "started_at": null,
+        "ended_at": "2026-12-05T17:21:12.699951+00:00"
+      },
+      {
+        "id": 63,
+        "stage": "code",
+        "status": "started",
+        "message": "Analyzing changed code started.",
+        "at": "2026-12-05T17:21:12.707372+00:00",
+        "started_at": "2026-12-05T17:21:12.707372+00:00",
+        "ended_at": null
+      },
+      {
+        "id": 64,
+        "stage": "code",
+        "status": "completed",
+        "message": "Analyzing changed code completed.",
+        "at": "2026-12-05T17:21:12.741321+00:00",
+        "started_at": null,
+        "ended_at": "2026-12-05T17:21:12.741321+00:00"
+      },
+      {
+        "id": 65,
+        "stage": "criteria",
+        "status": "started",
+        "message": "Extracting acceptance criteria started.",
+        "at": "2026-12-05T17:21:12.750316+00:00",
+        "started_at": "2026-12-05T17:21:12.750316+00:00",
+        "ended_at": null
+      },
+      {
+        "id": 66,
+        "stage": "criteria",
+        "status": "completed",
+        "message": "Extracting acceptance criteria completed.",
+        "at": "2026-12-05T17:21:12.757517+00:00",
+        "started_at": null,
+        "ended_at": "2026-12-05T17:21:12.757517+00:00"
+      },
+      {
+        "id": 67,
+        "stage": "semantic",
+        "status": "started",
+        "message": "Matching criteria to code started.",
+        "at": "2026-12-05T17:21:12.766382+00:00",
+        "started_at": "2026-12-05T17:21:12.766382+00:00",
+        "ended_at": null
+      },
+      {
+        "id": 68,
+        "stage": "semantic",
+        "status": "completed",
+        "message": "Matching criteria to code completed.",
+        "at": "2026-12-05T17:21:12.787830+00:00",
+        "started_at": null,
+        "ended_at": "2026-12-05T17:21:12.787830+00:00"
+      },
+      {
+        "id": 69,
+        "stage": "freeze",
+        "status": "started",
+        "message": "Freezing evidence bundle started.",
+        "at": "2026-12-05T17:21:12.796394+00:00",
+        "started_at": "2026-12-05T17:21:12.796394+00:00",
+        "ended_at": null
+      },
+      {
+        "id": 70,
+        "stage": "freeze",
+        "status": "completed",
+        "message": "Freezing evidence bundle completed.",
+        "at": "2026-12-05T17:21:12.805180+00:00",
+        "started_at": null,
+        "ended_at": "2026-12-05T17:21:12.805180+00:00"
+      },
+      {
+        "id": 71,
+        "stage": "store",
+        "status": "started",
+        "message": "Storing evidence bundle started.",
+        "at": "2026-12-05T17:21:12.815273+00:00",
+        "started_at": "2026-12-05T17:21:12.815273+00:00",
+        "ended_at": null
+      },
+      {
+        "id": 72,
+        "stage": "store",
+        "status": "completed",
+        "message": "Storing evidence bundle completed.",
+        "at": "2026-12-05T17:21:12.859803+00:00",
+        "started_at": null,
+        "ended_at": "2026-12-05T17:21:12.859803+00:00"
+      },
+      {
+        "id": 73,
+        "stage": "evaluate",
+        "status": "started",
+        "message": "Evaluating evidence and rules started.",
+        "at": "2026-12-05T17:21:12.869334+00:00",
+        "started_at": "2026-12-05T17:21:12.869334+00:00",
+        "ended_at": null
+      },
+      {
+        "id": 74,
+        "stage": "evaluate",
+        "status": "completed",
+        "message": "Evaluating evidence and rules completed.",
+        "at": "2026-12-05T17:21:12.882788+00:00",
+        "started_at": null,
+        "ended_at": "2026-12-05T17:21:12.882788+00:00"
+      },
+      {
+        "id": 75,
+        "stage": "complete",
+        "status": "completed",
+        "message": "Evaluation completed",
+        "at": "2026-12-05T17:21:12.898781+00:00",
+        "started_at": null,
+        "ended_at": "2026-12-05T17:21:12.898781+00:00"
+      }
+    ],
+    "bundle_hash": "c34a0f6f09de4decc81d28be3846d6dcd9b888346ed280d30fa65ea79b6168fe",
+    "verdict": "UNKNOWN",
+    "policy_source": "built-in default at submission",
+    "identity_map_source": "empty default at submission",
+    "policy_hash": "9eb7388cea95de031e03e9d96a1c777780a8e17f28edff25e55e8e61a3b43474"
+  }
+]

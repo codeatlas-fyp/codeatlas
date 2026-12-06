@@ -309,6 +309,8 @@ a.ev:hover { background: var(--accent-bg); border-color: #a4b0f5; color: var(--i
 /* sidebar shell: menu on the left, page on the right; stacks on top on narrow screens */
 .shell { display: flex; min-height: 100vh; }
 .shell__main { flex: 1; min-width: 0; }
+.classic-banner { margin: 0; padding: 8px 24px; background: #f2f4f7; border-bottom: 1px solid #e4e7ec; color: #344054; font-size: 13px; }
+.classic-banner a { font-weight: 600; }
 .side { flex: 0 0 264px; position: sticky; top: 0; height: 100vh; overflow-y: auto; display: flex; flex-direction: column; background: #161b2e; color: #d0d5dd; border-right: 1px solid #0b0f1c; }
 .side__brand { display: flex; align-items: center; gap: 12px; padding: 22px 22px 20px; text-decoration: none; color: #fff; border-bottom: 1px solid #262c40; }
 .side__brand:hover { color: #fff; }

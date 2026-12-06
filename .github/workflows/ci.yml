@@ -5,6 +5,8 @@ on:
     branches: [develop, main]
   push:
     branches: [develop]
+  # deploy-aws.yml runs this whole workflow first and deploys only if every job passes.
+  workflow_call:
 
 jobs:
   ci:
@@ -49,6 +51,30 @@ jobs:
         with:
           name: coverage-xml
           path: coverage.xml
+
+  # The React application: unit tests (Vitest) and the production build (tsc + Vite).
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Test
+        run: npm test
+
+      - name: Build
+        run: npm run build
 
   # Builds the deployable image on every PR and smoke-tests the running container, so a change
   # that breaks the Dockerfile or the service is caught before it reaches main (spec §12).

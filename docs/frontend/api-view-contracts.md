@@ -112,3 +112,64 @@ Every `/api` error has one shape: `{"error": {"code", "message", "details"}}`.
 - `tests/unit/test_api_stages.py` covers G5, `tests/unit/test_api_errors.py` every documented
   submit error code, `tests/unit/test_spa_fallback.py` the `/app` fallback, and
   `tests/unit/test_views_module.py` the module move.
+
+## How React uses these routes (UI audit fixes)
+
+**Graph tab (`/graph`).** Real graphs have about 11,000 nodes and 15,000 edges (5 to 10 MB), so
+the tab parses the response once and builds one index (nodes by id, incoming and outgoing edges
+by id). It starts in a focus view: the change, every entity it `CHANGES`, requirement →
+criterion (`HAS_CRITERION`), both ends of every `TRACE` edge, and one hop of `CALLS` callers and
+callees of the changed entities. It shows "Showing N of M nodes". Each selected node offers
+"Show neighbours" (one hop of `CALLS` and `IMPORTS`) and "Hide"; a search over every node (id,
+entity, file) adds the picked node and selects it. "Show all nodes" is offered only when the graph
+has fewer than 300 nodes. The node and edge tables cover the whole graph, 50 rows a page, with a
+kind filter and a search. Status, limitations, kind filters, keyboard selection (Enter or Space)
+and the side panel are kept; the tab never shows source code.
+
+**Case list.** `GET /api/cases` is loaded once per page load by a shared provider
+(`src/app/cases.tsx`); the sidebar, Overview, Cases and Compare read the same answer. The sidebar
+shows a small "Loading…" and never holds back the page. When a run page sees a finished
+evaluation whose bundle is not in the list, the list is loaded once more (the old list stays shown
+meanwhile).
+
+**Origin and title.** Every case card (Overview, Cases), the case header and each Compare column
+show `origin_label` as a tag, and Compare has an Origin row. A title with a `title_note` shows the
+note after it ("summary at cutoff"). Cases has an origin filter built from the origins in the
+list; React keeps no list of origins. The fixture banner says fixture mode applies to new
+evaluations only: "Fixture mode: new evaluations use recorded sandbox data. Stored cases keep
+their own origin." The case overview prints each requirement's `versions_label` and
+`approval_label` as sent.
+
+**Compare: comparability gate (PR #67 review, option A; no backend change).** For the two
+picked cases, Compare finds each case's evaluation id in `GET /api/evaluations` (the first job
+whose `bundle_hash` is the case's hash). With both ids it calls
+`GET /api/evaluations/compare?before=<id>&after=<id>`, and that answer is the only authority on
+comparability: the page shows `directly_comparable` and every item of `limitations` exactly as
+returned. When either id is missing (frozen real cases have no evaluation, so this is expected
+for them), or the call fails (including `404 evaluation_not_found` and
+`409 evaluation_incomplete`), the page says "Comparability cannot be verified" with the reason or
+the error code, and never says the cases are compatible. The side-by-side table stays, marked as
+for reading only when comparability is not verified. The endpoint and its contract are unchanged.
+
+**Trace links: semantic run labels.** Two run statuses are shown in plain words: `fallback` as
+"BM25 only: dense rankers did not run" and `unavailable` as "No semantic run recorded", with the
+API's `reason` under the label and the raw status in a `title` attribute. Every other status
+(`accepted`, `review`, `abstained`, ...) is shown as sent, never relabelled. Each ranker is a chip
+("bm25 ok", "minilm unavailable") followed by its model id and reason.
+
+**Tables.** No table widens the page at 1280 or 1440 px: cards and grid columns may shrink,
+`.tablebox` scrolls a wide table inside its card, long ids in table cells wrap anywhere, and the
+suggestions and links tables on Trace links keep their first column in view (`sticky1`).
+
+**Project page.** The catalogs (`/api/jira/projects`, `/api/github/repositories`) are read only
+after `/api/setup` answers, and not at all in live mode while a connection is missing. The page
+then shows "Connect Jira and GitHub first" with a link to Connections, and each connection's
+state from `/api/setup` (`jira.connected: ...`) as small meta text.
+
+**Compare with previous run.** The Evaluations list and a finished Run page offer "Compare with
+previous run" when the same repository and pull request has an earlier evaluation with a bundle.
+It opens `/app/evaluations/compare?before=<id>&after=<id>`, which calls
+`GET /api/evaluations/compare` and shows exactly what it returns: `directly_comparable`, every
+item of `limitations`, every field of `before` and `after`, each finding's `change` label as sent
+(`resolved`, `new`, `not_comparable`, ...), and `graph_note` and `semantic_note`. An API error
+is shown as sent.

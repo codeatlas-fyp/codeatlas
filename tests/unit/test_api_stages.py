@@ -40,6 +40,7 @@ def test_every_failure_code_has_its_service_message_and_an_action() -> None:
         "repo_fetch",
         "sha_mismatch",
         "missing_ref",
+        "base_not_in_history",
         "worker_lost",
         "historical_source_changed",
         "evaluation_failed",

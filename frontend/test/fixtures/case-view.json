@@ -1,0 +1,296 @@
+{
+  "schema_version": "case-view-v1",
+  "bundle_hash": "42feb53e7a18c71fde15ab58720821d813cfc73af76a15b3f9b07aab9fc71ab2",
+  "summary": {
+    "bundle_hash": "42feb53e7a18c71fde15ab58720821d813cfc73af76a15b3f9b07aab9fc71ab2",
+    "repo": "codeatlas-fyp/codeatlas-sandbox",
+    "pr_number": 1,
+    "keys": [
+      "SBX-4"
+    ],
+    "verdict": "UNKNOWN",
+    "evaluated_at": "2026-12-05T17:49:28Z",
+    "title": "Charge a late fee on overdue returns",
+    "title_source": "requirement_version",
+    "title_note": null,
+    "author_login": "user-01",
+    "findings": {
+      "PASS": 6,
+      "FAIL": 0,
+      "REVIEW": 0,
+      "UNKNOWN": 2
+    },
+    "corrupt": false,
+    "error": null,
+    "origin": "fixture",
+    "origin_label": "Fixture (sandbox)"
+  },
+  "change": {
+    "repo": "codeatlas-fyp/codeatlas-sandbox",
+    "pr_number": 1,
+    "base_sha": "043871375c6624b805ff6d94287d90d16573f365",
+    "head_sha": "7fb10cb99b53498760ee064096581631377411a7",
+    "merge_base_sha": "043871375c6624b805ff6d94287d90d16573f365"
+  },
+  "verdict": "UNKNOWN",
+  "verdict_hash": "2f7408b906579f2a833979df3894b84e6929d72623a5ac431690a6abae6a345e",
+  "ruleset_version": "C1@1,C2@1,C3@1,C4@1,C5@3,C6@1,C7@0-stub,C8@1,C9@4",
+  "deciding_rule": 3,
+  "rules": [
+    {
+      "index": 1,
+      "text": "Blocking violation â FAIL",
+      "applied": false
+    },
+    {
+      "index": 2,
+      "text": "Review violation â REVIEW",
+      "applied": false
+    },
+    {
+      "index": 3,
+      "text": "Required evidence missing â UNKNOWN",
+      "applied": true
+    },
+    {
+      "index": 4,
+      "text": "Otherwise â PASS",
+      "applied": false
+    }
+  ],
+  "reason": "C3, C4: required evidence is missing, so no PASS is given.",
+  "counts": {
+    "all": 9,
+    "violated": 0,
+    "unknown": 2,
+    "satisfied": 6,
+    "not_checked": 1
+  },
+  "checks": [
+    {
+      "case": "C3",
+      "name": "Requirement approved, and the approval is current",
+      "outcome": "INSUFFICIENT_EVIDENCE",
+      "severity": "block",
+      "required": true,
+      "group": "unknown",
+      "tone": "unknown",
+      "outcome_label": "Not enough evidence",
+      "severity_label": "Blocking check",
+      "message": "SBX-4: approvers could not be resolved",
+      "evidence": []
+    },
+    {
+      "case": "C4",
+      "name": "Assignee wrote the code",
+      "outcome": "INSUFFICIENT_EVIDENCE",
+      "severity": "review",
+      "required": true,
+      "group": "unknown",
+      "tone": "unknown",
+      "outcome_label": "Not enough evidence",
+      "severity_label": "Review check",
+      "message": "SBX-4: no assignee while the code was written",
+      "evidence": []
+    },
+    {
+      "case": "C1",
+      "name": "Requirement unchanged after coding began",
+      "outcome": "SATISFIED",
+      "severity": "review",
+      "required": true,
+      "group": "satisfied",
+      "tone": "pass",
+      "outcome_label": "Satisfied",
+      "severity_label": "Review check",
+      "message": "SBX-4: no change after the first commit",
+      "evidence": []
+    },
+    {
+      "case": "C2",
+      "name": "PR leaves its own rules alone",
+      "outcome": "SATISFIED",
+      "severity": "none",
+      "required": false,
+      "group": "satisfied",
+      "tone": "pass",
+      "outcome_label": "Satisfied",
+      "severity_label": "Informational",
+      "message": "No governance files were modified by this PR.",
+      "evidence": []
+    },
+    {
+      "case": "C5",
+      "name": "Code owner approved the head commit",
+      "outcome": "SATISFIED",
+      "severity": "none",
+      "required": false,
+      "group": "satisfied",
+      "tone": "pass",
+      "outcome_label": "Satisfied",
+      "severity_label": "Informational",
+      "message": "All owned paths have an owner APPROVED review at head 7fb10cb99b53.",
+      "evidence": [
+        {
+          "evidence_id": "github:review:1:1001",
+          "kind": "Review",
+          "ref": "1001",
+          "note": "user-02 approved at 7fb10cb",
+          "href": "https://github.com/codeatlas-fyp/codeatlas-sandbox/pull/1#pullrequestreview-1001"
+        }
+      ]
+    },
+    {
+      "case": "C6",
+      "name": "Code linked to the current requirement version",
+      "outcome": "SATISFIED",
+      "severity": "review",
+      "required": true,
+      "group": "satisfied",
+      "tone": "pass",
+      "outcome_label": "Satisfied",
+      "severity_label": "Review check",
+      "message": "SBX-4: no change after the last commit",
+      "evidence": []
+    },
+    {
+      "case": "C8",
+      "name": "Priority changed only by someone with authority",
+      "outcome": "SATISFIED",
+      "severity": "review",
+      "required": true,
+      "group": "satisfied",
+      "tone": "pass",
+      "outcome_label": "Satisfied",
+      "severity_label": "Review check",
+      "message": "SBX-4: no unauthorised priority change after approval",
+      "evidence": []
+    },
+    {
+      "case": "C9",
+      "name": "Advisory: changed functions without a suggested requirement link",
+      "outcome": "SATISFIED",
+      "severity": "none",
+      "required": false,
+      "group": "satisfied",
+      "tone": "pass",
+      "outcome_label": "Satisfied",
+      "severity_label": "Informational",
+      "message": "PROVISIONAL: all 1 changed non-test entities have a ticket key AND a semantic match, but 1 rest only on an unverified semantic suggestion: payments.fees.round_fee_to_cents (criterion SBX-4:v1:ac1, fused rank 4, gate review; commit 7fb10cb99b53; suggestion not accepted). Suggestions are not confirmed traceability.",
+      "evidence": [
+        {
+          "evidence_id": "changed:payments/fees.py:27-28:payments.fees.round_fee_to_cents",
+          "kind": "Code",
+          "ref": "payments.fees.round_fee_to_cents",
+          "note": "modified, lines 27â28",
+          "href": null
+        },
+        {
+          "evidence_id": "git:commit:7fb10cb99b53498760ee064096581631377411a7",
+          "kind": "Commit",
+          "ref": "7fb10cb",
+          "note": "user-01: feat(payments): add round_fee_to_cents helper for display (SBX-4)",
+          "href": "https://github.com/codeatlas-fyp/codeatlas-sandbox/commit/7fb10cb99b53498760ee064096581631377411a7"
+        }
+      ]
+    },
+    {
+      "case": "C7",
+      "name": "Changed behaviour has test evidence",
+      "outcome": "NOT_APPLICABLE",
+      "severity": "review",
+      "required": false,
+      "group": "not_checked",
+      "tone": "muted",
+      "outcome_label": "Not applicable",
+      "severity_label": "Review check",
+      "message": "no requirement asks for test evidence",
+      "evidence": []
+    }
+  ],
+  "evidence_counts": [
+    {
+      "name": "Jira changes",
+      "count": 0
+    },
+    {
+      "name": "Commits",
+      "count": 1
+    },
+    {
+      "name": "Reviews",
+      "count": 1
+    },
+    {
+      "name": "Changed functions",
+      "count": 1
+    }
+  ],
+  "requirements": [
+    {
+      "key": "SBX-4",
+      "versions": 1,
+      "latest_approved": false,
+      "versions_label": "1 version",
+      "approval_label": "latest not approved",
+      "frozen_history": false
+    }
+  ],
+  "policy_source": "built-in default at submission",
+  "policy_hash": "9eb7388cea95de031e03e9d96a1c777780a8e17f28edff25e55e8e61a3b43474",
+  "identity_map_source": "empty default at submission",
+  "c9_rule_version": "4",
+  "semantic_criteria_source": null,
+  "bundle_schema_version": "0",
+  "codeatlas_version": "0.1.0",
+  "model_ids": [
+    "bm25@rank-bm25-okapi"
+  ],
+  "extractor_versions": [
+    {
+      "name": "calls",
+      "value": "calls@0.3.0"
+    },
+    {
+      "name": "code",
+      "value": "code@0.1.0"
+    },
+    {
+      "name": "criteria",
+      "value": "criteria@0.1.0"
+    },
+    {
+      "name": "github",
+      "value": "0.1.0"
+    },
+    {
+      "name": "governance",
+      "value": "governance@0.1.0"
+    },
+    {
+      "name": "jira",
+      "value": "0.1.0"
+    },
+    {
+      "name": "keys",
+      "value": "keys@0.1.0"
+    },
+    {
+      "name": "lifecycle",
+      "value": "0.1.0"
+    },
+    {
+      "name": "semantic",
+      "value": "semantic-run@1"
+    }
+  ],
+  "collection_notes": [
+    "Submission cutoff is frozen; live source state may have changed before collection.",
+    "approvers unknown: SBX-4",
+    "explicit source mode: fixtures",
+    "group sbx-priority-authority not readable (HTTP 404)",
+    "group sbx-requirement-approvers not readable (HTTP 404)",
+    "semantic ranker codet5p unavailable: disabled (bm25_only)",
+    "semantic ranker minilm unavailable: disabled (bm25_only)"
+  ]
+}

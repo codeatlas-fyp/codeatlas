@@ -40,6 +40,23 @@ class RepositoryPreparationError(RuntimeError):
         self.public_message = public_message
 
 
+class PreparedRepo(LocalRepo):
+    """A verified snapshot, with notes on how it relates to the live branches."""
+
+    def __init__(self, path: Path, notes: list[str] | None = None) -> None:
+        super().__init__(path)
+        self.notes: list[str] = list(notes or [])
+
+
+def base_branch_note(newer: int, base_ref: str, base_sha: str) -> str:
+    """Collection note when the base branch has moved on since the PR's recorded base."""
+    commits = "commit" if newer == 1 else "commits"
+    return (
+        f"Base branch {base_ref} has {newer} newer {commits} than the pull request's base; "
+        f"evaluated against the PR's recorded base {base_sha.lower()}."
+    )
+
+
 class RepositoryManager:
     def __init__(self, settings: WebSettings):
         self.settings = settings
@@ -54,7 +71,15 @@ class RepositoryManager:
         base_sha: str,
         head_sha: str,
         token: str,
-    ) -> LocalRepo:
+    ) -> PreparedRepo:
+        """Fetch the base branch and the PR head, and verify both exact commits.
+
+        The head must be exactly the PR's head commit (`sha_mismatch` otherwise). The base branch
+        moves on in a working team, so its fetched tip may be newer than the PR's recorded
+        `base_sha`: that is accepted when `base_sha` is the tip or one of its ancestors, and the
+        evaluation still uses `base_sha` exactly. A `base_sha` that is no longer on the branch
+        (rewritten history) is refused with `base_not_in_history`.
+        """
         try:
             repo_name = validate_repo(repository)
         except ConnectionValidationError as error:
@@ -96,21 +121,19 @@ class RepositoryManager:
                         "missing_ref",
                         "GitHub did not provide the required base and pull request refs.",
                     ) from error
-                if (
-                    actual_base.lower() != base_sha.lower()
-                    or actual_head.lower() != head_sha.lower()
-                ):
+                if actual_head.lower() != head_sha.lower():
                     raise RepositoryPreparationError(
                         "sha_mismatch",
                         "The pull request changed while it was being prepared. "
                         "Refresh the PR list and retry.",
                     )
+                notes = self._check_base(repo, base_ref, base_sha, actual_base)
                 # Confirm both exact commits resolve before handing the snapshot to the pipeline.
                 repo.revparse_single(base_sha)
                 repo.revparse_single(head_sha)
                 os.utime(repo_path, None)
                 self._cleanup(repo_path)
-                return LocalRepo(repo_path)
+                return PreparedRepo(repo_path, notes)
         except RepositoryPreparationError:
             raise
         except Timeout as error:
@@ -121,6 +144,30 @@ class RepositoryManager:
             raise RepositoryPreparationError(
                 "repo_fetch", "The repository could not be prepared. Check access and retry."
             ) from error
+
+    @staticmethod
+    def _check_base(
+        repo: "pygit2.Repository", base_ref: str, base_sha: str, actual_base: str
+    ) -> list[str]:
+        """Accept the PR's base when it is the fetched base tip or an ancestor of it."""
+        if actual_base.lower() == base_sha.lower():
+            return []
+        not_on_branch = RepositoryPreparationError(
+            "base_not_in_history",
+            f"The pull request's base commit is no longer on {base_ref}. "
+            "Update the branch on GitHub and refresh.",
+        )
+        import pygit2
+
+        try:
+            base = repo.revparse_single(base_sha).peel(pygit2.Commit).id
+            tip = repo.revparse_single(actual_base).peel(pygit2.Commit).id
+        except (KeyError, ValueError, pygit2.GitError) as error:
+            raise not_on_branch from error
+        if not repo.descendant_of(tip, base):
+            raise not_on_branch
+        newer, _ = repo.ahead_behind(tip, base)
+        return [base_branch_note(newer, base_ref, base_sha)]
 
     def _open_or_initialize(self, path: Path) -> "pygit2.Repository":
         import pygit2

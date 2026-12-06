@@ -524,6 +524,10 @@ def _safe_failure_message(code: str) -> str:
         "sha_mismatch": (
             "The pull request changed while it was being prepared. Refresh the PR list and retry."
         ),
+        "base_not_in_history": (
+            "The pull request's base commit is no longer on its base branch. "
+            "Update the branch on GitHub and refresh."
+        ),
         "missing_ref": (
             "A required pull request commit is unavailable. Refresh the PR list and retry."
         ),

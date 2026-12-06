@@ -1,0 +1,1 @@
+{ "error": { "code": "request_rejected", "message": { "code": "pull_request_not_open", "message": "Pull request #2 is not open." }, "details": {} } }

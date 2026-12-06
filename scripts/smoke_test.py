@@ -42,6 +42,13 @@ class Response:
         return json.loads(self.body)
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Return redirects to the caller instead of following them."""
+
+    def redirect_request(self, *args: Any, **kwargs: Any) -> None:
+        return None
+
+
 @dataclass
 class Client:
     base_url: str
@@ -50,10 +57,12 @@ class Client:
     timeout: float = 15.0
     log: list[str] = field(default_factory=list)
 
-    def get(self, path: str, auth: bool = True) -> Response:
-        return self.send("GET", path, auth=auth)
+    def get(self, path: str, auth: bool = True, follow: bool = True) -> Response:
+        return self.send("GET", path, auth=auth, follow=follow)
 
-    def send(self, method: str, path: str, body: Any = None, auth: bool = True) -> Response:
+    def send(
+        self, method: str, path: str, body: Any = None, auth: bool = True, follow: bool = True
+    ) -> Response:
         url = self.base_url.rstrip("/") + path
         if not url.startswith(("http://", "https://")):
             raise SmokeError(f"refusing non-HTTP URL {url!r}")
@@ -69,8 +78,12 @@ class Client:
         if auth and self.user and self.password:
             token = base64.b64encode(f"{self.user}:{self.password}".encode()).decode()
             request.add_header("Authorization", f"Basic {token}")
+        # With follow=False a redirect comes back as its own response (status and Location).
+        opener = (
+            urllib.request.build_opener() if follow else urllib.request.build_opener(_NoRedirect)
+        )
         try:
-            with urllib.request.urlopen(request, timeout=self.timeout) as r:  # noqa: S310
+            with opener.open(request, timeout=self.timeout) as r:
                 return Response(r.status, {k.lower(): v for k, v in r.headers.items()}, r.read())
         except urllib.error.HTTPError as e:
             return Response(e.code, {k.lower(): v for k, v in e.headers.items()}, e.read())
@@ -145,14 +158,27 @@ def run(
     )
     passed.append(f"replay of {bundle_hash[:12]} reproduces the stored verdict")
 
-    page = client.get("/")
-    check(page.status == 200, f"case list page gave HTTP {page.status}")
-    check(b"CodeAtlas" in page.body, "case list page does not mention CodeAtlas")
+    root = client.get("/", follow=False)
+    location = root.headers.get("location", "")
+    check(
+        root.status == 307 and location.endswith("/app"),
+        f"/ gave HTTP {root.status} to {location!r}, not a redirect to /app",
+    )
+    passed.append("/ redirects to the application")
+
+    application = client.get("/app")
+    check(application.status == 200, f"/app gave HTTP {application.status}")
+    check(b'id="root"' in application.body, "/app does not serve the React index")
+    passed.append("/app serves the React application")
+
+    page = client.get("/classic")
+    check(page.status == 200, f"classic case list page gave HTTP {page.status}")
+    check(b"CodeAtlas" in page.body, "classic case list page does not mention CodeAtlas")
     check(
         page.headers.get("x-content-type-options") == "nosniff",
         "security headers missing on HTML pages",
     )
-    passed.append("case list page renders with security headers")
+    passed.append("classic case list page renders with security headers")
 
     detail = client.get(f"/cases/{bundle_hash}")
     check(detail.status == 200, f"case page gave HTTP {detail.status}")
@@ -237,12 +263,20 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--job-timeout", type=float, default=300.0, help="seconds to wait for the worker"
     )
+    parser.add_argument(
+        "--timeout",
+        type=float,
+        default=15.0,
+        help="seconds per HTTP request (a server with many stored cases needs longer on its "
+        "first /api/cases after a restart)",
+    )
     args = parser.parse_args(argv)
 
     client = Client(
         args.url,
         user=os.environ.get("SMOKE_USER") or None,
         password=os.environ.get("SMOKE_PASSWORD") or None,
+        timeout=args.timeout,
     )
     try:
         for line in run(client, args.expect_version, args.expect_commit, args.attempts, args.delay):

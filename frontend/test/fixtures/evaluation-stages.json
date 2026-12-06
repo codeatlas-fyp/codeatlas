@@ -1,0 +1,122 @@
+{
+    "schema_version":  "evaluation-stages-v1",
+    "stages":  [
+                   {
+                       "id":  "queued",
+                       "label":  "Queued"
+                   },
+                   {
+                       "id":  "resolve_change",
+                       "label":  "Fetching pull request and preparing repository"
+                   },
+                   {
+                       "id":  "collect_requirements",
+                       "label":  "Collecting linked Jira requirements and history"
+                   },
+                   {
+                       "id":  "lifecycle",
+                       "label":  "Reconstructing requirement lifecycle"
+                   },
+                   {
+                       "id":  "diff",
+                       "label":  "Reading pull request changes"
+                   },
+                   {
+                       "id":  "governance",
+                       "label":  "Analyzing repository governance"
+                   },
+                   {
+                       "id":  "code",
+                       "label":  "Analyzing changed code"
+                   },
+                   {
+                       "id":  "criteria",
+                       "label":  "Extracting acceptance criteria"
+                   },
+                   {
+                       "id":  "semantic",
+                       "label":  "Matching criteria to code"
+                   },
+                   {
+                       "id":  "freeze",
+                       "label":  "Freezing evidence bundle"
+                   },
+                   {
+                       "id":  "store",
+                       "label":  "Storing evidence bundle"
+                   },
+                   {
+                       "id":  "evaluate",
+                       "label":  "Evaluating evidence and rules"
+                   },
+                   {
+                       "id":  "complete",
+                       "label":  "Completed"
+                   }
+               ],
+    "job_statuses":  [
+                         "queued",
+                         "running",
+                         "succeeded",
+                         "failed"
+                     ],
+    "terminal_job_statuses":  [
+                                  "succeeded",
+                                  "failed"
+                              ],
+    "event_statuses":  [
+                           "queued",
+                           "started",
+                           "completed",
+                           "failed",
+                           "recovered"
+                       ],
+    "failure_codes":  [
+                          {
+                              "code":  "jira_auth",
+                              "message":  "Jira rejected the saved credentials. Reconnect Jira and retry.",
+                              "action":  "reconnect_jira"
+                          },
+                          {
+                              "code":  "github_auth",
+                              "message":  "GitHub rejected the saved token. Reconnect GitHub and retry.",
+                              "action":  "reconnect_github"
+                          },
+                          {
+                              "code":  "repo_fetch",
+                              "message":  "The repository could not be prepared. Check repository access and retry.",
+                              "action":  "check_repository"
+                          },
+                          {
+                              "code":  "sha_mismatch",
+                              "message":  "The pull request changed while it was being prepared. Refresh the PR list and retry.",
+                              "action":  "refresh_prs"
+                          },
+                          {
+                              "code":  "missing_ref",
+                              "message":  "A required pull request commit is unavailable. Refresh the PR list and retry.",
+                              "action":  "refresh_prs"
+                          },
+                          {
+                              "code":  "base_not_in_history",
+                              "message":  "The pull request's base commit is no longer on its base branch. Update the branch on GitHub and refresh.",
+                              "action":  "refresh_prs"
+                          },
+                          {
+                              "code":  "worker_lost",
+                              "message":  "The worker stopped repeatedly before finishing this evaluation.",
+                              "action":  "none"
+                          },
+                          {
+                              "code":  "historical_source_changed",
+                              "message":  "Jira changed after submission or its update time is unavailable. Submit again.",
+                              "action":  "submit_again"
+                          },
+                          {
+                              "code":  "evaluation_failed",
+                              "message":  "Evaluation failed. Check the connection and retry.",
+                              "action":  "none"
+                          }
+                      ],
+    "fallback_failure_code":  "evaluation_failed"
+}
