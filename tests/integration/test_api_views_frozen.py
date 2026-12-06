@@ -96,7 +96,7 @@ def test_frozen_case_title_comes_from_the_cutoff_text(frozen_case, tmp_path):
     assert summary["title_note"] == "summary at cutoff"
     listed = next(c for c in client.get("/api/cases").json() if c["bundle_hash"] == bundle_hash)
     assert listed == summary
-    for page in ("/", f"/cases/{bundle_hash}"):
+    for page in ("/classic", f"/cases/{bundle_hash}"):  # "/" opens the React app
         html = client.get(page).text
         assert first in html
         assert "· summary at cutoff" in html
@@ -110,7 +110,7 @@ def test_frozen_case_origin_is_frozen(frozen_case, tmp_path):
     client, store = _client(root), CaseStore(root)
     summary = assert_case_view(client, store, bundle_hash)["summary"]
     assert (summary["origin"], summary["origin_label"]) == ("frozen", "Frozen historical (offline)")
-    for page in ("/", f"/cases/{bundle_hash}"):
+    for page in ("/classic", f"/cases/{bundle_hash}"):  # "/" opens the React app
         assert "Frozen historical (offline)" in client.get(page).text
 
 
