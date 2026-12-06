@@ -44,6 +44,9 @@ uv run codeatlas collect-frozen --case <case> --repo-path <repos>\<airflow|arrow
   --c9-rule-version <C9Version>
 ```
 
+Each collection gets a new run id, so a rebuilt case has a new bundle hash. The script therefore
+refuses an `-Out` that already holds bundle folders: use a new folder, or empty it first.
+
 Exit codes 0, 1 and 2 mean a verdict was produced (PASS, FAIL, REVIEW or UNKNOWN); any other code
 is a failure. The script prints one line per case (id, exit code, bundle hash, verdict, seconds),
 the verdict counts, and writes `results.csv` and one log per case under `<Out>\logs`.

@@ -90,6 +90,15 @@ if ($CopyToCompose) {
     exit 0
 }
 
+# Every collection gets a new run id, so its bundle hash differs from an earlier build of the
+# same case: building into a store that already holds bundles would list each case twice.
+if (Test-Path $Out) {
+    $existing = @(Get-ChildItem $Out -Directory | Where-Object { $_.Name -match '^[0-9a-f]{64}$' })
+    if ($existing.Count -gt 0) {
+        Stop-Build "$Out already holds $($existing.Count) bundle folder(s). Use a new -Out, or empty it first."
+    }
+}
+
 # ---- inputs ----
 if (-not (Test-Path $CasesDir)) { Stop-Build "no cases folder at $CasesDir." }
 $repoFor = @{ 'AF' = 'airflow'; 'AR' = 'arrow'; 'SP' = 'spark' }
