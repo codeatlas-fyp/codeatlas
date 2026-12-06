@@ -62,11 +62,31 @@ describe("Trace links tab", () => {
     for (const model of base.model_ids) expect(within(main()).getAllByText(model).some((el) => el.classList.contains("tag"))).toBe(true);
   });
 
-  it("shows each criterion's semantic run status and reason from /semantic-runs", async () => {
+  it("shows a fallback run as BM25 only, with the API reason and the raw status in a title", async () => {
     await open(json(base));
     const run = runs[0];
-    expect((await within(main()).findAllByText(`semantic run: ${run.status}`)).length).toBe(runs.length);
-    expect(within(main()).getAllByText(`Semantic run ${run.status}: ${run.reason}`)).toHaveLength(runs.length);
+    expect(run.status).toBe("fallback");
+    const tags = await within(main()).findAllByText("BM25 only: dense rankers did not run", { selector: ".tag" });
+    expect(tags).toHaveLength(runs.length);
+    expect(tags[0].parentElement).toHaveAttribute("title", "status: fallback");
+    expect(within(main()).getAllByText(run.reason)).toHaveLength(runs.length);
+    expect(within(main()).queryByText(/semantic run: fallback/)).toBeNull();
+  });
+
+  it("shows an unavailable run as no semantic run recorded", async () => {
+    await open(json(base), json(runs.map((r) => ({ ...r, status: "unavailable", reason: "the semantic stage did not run" }))));
+    const tags = await within(main()).findAllByText("No semantic run recorded", { selector: ".tag" });
+    expect(tags[0].parentElement).toHaveAttribute("title", "status: unavailable");
+    expect(within(main()).getAllByText("the semantic stage did not run").length).toBe(runs.length);
+  });
+
+  it("lists each ranker as a chip with its state, model id and reason", async () => {
+    await open(json(base));
+    const lists = await within(main()).findAllByRole("list", { name: "Rankers" });
+    const chips = within(lists[0]).getAllByText(/ (ok|unavailable)$/, { selector: ".tag" }).map((t) => t.textContent);
+    expect(chips).toEqual(runs[0].rankers.map((r) => `${r.name} ${r.state}`));
+    const minilm = runs[0].rankers.find((r) => r.name === "minilm")!;
+    expect(lists[0]).toHaveTextContent(`${minilm.model_id} · ${minilm.reason}`);
   });
 
   it("marks abstained and no-match criteria clearly", async () => {
