@@ -11,6 +11,8 @@
     "verdict": "UNKNOWN",
     "evaluated_at": "2026-12-05T17:49:28Z",
     "title": "Charge a late fee on overdue returns",
+    "title_source": "requirement_version",
+    "title_note": null,
     "author_login": "user-01",
     "findings": {
       "PASS": 6,
@@ -19,7 +21,9 @@
       "UNKNOWN": 2
     },
     "corrupt": false,
-    "error": null
+    "error": null,
+    "origin": "fixture",
+    "origin_label": "Fixture (sandbox)"
   },
   "change": {
     "repo": "codeatlas-fyp/codeatlas-sandbox",
@@ -227,6 +231,8 @@
       "key": "SBX-4",
       "versions": 1,
       "latest_approved": false,
+      "versions_label": "1 version",
+      "approval_label": "latest not approved",
       "frozen_history": false
     }
   ],
