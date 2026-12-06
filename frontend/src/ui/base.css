@@ -95,7 +95,8 @@ details[open] > summary .chev{transform:rotate(90deg)}
 table{border-collapse:collapse;width:100%;font-size:13px}
 th{text-align:left;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:8px;border-bottom:1px solid var(--hair)}
 td{padding:8px;border-bottom:1px solid var(--hair);vertical-align:top}
-.tablebox{overflow-x:auto;max-width:100%}
+/* position:relative makes the box contain absolutely placed children (.sr-only), so they scroll with the table instead of widening the page. */
+.tablebox{overflow-x:auto;max-width:100%;position:relative}
 /* Tables never widen the page (UI audit 3.5): long ids wrap, and a wide table scrolls inside its card. */
 td.mono,td .mono,th.mono{overflow-wrap:anywhere}
 .card,.grid2>*,.gwrap>*{min-width:0}
