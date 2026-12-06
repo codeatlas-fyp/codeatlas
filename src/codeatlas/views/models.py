@@ -5,6 +5,7 @@ ordering, positions, labels) is made here so it can be unit-tested.
 """
 
 import difflib
+import re
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -30,6 +31,25 @@ CASE_NAMES: dict[str, str] = {
     "C8": "Priority changed only by someone with authority",
     "C9": "Advisory: changed functions without a suggested requirement link",
 }
+
+# C9 is named by the rule version that ran (UI audit 2.5, GAP-W1). C9@3 and older are advisory;
+# from C9@4 on, C9 can stop a PASS, so the name no longer says "Advisory".
+C9_NAMES: dict[str, str] = {
+    "4": "Changed functions without a requirement link",
+    "5": "Changed functions without a requirement link",
+    "6": "Changed functions without a requirement link",
+}
+_C9_IN_RULESET = re.compile(r"(?:^|,)C9@(\w+)(?:,|$)")
+
+
+def check_name(case: str, ruleset_version: str = "") -> str:
+    """The check's name; C9's depends on its version in `ruleset_version` ("C1@1,...,C9@6")."""
+    if case == "C9":
+        found = _C9_IN_RULESET.search(ruleset_version)
+        if found and found.group(1) in C9_NAMES:
+            return C9_NAMES[found.group(1)]
+    return CASE_NAMES.get(case, case)
+
 
 VERDICT_RULES = (
     "Blocking violation → FAIL",
@@ -163,7 +183,9 @@ class CheckView:
     evidence: list[EvidenceChip]
 
 
-def _check_view(result: CheckResult, index: dict[str, EvidenceChip]) -> CheckView:
+def _check_view(
+    result: CheckResult, index: dict[str, EvidenceChip], ruleset_version: str = ""
+) -> CheckView:
     if result.outcome == "VIOLATED":
         group, tone, label = (
             "violated",
@@ -181,7 +203,7 @@ def _check_view(result: CheckResult, index: dict[str, EvidenceChip]) -> CheckVie
     severity = {"block": "Blocking check", "review": "Review check", "none": "Informational"}
     return CheckView(
         case=result.case,
-        name=CASE_NAMES.get(result.case, result.case),
+        name=check_name(result.case, ruleset_version),
         group=group,
         tone=tone,
         outcome_label=label,
@@ -285,7 +307,7 @@ def requirement_ref(bundle: EvidenceBundle, key: str) -> RequirementRef:
 def case_detail(case: Case) -> CaseDetailView:
     bundle, verdict = case.bundle, case.verdict
     index = evidence_index(bundle)
-    checks = [_check_view(r, index) for r in verdict.results]
+    checks = [_check_view(r, index, verdict.ruleset_version) for r in verdict.results]
     ran = {r.case for r in verdict.results}
     for missing in sorted(set(CASE_NAMES) - ran):
         checks.append(
@@ -896,7 +918,7 @@ def links_view(case: Case, links: list[TraceLink]) -> LinksView:
             )
             for link in links
         ],
-        c9=_check_view(c9, index) if c9 else None,
+        c9=_check_view(c9, index, case.verdict.ruleset_version) if c9 else None,
         model_ids=list(bundle.model_ids),
         top_k=top_k,
         state_counts=dict(Counter(link.state for link in links)),

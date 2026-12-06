@@ -51,6 +51,10 @@ page's `versions_label` and `approval_label`. A frozen key with a cutoff snapsho
 versions has `versions_label: "cutoff snapshot · versions not rebuilt"`, `latest_approved: null`
 and `approval_label: "approval unknown"` (not `false` / "not approved"); the links view uses the
 same `versions_label`. Other keys keep "N versions" and "latest approved" / "latest not approved".
+Check names come from `views.check_name`. C9's name follows the C9 version in the verdict's
+`ruleset_version`: C9@3 and older "Advisory: changed functions without a suggested requirement
+link"; C9@4, C9@5 and C9@6 "Changed functions without a requirement link". `c9_rule_version` is
+the bundle's value as recorded (`"3"` to `"6"`).
 
 **Requirement view.** Events keep the page order; `at` is UTC and `at_label` is the page's text.
 Version bands give `first_event_index` and `last_event_index` instead of grid columns.
@@ -90,7 +94,7 @@ Every `/api` error has one shape: `{"error": {"code", "message", "details"}}`.
 ## Open gaps (not changed in A1; need a team decision)
 
 - **GAP-V1** Resolved by the UI audit (2.4): see the case view notes.
-- **GAP-W1** The C9 name still says "Advisory" under C9@5, where C9 can block PASS.
+- **GAP-W1** Resolved by the UI audit (2.5): C9 is named by the rule version that ran.
 - **GAP-P1** Evidence notes, timeline details and implementer names fall back to the commit
   author's git email when the commit has no GitHub login. The pages already show this; the
   JSON repeats it for parity. A decision is needed before the UI may show any email.
