@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
+import { CasesProvider } from "../../src/app/cases";
 import { dayLabel, formatUtc, shortHash } from "../../src/app/format";
 import { OverviewPage, stageLabel, verdictCounts } from "../../src/pages/OverviewPage";
 import cases from "../fixtures/cases.json";
@@ -10,7 +11,7 @@ import { json, stubApi } from "../support/api";
 
 function renderOverview(routes: Parameters<typeof stubApi>[0]) {
   stubApi(routes);
-  return render(<MemoryRouter><OverviewPage today={new Date("2026-12-05T10:00:00Z")} /></MemoryRouter>);
+  return render(<MemoryRouter><CasesProvider><OverviewPage today={new Date("2026-12-05T10:00:00Z")} /></CasesProvider></MemoryRouter>);
 }
 
 describe("format", () => {

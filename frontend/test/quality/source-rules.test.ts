@@ -53,6 +53,11 @@ describe("API access", () => {
     expect(offenders).toEqual([]);
   });
 
+  it("only the shared CasesProvider loads the case list", () => {
+    const offenders = codeFiles.filter((file) => /\blistCases\b/.test(read(file)) && !["src/api/endpoints.ts", "src/app/cases.tsx"].includes(rel(file))).map(rel);
+    expect(offenders).toEqual([]);
+  });
+
   it("src never touches browser storage or the console", () => {
     const offenders = codeFiles.filter((file) => /\b(localStorage|sessionStorage|console)\s*\./.test(read(file))).map(rel);
     expect(offenders).toEqual([]);
