@@ -263,12 +263,20 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--job-timeout", type=float, default=300.0, help="seconds to wait for the worker"
     )
+    parser.add_argument(
+        "--timeout",
+        type=float,
+        default=15.0,
+        help="seconds per HTTP request (a server with many stored cases needs longer on its "
+        "first /api/cases after a restart)",
+    )
     args = parser.parse_args(argv)
 
     client = Client(
         args.url,
         user=os.environ.get("SMOKE_USER") or None,
         password=os.environ.get("SMOKE_PASSWORD") or None,
+        timeout=args.timeout,
     )
     try:
         for line in run(client, args.expect_version, args.expect_commit, args.attempts, args.delay):
