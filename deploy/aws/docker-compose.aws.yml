@@ -1,0 +1,44 @@
+# AWS EC2 override for docker-compose.yml (docs/deploy-aws.md). Used by scripts/deploy_aws.sh:
+#   docker compose --env-file ~/deploy/.env.aws -f docker-compose.yml -f deploy/aws/docker-compose.aws.yml up -d --build
+# It adds only three things to the default stack:
+#   1. GIT_SHA build argument, so /health reports the deployed commit (the CD smoke test checks it).
+#   2. FORWARDED_ALLOW_IPS on the api: behind Caddy the browser uses https, and the same-origin
+#      check on state-changing requests compares the scheme, so uvicorn must trust X-Forwarded-Proto.
+#   3. Caddy on ports 80/443 with automatic Let's Encrypt HTTPS for CODEATLAS_SITE.
+# Port 8000 stays published by the base file; the EC2 security group allows only 22, 80 and 443.
+services:
+  migrate:
+    build:
+      context: .
+      args:
+        GIT_SHA: ${GIT_SHA:-unknown}
+  api:
+    build:
+      context: .
+      args:
+        GIT_SHA: ${GIT_SHA:-unknown}
+    environment:
+      FORWARDED_ALLOW_IPS: "*"
+  worker:
+    build:
+      context: .
+      args:
+        GIT_SHA: ${GIT_SHA:-unknown}
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      CODEATLAS_SITE: ${CODEATLAS_SITE:?Set CODEATLAS_SITE in the env file}
+    volumes:
+      - ./deploy/aws/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - api
+
+volumes:
+  caddy-data:
+  caddy-config:

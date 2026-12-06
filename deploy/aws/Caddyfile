@@ -1,0 +1,7 @@
+# HTTPS front door for the AWS EC2 deployment (docs/deploy-aws.md).
+# CODEATLAS_SITE comes from the server's env file, for example 13-207-193-245.sslip.io;
+# Caddy gets and renews the Let's Encrypt certificate for that name by itself.
+{$CODEATLAS_SITE} {
+	encode gzip
+	reverse_proxy api:8000
+}
