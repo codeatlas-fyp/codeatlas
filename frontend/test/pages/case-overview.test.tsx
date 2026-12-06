@@ -102,14 +102,16 @@ describe("Case Overview", () => {
     expect(within(card).getByText("MATCH")).toHaveClass("stamp--pass");
   });
 
-  it("shows the requirement with versions and latest approval, using not recorded for null", async () => {
+  it("shows the requirement with the API's version and approval labels, as sent", async () => {
     await openOverview();
     const req = caseView.requirements[0];
-    expect(within(main()).getByText(`${req.versions} version · latest not approved`)).toBeInTheDocument();
+    expect(within(main()).getByText(`${req.versions_label} · ${req.approval_label}`)).toBeInTheDocument();
     expect(within(main()).getByRole("link", { name: "Timeline →" })).toHaveAttribute("href", `/cases/${hash}/requirements/${req.key}`);
     document.body.innerHTML = "";
-    await openOverview({ ...caseView, requirements: [{ ...req, latest_approved: null, frozen_history: true, versions: 2 }] });
-    expect(within(main()).getByText("2 versions · latest not recorded")).toBeInTheDocument();
+    await openOverview({ ...caseView, requirements: [{ ...req, latest_approved: null, frozen_history: true, versions: 0,
+      versions_label: "cutoff snapshot · versions not rebuilt", approval_label: "approval unknown" }] });
+    expect(within(main()).getByText("cutoff snapshot · versions not rebuilt · approval unknown")).toBeInTheDocument();
+    expect(within(main()).queryByText(/not approved/)).toBeNull();
     expect(within(main()).getByText("frozen history")).toHaveClass("tag", "sage");
   });
 
