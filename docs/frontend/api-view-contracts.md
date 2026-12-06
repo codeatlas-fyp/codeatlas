@@ -139,3 +139,14 @@ list; React keeps no list of origins. The fixture banner says fixture mode appli
 evaluations only: "Fixture mode: new evaluations use recorded sandbox data. Stored cases keep
 their own origin." The case overview prints each requirement's `versions_label` and
 `approval_label` as sent.
+
+**Compare: comparability gate (PR #67 review, option A; no backend change).** For the two
+picked cases, Compare finds each case's evaluation id in `GET /api/evaluations` (the first job
+whose `bundle_hash` is the case's hash). With both ids it calls
+`GET /api/evaluations/compare?before=<id>&after=<id>`, and that answer is the only authority on
+comparability: the page shows `directly_comparable` and every item of `limitations` exactly as
+returned. When either id is missing (frozen real cases have no evaluation, so this is expected
+for them), or the call fails (including `404 evaluation_not_found` and
+`409 evaluation_incomplete`), the page says "Comparability cannot be verified" with the reason or
+the error code, and never says the cases are compatible. The side-by-side table stays, marked as
+for reading only when comparability is not verified. The endpoint and its contract are unchanged.

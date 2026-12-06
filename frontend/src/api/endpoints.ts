@@ -1,6 +1,6 @@
 import { request } from "./client";
 import type {
-  CaseSummary, CaseView, EvaluationAccepted, EvaluationJob, EvaluationStages, EvaluationSummary, GraphView, JiraProject, LinksView, ReplayOutcome, Repository,
+  CaseSummary, CaseView, EvaluationAccepted, EvaluationComparison, EvaluationJob, EvaluationStages, EvaluationSummary, GraphView, JiraProject, LinksView, ReplayOutcome, Repository,
   ProfileList, PullRequest, RequirementView, SemanticRun, Setup,
 } from "./types";
 
@@ -95,6 +95,12 @@ export function listEvaluations(signal?: AbortSignal): Promise<EvaluationSummary
 
 export function listJobs(signal?: AbortSignal): Promise<EvaluationJob[]> {
   return request<EvaluationJob[]>("/api/evaluations", { signal });
+}
+
+/** GET /api/evaluations/compare: compares two stored evaluations (404 evaluation_not_found, 409 evaluation_incomplete). */
+export function compareEvaluations(before: string, after: string, signal?: AbortSignal): Promise<EvaluationComparison> {
+  const query = new URLSearchParams({ before, after });
+  return request<EvaluationComparison>(`/api/evaluations/compare?${query.toString()}`, { signal });
 }
 
 export function getEvaluation(id: string, signal?: AbortSignal): Promise<EvaluationJob> {

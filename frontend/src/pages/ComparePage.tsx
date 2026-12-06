@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
-import { getCaseView, getLinksView, getReplay } from "../api/endpoints";
-import type { CaseSummary, CaseView, LinksView, ReplayOutcome } from "../api/types";
+import { ApiError, errorMessage } from "../api/client";
+import { compareEvaluations, getCaseView, getLinksView, getReplay, listJobs } from "../api/endpoints";
+import type { CaseSummary, CaseView, EvaluationComparison, EvaluationJob, LinksView, ReplayOutcome } from "../api/types";
 import { useCases } from "../app/cases";
 import { OriginTag } from "../app/caseLabels";
 import { formatUtc, shortHash } from "../app/format";
@@ -52,6 +53,61 @@ export function compareRows(a: Side, b: Side): Row[] {
   return rows;
 }
 
+/** The evaluation that produced a bundle: the first job in API order that carries its hash. */
+export function evaluationFor(jobs: EvaluationJob[], bundleHash: string): string | null {
+  return jobs.find((job) => job.bundle_hash === bundleHash)?.id ?? null;
+}
+
+type Gate =
+  | { state: "checking" }
+  | { state: "verified"; comparison: EvaluationComparison }
+  | { state: "unverified"; reason: string; code?: string | null };
+
+/**
+ * Whether two cases are comparable, decided only by GET /api/evaluations/compare. Without an
+ * evaluation id for both cases, or when the request fails, comparability is unverified and the
+ * page never says the cases are compatible.
+ */
+function useGate(hashA: string, hashB: string): Gate {
+  const jobs = useResource(listJobs, "compare-jobs");
+  const ids = jobs.state === "ready" ? [evaluationFor(jobs.data, hashA), evaluationFor(jobs.data, hashB)] : [null, null];
+  const both = ids[0] !== null && ids[1] !== null;
+  const comparison = useResource((signal) => (both ? compareEvaluations(ids[0] as string, ids[1] as string, signal) : Promise.resolve(null)), `cmp:${ids[0]}:${ids[1]}`);
+  if (jobs.state === "loading") return { state: "checking" };
+  if (jobs.state === "error") return { state: "unverified", reason: `The evaluation history could not be loaded: ${errorMessage(jobs.error)}`, code: jobs.error instanceof ApiError ? jobs.error.code : null };
+  if (!both) {
+    const which = ids[0] === null && ids[1] === null ? "either case" : ids[0] === null ? "the first case" : "the second case";
+    return { state: "unverified", reason: `No evaluation in the history produced ${which}, so there is nothing to compare its evaluation with. Stored cases without an evaluation record, such as frozen historical cases, are never checked.` };
+  }
+  if (comparison.state === "loading") return { state: "checking" };
+  if (comparison.state === "error") return { state: "unverified", reason: errorMessage(comparison.error), code: comparison.error instanceof ApiError ? comparison.error.code : null };
+  if (!comparison.data) return { state: "checking" };
+  return { state: "verified", comparison: comparison.data };
+}
+
+function Compatibility({ hashA, hashB }: { hashA: string; hashB: string }) {
+  const gate = useGate(hashA, hashB);
+  return <section className="card" aria-labelledby="gate-h">
+    <h2 id="gate-h" style={{ fontSize: 17 }}>Comparability</h2>
+    {gate.state === "checking" && <p className="meta" role="status">Checking comparability…</p>}
+    {gate.state === "unverified" && <div role="status">
+      <p><Tag tone="unknown">Comparability cannot be verified</Tag></p>
+      <p className="meta">{gate.reason}{gate.code ? <> <span className="mono">({gate.code})</span></> : null}</p>
+      <p className="meta">The side-by-side values below are shown for reading only; they do not show that the two cases can be compared.</p>
+    </div>}
+    {gate.state === "verified" && <div role="status">
+      <p>{gate.comparison.directly_comparable
+        ? <Tag tone="pass">Directly comparable</Tag>
+        : <Tag tone="review">Not directly comparable</Tag>}
+        {" "}<span className="meta mono">directly_comparable: {String(gate.comparison.directly_comparable)}</span></p>
+      {gate.comparison.limitations.length > 0 && <ul aria-label="Limitations" style={{ margin: 0, paddingLeft: 18 }}>
+        {gate.comparison.limitations.map((item) => <li key={item}>{item}</li>)}
+      </ul>}
+      <p className="meta">From GET /api/evaluations/compare, evaluations <span className="mono">{shortHash(gate.comparison.before.evaluation_id, 8)}</span> and <span className="mono">{shortHash(gate.comparison.after.evaluation_id, 8)}</span>.</p>
+    </div>}
+  </section>;
+}
+
 function useSide(hash: string): Resource<Side> | null {
   const view = useResource((s) => (hash ? getCaseView(hash, s) : Promise.resolve(null)), `v:${hash}`);
   const links = useResource((s) => (hash ? getLinksView(hash, s) : Promise.resolve(null)), `l:${hash}`);
@@ -93,6 +149,7 @@ export function ComparePage() {
     {left?.state === "error" && <ErrorNote error={left.error} />}
     {right?.state === "error" && <ErrorNote error={right.error} />}
     {(left?.state === "loading" || right?.state === "loading") && <p className="meta" role="status">Loading both cases…</p>}
+    {a && b && <Compatibility hashA={a} hashB={b} />}
     {left?.state === "ready" && right?.state === "ready" && <CompareTable a={left.data} b={right.data} hashA={a} hashB={b} />}
   </>;
 }

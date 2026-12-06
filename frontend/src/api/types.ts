@@ -244,6 +244,21 @@ export interface EvaluationJob extends EvaluationSummary {
   policy_hash: string | null;
 }
 
+/**
+ * GET /api/evaluations/compare?before=<id>&after=<id> (api/comparison.compare_cases). The only
+ * authority on whether two evaluations are comparable: React shows `directly_comparable` and
+ * every `limitations` item exactly as sent.
+ */
+export interface EvaluationComparison {
+  before: { evaluation_id: string; bundle_hash: string } & Record<string, unknown>;
+  after: { evaluation_id: string; bundle_hash: string } & Record<string, unknown>;
+  directly_comparable: boolean;
+  limitations: string[];
+  findings: { case: string; change: string; before: unknown; after: unknown }[];
+  graph_note: string;
+  semantic_note: string;
+}
+
 /** GET /api/evaluations item. Only the fields the shell reads. */
 export interface EvaluationSummary {
   id: string;
