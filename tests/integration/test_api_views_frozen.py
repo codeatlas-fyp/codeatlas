@@ -62,9 +62,17 @@ def test_frozen6_history_is_labelled_and_split(frozen_case, tmp_path, source):
     overview = assert_case_view(client, store, bundle_hash)
     frozen = {r["key"]: r for r in overview["requirements"]}["SBX-4"]
     assert frozen["frozen_history"] is True
-    # GAP-V1: the page says "not approved" for a key with no stored versions; the API keeps
-    # the page's value until Areej decides the null / "not recorded" wording (plan A2).
-    assert frozen["latest_approved"] is False
+    # GAP-V1 (UI audit 2.4): no rebuilt versions, so approval is unknown, not "not approved".
+    assert frozen["latest_approved"] is None
+    assert frozen["versions_label"] == "cutoff snapshot · versions not rebuilt"
+    assert frozen["approval_label"] == "approval unknown"
+    page = client.get(f"/cases/{bundle_hash}").text
+    assert "cutoff snapshot · versions not rebuilt · approval unknown" in page
+    assert "not approved" not in page
+    links = client.get(f"/api/cases/{bundle_hash}/links/view").json()
+    assert {r["key"]: r["versions_label"] for r in links["requirements"]}["SBX-4"] == (
+        "cutoff snapshot · versions not rebuilt"
+    )
     body = assert_requirement_view(client, store, bundle_hash, "SBX-4")
     assert body["history_provenance"]["author"] == "unknown"
     assert body["history_note"].startswith("Partial history")

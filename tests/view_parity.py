@@ -105,11 +105,25 @@ def assert_case_view(client: TestClient, store: CaseStore, bundle_hash: str) -> 
         view.evidence_counts.items()
     )
     assert [
-        (r["key"], r["versions"], r["latest_approved"], r["frozen_history"])
+        (
+            r["key"],
+            r["versions"],
+            r["latest_approved"],
+            r["versions_label"],
+            r["approval_label"],
+            r["frozen_history"],
+        )
         for r in body["requirements"]
     ] == [
-        (k, n, approved, frozen_history(case.bundle, k) is not None)
-        for k, n, approved in view.requirements
+        (
+            r.key,
+            r.versions,
+            r.latest_approved,
+            r.versions_label,
+            r.approval_label,
+            frozen_history(case.bundle, r.key) is not None,
+        )
+        for r in view.requirements
     ]
     assert body["collection_notes"] == view.notes
     assert body["summary"] == case.summary.model_dump(mode="json")
