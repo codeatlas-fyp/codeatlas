@@ -111,8 +111,8 @@ export interface CaseView {
   counts: Record<string, number>;
   checks: CheckView[];
   evidence_counts: { name: string; count: number }[];
-  /** latest_approved is null when the bundle does not record it (GAP-V1). */
-  requirements: { key: string; versions: number; latest_approved: boolean | null; frozen_history: boolean }[];
+  /** latest_approved is null when it cannot be known (a frozen key without rebuilt versions, GAP-V1). */
+  requirements: { key: string; versions: number; latest_approved: boolean | null; versions_label: string; approval_label: string; frozen_history: boolean }[];
   policy_source: string | null;
   policy_hash: string | null;
   identity_map_source: string | null;

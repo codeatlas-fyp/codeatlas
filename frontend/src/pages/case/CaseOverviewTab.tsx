@@ -87,11 +87,6 @@ export function ReplayCard({ bundleHash, replay }: { bundleHash: string; replay:
   </Link>;
 }
 
-function latestApproved(value: boolean | null): string {
-  if (value === null) return "latest not recorded";
-  return value ? "latest approved" : "latest not approved";
-}
-
 function Requirements({ view }: { view: CaseView }) {
   const base = `/cases/${encodeURIComponent(view.bundle_hash)}`;
   return <section className="card" aria-labelledby="req-h">
@@ -99,7 +94,7 @@ function Requirements({ view }: { view: CaseView }) {
     {view.requirements.length === 0 && <p className="meta">No Jira key was found in the branch, PR or commits.</p>}
     {view.requirements.map((req) => <div key={req.key} className="between" style={{ marginTop: 10 }}>
       <span className="row"><span className="cid">{req.key}</span>
-        <span className="meta">{req.versions} {req.versions === 1 ? "version" : "versions"} · {latestApproved(req.latest_approved)}</span>
+        <span className="meta">{req.versions_label} · {req.approval_label}</span>
         {req.frozen_history && <Tag tone="sage">frozen history</Tag>}</span>
       <Link to={`${base}/requirements/${encodeURIComponent(req.key)}`}>Timeline →</Link>
     </div>)}
