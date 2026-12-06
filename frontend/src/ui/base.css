@@ -220,6 +220,8 @@ tr.problem td{background:linear-gradient(90deg,var(--fail-t),transparent 70%)}
 .graphsvg marker path{fill:#9DB3BC}
 .linkbtn{background:none;border:0;padding:0;font:inherit;color:var(--primary-d);text-decoration:underline;cursor:pointer;text-align:left}
 .linkbtn[aria-pressed="true"]{font-weight:800}
+/* Long ids, entity names and paths wrap anywhere instead of widening their card. */
+.wrapid{overflow-wrap:anywhere;word-break:break-word}
 
 @media (max-width:900px){
   .rules,.hero3,.gwrap{grid-template-columns:1fr}

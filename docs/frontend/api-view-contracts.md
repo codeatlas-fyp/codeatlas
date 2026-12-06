@@ -112,3 +112,16 @@ Every `/api` error has one shape: `{"error": {"code", "message", "details"}}`.
 - `tests/unit/test_api_stages.py` covers G5, `tests/unit/test_api_errors.py` every documented
   submit error code, `tests/unit/test_spa_fallback.py` the `/app` fallback, and
   `tests/unit/test_views_module.py` the module move.
+
+## How React uses these routes (UI audit fixes)
+
+**Graph tab (`/graph`).** Real graphs have about 11,000 nodes and 15,000 edges (5 to 10 MB), so
+the tab parses the response once and builds one index (nodes by id, incoming and outgoing edges
+by id). It starts in a focus view: the change, every entity it `CHANGES`, requirement →
+criterion (`HAS_CRITERION`), both ends of every `TRACE` edge, and one hop of `CALLS` callers and
+callees of the changed entities. It shows "Showing N of M nodes". Each selected node offers
+"Show neighbours" (one hop of `CALLS` and `IMPORTS`) and "Hide"; a search over every node (id,
+entity, file) adds the picked node and selects it. "Show all nodes" is offered only when the graph
+has fewer than 300 nodes. The node and edge tables cover the whole graph, 50 rows a page, with a
+kind filter and a search. Status, limitations, kind filters, keyboard selection (Enter or Space)
+and the side panel are kept; the tab never shows source code.
