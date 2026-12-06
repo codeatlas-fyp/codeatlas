@@ -154,7 +154,7 @@ class CaseViewV1(_Out):
     policy_source: str | None
     policy_hash: str | None
     identity_map_source: str | None
-    c9_rule_version: Literal["3", "4", "5"] | None
+    c9_rule_version: Literal["3", "4", "5", "6"] | None
     semantic_criteria_source: (
         Literal["frozen_cutoff_snapshot", "requirement_version", "mixed"] | None
     )
@@ -441,7 +441,7 @@ class LinksViewV1(_Out):
     criteria: list[CriterionSuggestionsOut]
     top_k: int
     model_ids: list[str]
-    c9_rule_version: Literal["3", "4", "5"] | None
+    c9_rule_version: Literal["3", "4", "5", "6"] | None
     c9: CheckOut | None
     # Semantic suggestions are never proof; React must say so wherever it shows them.
     suggestions_are_unverified: Literal[True] = True
