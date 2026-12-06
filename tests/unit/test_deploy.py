@@ -327,3 +327,18 @@ def test_dense_compose_override_changes_only_the_worker() -> None:
     text = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
     assert "CODEATLAS_DENSE" not in text and "hf-cache" not in text and "HF_HOME" not in text
     assert base["services"]["api"]["build"] == "."
+
+
+def test_smoke_timeout_option_sets_the_per_request_timeout(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    seen: list[float] = []
+
+    def fake_run(client: object, *args: object) -> list[str]:
+        seen.append(client.timeout)  # type: ignore[attr-defined]
+        return ["ok"]
+
+    monkeypatch.setattr(smoke, "run", fake_run)
+    assert smoke.main(["http://127.0.0.1:9", "--timeout", "60"]) == 0
+    assert smoke.main(["http://127.0.0.1:9"]) == 0
+    assert seen == [60.0, 15.0]
