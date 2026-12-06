@@ -30,7 +30,7 @@
       <h1>
         {%- if case -%}
           {%- for k in case.summary.keys %}<span class="mono key">{{ k }}</span>{% if not loop.last %}, {% endif %}{% endfor %}
-          {%- if case.summary.keys %} · {% endif %}{{ case.summary.title or ('PR #' ~ case.summary.pr_number) }}
+          {%- if case.summary.keys %} · {% endif %}{{ case.summary.title or ('PR #' ~ case.summary.pr_number) }}{% if case.summary.title and case.summary.title_note %} <span class="small muted">· {{ case.summary.title_note }}</span>{% endif %}
         {%- else -%}
           Bundle <span class="mono">{{ short(h, 8) }}</span>
         {%- endif -%}

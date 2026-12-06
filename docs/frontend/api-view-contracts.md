@@ -27,6 +27,13 @@ hash-addressed and never rewritten, so the second call loads no bundle. Any chan
 file misses the cache and the bundle is loaded and verified again, so a tampered bundle is
 still listed as corrupt. The cache lives in the API process and is not shared between stores.
 
+**Case summary (list and case view).** `title` is the newest version's summary of the first key
+that has one (`title_source: "requirement_version"`). A frozen bundle rebuilds no versions, so
+its title is the first non-empty line of the first key's cutoff text
+(`title_source: "cutoff_text"`, `title_note: "summary at cutoff"`). With neither, `title`,
+`title_source` and `title_note` are `null`. The case list and case header print `title_note`
+next to the title.
+
 **Case view.** `deciding_rule` (1 FAIL, 2 REVIEW, 3 UNKNOWN, 4 PASS) is the row of the verdict
 table the view computes; if it ever disagreed with the stored verdict the route returns
 `500 internal_error` rather than show an inconsistent page. `checks` keep the backend order

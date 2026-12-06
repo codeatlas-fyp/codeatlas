@@ -51,7 +51,7 @@
       {% else %}
       <div class="grid grid--cases row">
         <span>{{ stamp(c.verdict) }}</span>
-        <a class="row__case" href="/cases/{{ c.bundle_hash }}"><span class="mono strong">{{ short(c.bundle_hash, 8) }}</span><span class="row__title">{{ c.title or 'Untitled requirement' }}</span></a>
+        <a class="row__case" href="/cases/{{ c.bundle_hash }}"><span class="mono strong">{{ short(c.bundle_hash, 8) }}</span><span class="row__title">{{ c.title or 'Untitled requirement' }}{% if c.title_note %} <span class="small muted">· {{ c.title_note }}</span>{% endif %}</span></a>
         <a class="mono" href="/cases/{{ c.bundle_hash }}">PR #{{ c.pr_number }}</a>
         <span class="mono">
           {%- for k in c.keys %}<a class="plainlink" href="/cases/{{ c.bundle_hash }}/requirements/{{ k|urlencode }}">{{ k }}</a>{% if not loop.last %}, {% endif %}{% else %}<span class="muted">none</span>{% endfor -%}

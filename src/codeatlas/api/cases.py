@@ -58,6 +58,12 @@ class _Out(BaseModel):
     model_config = ConfigDict(frozen=True)
 
 
+TitleSource = Literal["requirement_version", "cutoff_text"]
+
+# Shown next to a title that is not a requirement version's summary (UI audit 2.2).
+TITLE_NOTES: dict[TitleSource, str] = {"cutoff_text": "summary at cutoff"}
+
+
 class Findings(_Out):
     """Check results counted the way the case list shows them."""
 
@@ -75,6 +81,10 @@ class CaseSummary(_Out):
     verdict: VerdictValue | None  # None when the bundle is corrupt
     evaluated_at: datetime | None  # the bundle's collected_at
     title: str | None
+    # requirement_version: the newest version's summary; cutoff_text: the first line of the
+    # frozen cutoff snapshot (frozen bundles rebuild no versions); null: no title recorded.
+    title_source: TitleSource | None
+    title_note: str | None  # TITLE_NOTES[title_source], e.g. "summary at cutoff"
     author_login: str | None
     findings: Findings
     corrupt: bool
@@ -150,14 +160,24 @@ def findings(results: list[CheckResult]) -> Findings:
     return Findings(**counts)
 
 
-def _title(bundle: EvidenceBundle) -> str | None:
-    """Summary of the newest version of the first requirement key."""
+def _title(bundle: EvidenceBundle) -> tuple[str | None, TitleSource | None]:
+    """The case title and where it came from.
+
+    The summary of the newest version of the first key that has one. A frozen bundle rebuilds no
+    versions, so it falls back to the first non-empty line of the first key's cutoff text.
+    """
     keys = sorted({item.key for item in bundle.work_items})
     for key in keys:
         versions = sorted((v for v in bundle.versions if v.key == key), key=lambda v: v.version_no)
         if versions and versions[-1].summary:
-            return versions[-1].summary
-    return None
+            return versions[-1].summary, "requirement_version"
+    snapshot = (bundle.frozen_jira_cutoff or {}).get(keys[0]) if keys else None
+    text = snapshot.get("text") if isinstance(snapshot, dict) else None
+    if isinstance(text, str):
+        line = next((line.strip() for line in text.splitlines() if line.strip()), None)
+        if line:
+            return line, "cutoff_text"
+    return None, None
 
 
 def _author(bundle: EvidenceBundle) -> str | None:
@@ -171,6 +191,7 @@ def _author(bundle: EvidenceBundle) -> str | None:
 
 
 def _summary(bundle_hash: str, bundle: EvidenceBundle, verdict: Verdict) -> CaseSummary:
+    title, title_source = _title(bundle)
     return CaseSummary(
         bundle_hash=bundle_hash,
         repo=bundle.change.repo,
@@ -178,7 +199,9 @@ def _summary(bundle_hash: str, bundle: EvidenceBundle, verdict: Verdict) -> Case
         keys=sorted({item.key for item in bundle.work_items}),
         verdict=verdict.value,
         evaluated_at=bundle.collected_at,
-        title=_title(bundle),
+        title=title,
+        title_source=title_source,
+        title_note=TITLE_NOTES.get(title_source) if title_source else None,
         author_login=_author(bundle),
         findings=findings(verdict.results),
         corrupt=False,
@@ -195,6 +218,8 @@ def _corrupt(bundle_hash: str, error: str) -> CaseSummary:
         verdict=None,
         evaluated_at=None,
         title=None,
+        title_source=None,
+        title_note=None,
         author_login=None,
         findings=Findings(),
         corrupt=True,
