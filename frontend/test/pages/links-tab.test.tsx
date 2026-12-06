@@ -1,7 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { LinksView, SemanticRun } from "../../src/api/types";
-import { stateClass } from "../../src/pages/case/LinksTab";
+import { DENSE_DEMO_NOTE, ranDenseRankers, stateClass } from "../../src/pages/case/LinksTab";
 import caseView from "../fixtures/case-view.json";
 import linksView from "../fixtures/links-view.json";
 import replayMatch from "../fixtures/replay-match.json";
@@ -120,5 +120,25 @@ describe("Trace links tab", () => {
     document.body.innerHTML = "";
     await open(json({ error: { code: "bundle_corrupt", message: "Stored evaluation data failed validation.", details: {} } }, 422));
     expect((await within(main()).findAllByText("Stored evaluation data failed validation.")).length).toBeGreaterThan(0);
+  });
+});
+
+describe("dense demo note (opt-in dense worker)", () => {
+  const dense = runs.map((r) => ({ ...r, status: "accepted", rankers: r.rankers.map((k) => ({ ...k, state: "ok", reason: null, model_id: `${k.name}@pinned` })) }));
+
+  it("detects a run where a dense ranker ran", () => {
+    expect(ranDenseRankers(runs)).toBe(false); // the fixture: BM25 only
+    expect(ranDenseRankers(dense)).toBe(true);
+    expect(ranDenseRankers([])).toBe(false);
+  });
+
+  it("says a dense run is a demo configuration, and stays silent for BM25 only", async () => {
+    await open(json(base), json(dense));
+    expect(await within(main()).findByText(DENSE_DEMO_NOTE)).toHaveAttribute("role", "note");
+    expect(DENSE_DEMO_NOTE).toBe("Demo configuration: not the evaluated V2 configuration (BM25 only). Gate profile provisional.");
+    document.body.innerHTML = "";
+    await open(json(base));
+    await within(main()).findAllByText("BM25 only: dense rankers did not run", { selector: ".tag" });
+    expect(within(main()).queryByText(DENSE_DEMO_NOTE)).toBeNull();
   });
 });
