@@ -34,6 +34,14 @@ its title is the first non-empty line of the first key's cutoff text
 `title_source` and `title_note` are `null`. The case list and case header print `title_note`
 next to the title.
 
+`origin` says where the evidence came from, read from the bundle only: `frozen` when it holds a
+frozen Jira cutoff snapshot (`frozen_jira_cutoff`, frozen contract v4); otherwise `live` or
+`fixture` from the source mode the evaluation recorded (`explicit source mode: ...` note);
+otherwise `unknown`. It is never guessed from the repository name, so a frozen bundle from
+before contract v4 is `unknown`. `origin_label` is the text to print ("Frozen historical
+(offline)", "Live", "Fixture (sandbox)", "Origin not recorded"). A corrupt bundle is `unknown`.
+`api/comparison.py` reads the source mode through the same helper (`cases.source_mode`).
+
 **Case view.** `deciding_rule` (1 FAIL, 2 REVIEW, 3 UNKNOWN, 4 PASS) is the row of the verdict
 table the view computes; if it ever disagreed with the stored verdict the route returns
 `500 internal_error` rather than show an inconsistent page. `checks` keep the backend order

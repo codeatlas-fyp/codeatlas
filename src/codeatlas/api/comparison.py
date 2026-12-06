@@ -3,6 +3,7 @@
 from typing import Any
 
 from codeatlas.api.cases import Case
+from codeatlas.api.cases import source_mode as recorded_source_mode
 from codeatlas.bundle.canonical import canonical_bytes
 from codeatlas.bundle.hashing import effective_policy_hash, sha256_hex
 from codeatlas.schema import CheckResult
@@ -40,13 +41,7 @@ def compare_cases(left: Case, right: Case, left_id: str, right_id: str) -> dict[
     reasons: list[str] = []
 
     def source_mode(case: Case) -> str | None:
-        prefix = "explicit source mode: "
-        modes = {
-            note.removeprefix(prefix)
-            for note in case.bundle.collection_notes
-            if note.startswith(prefix) and note.removeprefix(prefix) in {"live", "fixtures"}
-        }
-        return next(iter(modes)) if len(modes) == 1 else None
+        return recorded_source_mode(case.bundle)
 
     same_target = (a.change.repo, a.change.pr_number) == (b.change.repo, b.change.pr_number)
     if not same_target:

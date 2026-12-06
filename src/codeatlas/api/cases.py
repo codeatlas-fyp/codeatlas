@@ -59,9 +59,18 @@ class _Out(BaseModel):
 
 
 TitleSource = Literal["requirement_version", "cutoff_text"]
+Origin = Literal["frozen", "live", "fixture", "unknown"]
 
 # Shown next to a title that is not a requirement version's summary (UI audit 2.2).
 TITLE_NOTES: dict[TitleSource, str] = {"cutoff_text": "summary at cutoff"}
+# Where a stored case's evidence came from (UI audit 2.3); the pages and React print these.
+ORIGIN_LABELS: dict[Origin, str] = {
+    "frozen": "Frozen historical (offline)",
+    "live": "Live",
+    "fixture": "Fixture (sandbox)",
+    "unknown": "Origin not recorded",
+}
+_SOURCE_MODE_NOTE = "explicit source mode: "
 
 
 class Findings(_Out):
@@ -89,6 +98,10 @@ class CaseSummary(_Out):
     findings: Findings
     corrupt: bool
     error: str | None
+    # frozen: the bundle holds a frozen Jira cutoff snapshot; live / fixture: the source mode the
+    # evaluation recorded; unknown: neither (never guessed from the repository name).
+    origin: Origin
+    origin_label: str  # ORIGIN_LABELS[origin]
 
 
 class Case(_Out):
@@ -180,6 +193,24 @@ def _title(bundle: EvidenceBundle) -> tuple[str | None, TitleSource | None]:
     return None, None
 
 
+def source_mode(bundle: EvidenceBundle) -> str | None:
+    """The source mode the evaluation recorded in its notes ("live" or "fixtures"), or None."""
+    modes = {
+        note.removeprefix(_SOURCE_MODE_NOTE)
+        for note in bundle.collection_notes
+        if note.startswith(_SOURCE_MODE_NOTE)
+        and note.removeprefix(_SOURCE_MODE_NOTE) in {"live", "fixtures"}
+    }
+    return next(iter(modes)) if len(modes) == 1 else None
+
+
+def origin(bundle: EvidenceBundle) -> Origin:
+    if bundle.frozen_jira_cutoff is not None:
+        return "frozen"
+    mode = source_mode(bundle)
+    return "live" if mode == "live" else "fixture" if mode == "fixtures" else "unknown"
+
+
 def _author(bundle: EvidenceBundle) -> str | None:
     """Use recorded PR identity; preserve historical display for legacy bundles."""
     if "pr_author_login" in bundle.model_fields_set:
@@ -192,6 +223,7 @@ def _author(bundle: EvidenceBundle) -> str | None:
 
 def _summary(bundle_hash: str, bundle: EvidenceBundle, verdict: Verdict) -> CaseSummary:
     title, title_source = _title(bundle)
+    where = origin(bundle)
     return CaseSummary(
         bundle_hash=bundle_hash,
         repo=bundle.change.repo,
@@ -206,6 +238,8 @@ def _summary(bundle_hash: str, bundle: EvidenceBundle, verdict: Verdict) -> Case
         findings=findings(verdict.results),
         corrupt=False,
         error=None,
+        origin=where,
+        origin_label=ORIGIN_LABELS[where],
     )
 
 
@@ -224,6 +258,8 @@ def _corrupt(bundle_hash: str, error: str) -> CaseSummary:
         findings=Findings(),
         corrupt=True,
         error=error,
+        origin="unknown",
+        origin_label=ORIGIN_LABELS["unknown"],
     )
 
 

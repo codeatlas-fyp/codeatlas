@@ -39,6 +39,7 @@
     {% if case %}
     <p class="casehead__meta">
       <span>{{ case.summary.repo }} · PR <span class="mono">#{{ case.summary.pr_number }}</span></span>
+      <span class="tag tag--muted">{{ case.summary.origin_label }}</span>
       {% if case.summary.author_login %}<span>by <strong>{{ case.summary.author_login }}</strong></span>{% endif %}
       <span>head <span class="mono">{{ short(case.bundle.change.head_sha) }}</span> → base <span class="mono">{{ short(case.bundle.change.base_sha) }}</span></span>
       <span>evaluated {{ fmt_time(case.summary.evaluated_at) }}</span>
