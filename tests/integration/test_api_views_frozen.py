@@ -74,6 +74,26 @@ def test_frozen6_history_is_labelled_and_split(frozen_case, tmp_path, source):
     assert "Jira automation" not in repr(body)
 
 
+def test_frozen_case_title_comes_from_the_cutoff_text(frozen_case, tmp_path):
+    case, repo = frozen_case
+    _history(case, source=REST, edit_at=AFTER_COMMITS)
+    bundle, folder, _ = _run(case, repo, tmp_path / "out")
+    root, bundle_hash = tmp_path / "out", folder.name
+    client, store = _client(root), CaseStore(root)
+    key = sorted({w.key for w in bundle.work_items})[0]
+    text = (bundle.frozen_jira_cutoff or {})[key]["text"]
+    first = next(line.strip() for line in text.splitlines() if line.strip())
+    summary = assert_case_view(client, store, bundle_hash)["summary"]
+    assert (summary["title"], summary["title_source"]) == (first, "cutoff_text")
+    assert summary["title_note"] == "summary at cutoff"
+    listed = next(c for c in client.get("/api/cases").json() if c["bundle_hash"] == bundle_hash)
+    assert listed == summary
+    for page in ("/", f"/cases/{bundle_hash}"):
+        html = client.get(page).text
+        assert first in html
+        assert "· summary at cutoff" in html
+
+
 def test_c9_5_undetermined_case(tmp_path: Path) -> None:
     store_root, bundle_hash = _c9_5_case(tmp_path, [("SBX-9 late fee", "late")])
     client, store = _client(store_root), CaseStore(store_root)
