@@ -6,7 +6,7 @@ Nothing here writes, collects or calls Jira, GitHub or a model: every answer com
 
 import re
 import threading
-from collections import Counter
+from collections import Counter, OrderedDict
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Literal
@@ -282,10 +282,20 @@ def _stamp(folder: Path) -> _Stamp | None:
     return (bundle.st_size, bundle.st_mtime_ns, verdict.st_size, verdict.st_mtime_ns)
 
 
+# The last few loaded cases, for the tabs of the case being viewed (UI audit 4b). Opening one
+# tab of a ~7 MB bundle called view, replay, links and semantic runs, and each loaded and
+# hash-checked the bundle again (~0.7 s each; ~26 MB once loaded). Same rule as the summaries:
+# a case is reused only while both files keep their size and modification time, and a bundle
+# that fails its check is never kept. Replay never uses it: it always reads the files again.
+_CASE_LIMIT = 4
+_CASES: "OrderedDict[str, tuple[_Stamp, Case]]" = OrderedDict()
+
+
 def clear_summary_cache() -> None:
-    """Forget every cached summary (tests)."""
+    """Forget every cached summary and loaded case (tests)."""
     with _SUMMARIES_LOCK:
         _SUMMARIES.clear()
+        _CASES.clear()
 
 
 class CaseStore:
@@ -336,6 +346,24 @@ class CaseStore:
 
     def get(self, bundle_hash: str) -> Case:
         folder = self._folder(bundle_hash)
+        stamp = _stamp(folder)
+        key = str(folder.resolve())
+        with _SUMMARIES_LOCK:
+            cached = _CASES.get(key)
+            if stamp is not None and cached is not None and cached[0] == stamp:
+                _CASES.move_to_end(key)
+                return cached[1]
+        case = self._load(folder, bundle_hash)
+        if stamp is not None:
+            with _SUMMARIES_LOCK:
+                _CASES[key] = (stamp, case)
+                _CASES.move_to_end(key)
+                while len(_CASES) > _CASE_LIMIT:
+                    _CASES.popitem(last=False)
+        return case
+
+    def _load(self, folder: Path, bundle_hash: str) -> Case:
+        """Load and verify a case from its files (the bundle hash is checked on load)."""
         try:
             bundle = load_bundle(folder)
             verdict = load_verdict(folder)

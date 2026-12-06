@@ -26,6 +26,9 @@ and the size and modification time (ns) of `bundle.json` and `verdict.json`. Bun
 hash-addressed and never rewritten, so the second call loads no bundle. Any change to either
 file misses the cache and the bundle is loaded and verified again, so a tampered bundle is
 still listed as corrupt. The cache lives in the API process and is not shared between stores.
+The last four loaded cases are kept the same way, so the tabs of one case (view, links,
+semantic runs, graph) load a ~7 MB bundle once instead of once per call. A case that fails its
+check is never kept, and `/replay` always reads and verifies the files again.
 
 **Case summary (list and case view).** `title` is the newest version's summary of the first key
 that has one (`title_source: "requirement_version"`). A frozen bundle rebuilds no versions, so
