@@ -36,9 +36,11 @@ def _client(root: Path) -> TestClient:
     return TestClient(create_app(WebSettings(bundle_dir=root)))
 
 
-def _c9_5_case(tmp_path: Path, steps: list[tuple[str, str]]) -> tuple[Path, str]:
+def _c9_5_case(
+    tmp_path: Path, steps: list[tuple[str, str]], version: str = "5"
+) -> tuple[Path, str]:
     repo, base, commits = build_pr(tmp_path / "git", steps)
-    request = dataclasses.replace(_request(1), cutoff_criteria=True, c9_rule_version="5")
+    request = dataclasses.replace(_request(1), cutoff_criteria=True, c9_rule_version=version)
     sources = ChangeSources(
         github=SyntheticGitHub(base, commits[-1][0], commits), git=LocalRepo(repo)
     )
@@ -84,6 +86,14 @@ def test_c9_5_undetermined_case(tmp_path: Path) -> None:
     assert c9["message"].startswith("UNDETERMINED:")
     # GAP-W1: the name still reads "Advisory" under C9@5; reworded only after Areej decides.
     assert c9["name"].startswith("Advisory")
+
+
+def test_c9_6_case_view_carries_the_version(tmp_path: Path) -> None:
+    store_root, bundle_hash = _c9_5_case(tmp_path, [("SBX-9 late fee", "late")], version="6")
+    client, store = _client(store_root), CaseStore(store_root)
+    assert_view_parity(client, store, bundle_hash)
+    body = assert_case_view(client, store, bundle_hash)
+    assert body["c9_rule_version"] == "6"
 
 
 def test_c9_5_mixed_two_key_case_carries_criterion_provenance(tmp_path: Path) -> None:
