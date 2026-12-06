@@ -90,6 +90,15 @@ def test_refuses_a_store_that_holds_a_stores_folder(tmp_path: Path) -> None:
 
 
 @pytest.mark.skipif(SHELL is None, reason="PowerShell is not installed")
+def test_refuses_to_build_into_a_store_that_holds_bundles(tmp_path: Path) -> None:
+    (tmp_path / "out" / ("a" * 64)).mkdir(parents=True)
+    result = _run("-C9Version", "6", "-Out", str(tmp_path / "out"))
+    assert result.returncode == 3
+    assert "already holds 1 bundle folder(s)" in result.stdout
+    assert not (tmp_path / "out" / "DEMO_STORE_README.txt").exists()
+
+
+@pytest.mark.skipif(SHELL is None, reason="PowerShell is not installed")
 def test_stops_on_a_case_without_sources(tmp_path: Path) -> None:
     (tmp_path / "eval" / "eval" / "cases" / "AF-01").mkdir(parents=True)
     result = _run(
