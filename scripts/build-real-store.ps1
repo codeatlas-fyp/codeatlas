@@ -41,18 +41,20 @@ function Get-FullPath([string]$Path) {
 }
 
 function Test-Inside([string]$Child, [string]$Parent) {
-    $c = (Get-FullPath $Child) + '\'
-    $p = (Get-FullPath $Parent) + '\'
+    # Compare with one separator style so the check also holds on Linux/macOS PowerShell (CI).
+    $c = (Get-FullPath $Child).Replace('\', '/') + '/'
+    $p = (Get-FullPath $Parent).Replace('\', '/') + '/'
     return $c.StartsWith($p, [System.StringComparison]::OrdinalIgnoreCase)
 }
 
 # Resolved here, not in param(): $PSScriptRoot is empty in parameter defaults on PowerShell 5.1.
 $RepoRoot = Get-FullPath (Join-Path $PSScriptRoot '..')
-if (-not $Repos) { $Repos = Join-Path $EvalRepo 'eval\repos' }
+# [IO.Path]::Combine, not Join-Path: Join-Path fails when the default D:\ drive does not exist.
+if (-not $Repos) { $Repos = [System.IO.Path]::Combine($EvalRepo, 'eval', 'repos') }
 $EvalRepo = Get-FullPath $EvalRepo
 $Repos = Get-FullPath $Repos
 $Out = Get-FullPath $Out
-$CasesDir = Join-Path $EvalRepo 'eval\cases'
+$CasesDir = [System.IO.Path]::Combine($EvalRepo, 'eval', 'cases')
 
 # ---- where the store may go ----
 if (Test-Inside $Out $RepoRoot) { Stop-Build "-Out $Out is inside the codeatlas repository." }
