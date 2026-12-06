@@ -5,6 +5,7 @@ Nothing here writes, collects or calls Jira, GitHub or a model: every answer com
 """
 
 import re
+import threading
 from collections import Counter
 from datetime import datetime
 from pathlib import Path
@@ -201,11 +202,53 @@ def _corrupt(bundle_hash: str, error: str) -> CaseSummary:
     )
 
 
+# Summary cache for `list_cases` (UI audit 2.1). Loading and hash-checking every ~10 MB bundle
+# on every call made the list take 10-24 s on 33 real cases. Bundles are hash-addressed and
+# never rewritten, so a summary stays valid while both files keep their size and modification
+# time. Any change to either file (a tampered byte included) misses the cache, and the bundle
+# is loaded and verified again. The stamp is taken before loading, so a file that changes while
+# it is read is verified again on the next call.
+_Stamp = tuple[int, int, int, int]
+_SUMMARIES: dict[tuple[str, str], tuple[_Stamp, "CaseSummary"]] = {}
+_SUMMARIES_LOCK = threading.Lock()
+
+
+def _stamp(folder: Path) -> _Stamp | None:
+    try:
+        bundle, verdict = (folder / BUNDLE_FILE).stat(), (folder / VERDICT_FILE).stat()
+    except OSError:
+        return None
+    return (bundle.st_size, bundle.st_mtime_ns, verdict.st_size, verdict.st_mtime_ns)
+
+
+def clear_summary_cache() -> None:
+    """Forget every cached summary (tests)."""
+    with _SUMMARIES_LOCK:
+        _SUMMARIES.clear()
+
+
 class CaseStore:
     """Read-only view of a bundle store folder."""
 
     def __init__(self, root: Path) -> None:
         self.root = root
+
+    def _summary_of(self, folder: Path) -> CaseSummary:
+        """The case-list summary of one folder, from the cache while its files are unchanged."""
+        stamp = _stamp(folder)
+        key = (str(folder.resolve()), folder.name)
+        with _SUMMARIES_LOCK:
+            cached = _SUMMARIES.get(key)
+        if stamp is not None and cached is not None and cached[0] == stamp:
+            return cached[1]
+        try:
+            summary = self.get(folder.name).summary
+        except CaseError as error:
+            summary = _corrupt(folder.name, error.message)
+        if stamp is not None:
+            with _SUMMARIES_LOCK:
+                _SUMMARIES[key] = (stamp, summary)
+        return summary
 
     def _folder(self, bundle_hash: str) -> Path:
         check_hash(bundle_hash)
@@ -222,10 +265,7 @@ class CaseStore:
         for folder in self.root.iterdir():
             if not _HASH_RE.match(folder.name) or not (folder / BUNDLE_FILE).is_file():
                 continue
-            try:
-                found.append(self.get(folder.name).summary)
-            except CaseError as error:
-                found.append(_corrupt(folder.name, error.message))
+            found.append(self._summary_of(folder))
         good = sorted(
             (c for c in found if not c.corrupt),
             key=lambda c: (c.evaluated_at, c.bundle_hash),

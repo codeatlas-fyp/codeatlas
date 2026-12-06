@@ -21,6 +21,12 @@ The field-by-field schemas are in `/openapi.json`; React generates its types fro
 
 ## Notes per route
 
+**Case list (`GET /api/cases`).** Each summary is cached in memory, keyed by the bundle hash
+and the size and modification time (ns) of `bundle.json` and `verdict.json`. Bundles are
+hash-addressed and never rewritten, so the second call loads no bundle. Any change to either
+file misses the cache and the bundle is loaded and verified again, so a tampered bundle is
+still listed as corrupt. The cache lives in the API process and is not shared between stores.
+
 **Case view.** `deciding_rule` (1 FAIL, 2 REVIEW, 3 UNKNOWN, 4 PASS) is the row of the verdict
 table the view computes; if it ever disagreed with the stored verdict the route returns
 `500 internal_error` rather than show an inconsistent page. `checks` keep the backend order
