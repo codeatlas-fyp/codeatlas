@@ -131,3 +131,11 @@ and the side panel are kept; the tab never shows source code.
 shows a small "Loading…" and never holds back the page. When a run page sees a finished
 evaluation whose bundle is not in the list, the list is loaded once more (the old list stays shown
 meanwhile).
+
+**Origin and title.** Every case card (Overview, Cases), the case header and each Compare column
+show `origin_label` as a tag, and Compare has an Origin row. A title with a `title_note` shows the
+note after it ("summary at cutoff"). Cases has an origin filter built from the origins in the
+list; React keeps no list of origins. The fixture banner says fixture mode applies to new
+evaluations only: "Fixture mode: new evaluations use recorded sandbox data. Stored cases keep
+their own origin." The case overview prints each requirement's `versions_label` and
+`approval_label` as sent.

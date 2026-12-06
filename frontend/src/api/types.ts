@@ -66,10 +66,18 @@ export interface CaseSummary {
   verdict: string | null;
   evaluated_at: string | null;
   title: string | null;
+  /** requirement_version, cutoff_text (a frozen bundle's cutoff snapshot) or null. */
+  title_source: string | null;
+  /** Text to show next to the title, e.g. "summary at cutoff"; null for none. */
+  title_note: string | null;
   author_login: string | null;
   findings: Record<string, number>;
   corrupt: boolean;
   error: string | null;
+  /** Where the evidence came from (frozen, live, fixture or unknown), read from the bundle. */
+  origin: string;
+  /** The API's label for `origin`, shown as is. */
+  origin_label: string;
 }
 
 /** Evidence chip (EvidenceChipOut). `href` is http(s) only, otherwise null. */

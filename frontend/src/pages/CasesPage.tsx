@@ -1,6 +1,7 @@
 import { Link, useSearchParams } from "react-router";
 import type { CaseSummary } from "../api/types";
 import { useCases } from "../app/cases";
+import { OriginTag, TitleNote } from "../app/caseLabels";
 import { formatUtc, shortHash } from "../app/format";
 import { PageHeader } from "../app/PageHeader";
 import { EmptyState } from "../ui/EmptyState";
@@ -29,6 +30,16 @@ export function verdictFilters(cases: CaseSummary[]): { value: string; label: st
   ];
 }
 
+/** Origin chips: All, then each origin the API returned (in API order), with the API's label. */
+export function originFilters(cases: CaseSummary[]): { value: string; label: string; count: number }[] {
+  const found = new Map<string, { label: string; count: number }>();
+  for (const item of cases) {
+    const seen = found.get(item.origin);
+    found.set(item.origin, { label: item.origin_label, count: (seen?.count ?? 0) + 1 });
+  }
+  return [{ value: ALL, label: "All origins", count: cases.length }, ...[...found].map(([value, f]) => ({ value, ...f }))];
+}
+
 /** Same fields as the classic list's search (pages._matches): hash, keys, PR, title, author, repo. */
 export function matchesSearch(summary: CaseSummary, q: string): boolean {
   const needle = q.trim().toLowerCase();
@@ -38,8 +49,9 @@ export function matchesSearch(summary: CaseSummary, q: string): boolean {
   return text.includes(needle);
 }
 
-export function filterCases(cases: CaseSummary[], verdict: string, q: string, order: string): CaseSummary[] {
+export function filterCases(cases: CaseSummary[], verdict: string, q: string, order: string, origin: string = ALL): CaseSummary[] {
   const shown = cases.filter((item) => {
+    if (origin !== ALL && item.origin !== origin) return false;
     if (verdict === CORRUPT) return isCorrupt(item) && matchesSearch(item, q);
     if (verdict !== ALL && (isCorrupt(item) || item.verdict !== verdict)) return false;
     return matchesSearch(item, q);
@@ -55,7 +67,7 @@ function CaseRow({ summary }: { summary: CaseSummary }) {
       <td><Stamp label="CORRUPT" tone="muted" /></td>
       <td className="missing">—</td>
       <td className="missing">—</td>
-      <td><Link to={`${path}/replay`}>{summary.error ?? "Bundle failed its integrity check"}</Link></td>
+      <td><Link to={`${path}/replay`}>{summary.error ?? "Bundle failed its integrity check"}</Link> <OriginTag summary={summary} /></td>
       <td className="missing">—</td>
       <td className="mono">{shortHash(summary.bundle_hash)}</td>
       <td className="missing">no verdict shown</td>
@@ -66,7 +78,7 @@ function CaseRow({ summary }: { summary: CaseSummary }) {
     <td><Stamp label={summary.verdict as string} /></td>
     <td className="mono">{summary.keys.join(", ") || <span className="missing">no key</span>}</td>
     <td className="mono">{summary.pr_number === null ? "—" : `#${summary.pr_number}`}</td>
-    <td><Link to={path}>{summary.title ? <strong>{summary.title}</strong> : <span className="missing">No title recorded</span>}</Link></td>
+    <td><Link to={path}>{summary.title ? <strong>{summary.title}</strong> : <span className="missing">No title recorded</span>}</Link><TitleNote summary={summary} /> <OriginTag summary={summary} /></td>
     <td>{summary.author_login ?? <span className="missing">—</span>}</td>
     <td className="mono">{formatUtc(summary.evaluated_at) ?? "—"}</td>
     <td><div className="row">{counts.map(([name, count]) => <Tag key={name} tone={toneOf(name)}>{name} {count}</Tag>)}</div></td>
@@ -79,11 +91,13 @@ export function CasesPage() {
   const verdict = params.get("verdict") ?? ALL;
   const q = params.get("q") ?? "";
   const order = params.get("order") === "oldest" ? "oldest" : "newest";
+  const origin = params.get("origin") ?? ALL;
 
   function update(next: Record<string, string>) {
-    const merged = { verdict, q, order, ...next };
+    const merged = { verdict, q, order, origin, ...next };
     const query: Record<string, string> = {};
     if (merged.verdict !== ALL) query.verdict = merged.verdict;
+    if (merged.origin !== ALL) query.origin = merged.origin;
     if (merged.q) query.q = merged.q;
     if (merged.order !== "newest") query.order = merged.order;
     setParams(query, { replace: true });
@@ -101,19 +115,26 @@ export function CasesPage() {
     {cases.state === "error" && <ErrorNote error={cases.error} />}
     {cases.state === "ready" && (cases.data.length === 0
       ? <EmptyState title="No cases yet" actions={<Link className="btn" to="/evaluate">Evaluate a pull request</Link>}>Evaluate a pull request and its bundle appears here.</EmptyState>
-      : <CaseTable cases={cases.data} verdict={verdict} q={q} order={order} update={update} />)}
+      : <CaseTable cases={cases.data} verdict={verdict} q={q} order={order} origin={origin} update={update} />)}
   </>;
 }
 
-function CaseTable({ cases, verdict, q, order, update }: { cases: CaseSummary[]; verdict: string; q: string; order: string; update: (next: Record<string, string>) => void }) {
+function CaseTable({ cases, verdict, q, order, origin, update }: { cases: CaseSummary[]; verdict: string; q: string; order: string; origin: string; update: (next: Record<string, string>) => void }) {
   const filters = verdictFilters(cases);
   const active = filters.some((f) => f.value === verdict) ? verdict : ALL;
-  const shown = filterCases(cases, active, q, order);
+  const origins = originFilters(cases);
+  const activeOrigin = origins.some((f) => f.value === origin) ? origin : ALL;
+  const shown = filterCases(cases, active, q, order, activeOrigin);
   return <>
     <div className="between" style={{ marginBottom: 14 }}>
       <div className="filters" role="group" aria-label="Filter by verdict" style={{ margin: 0 }}>
         {filters.map((f) => <button key={f.value} type="button" className="fchip" aria-pressed={active === f.value} onClick={() => update({ verdict: f.value })}>
           {f.value === ALL || f.value === CORRUPT ? f.label : <Stamp label={f.label} size="sm" />}<span className="n">{f.count}</span>
+        </button>)}
+      </div>
+      <div className="filters" role="group" aria-label="Filter by origin" style={{ margin: 0 }}>
+        {origins.map((f) => <button key={f.value} type="button" className="fchip" aria-pressed={activeOrigin === f.value} onClick={() => update({ origin: f.value })}>
+          {f.label}<span className="n">{f.count}</span>
         </button>)}
       </div>
       <label className="row meta">Order <select className="input" value={order} onChange={(e) => update({ order: e.target.value })}>
@@ -122,7 +143,7 @@ function CaseTable({ cases, verdict, q, order, update }: { cases: CaseSummary[];
     </div>
     <p className="sr-only" role="status">{shown.length} of {cases.length} cases shown</p>
     {shown.length === 0
-      ? <EmptyState title="No cases match" actions={<button type="button" className="btn ghost" onClick={() => update({ verdict: ALL, q: "" })}>Clear filters</button>}>Change the search or the verdict filter.</EmptyState>
+      ? <EmptyState title="No cases match" actions={<button type="button" className="btn ghost" onClick={() => update({ verdict: ALL, q: "", origin: ALL })}>Clear filters</button>}>Change the search, the verdict filter or the origin filter.</EmptyState>
       : <div className="card" style={{ padding: "8px 10px" }}><div className="tablebox"><table>
         <caption className="sr-only">Stored cases</caption>
         <thead><tr><th scope="col">Verdict</th><th scope="col">Requirements</th><th scope="col">PR</th><th scope="col">Title</th><th scope="col">Author</th><th scope="col">Evaluated</th><th scope="col">Checks</th></tr></thead>

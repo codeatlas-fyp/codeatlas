@@ -10,6 +10,7 @@ import { Stamp } from "../ui/Stamp";
 import { Tag } from "../ui/Tag";
 import { toneOf } from "../ui/tone";
 import type { CaseContext } from "./caseContext";
+import { OriginTag, TitleNote } from "./caseLabels";
 import { CaseTabs } from "./CaseTabs";
 import { formatUtc, shortHash } from "./format";
 import { Crumbs, PageHeader } from "./PageHeader";
@@ -24,8 +25,8 @@ function CaseHead({ view }: { view: CaseView }) {
   return <div className="casehead">
     <Stamp label={view.verdict} size="lg" />
     <div className="grow">
-      <div className="meta mono">{where.join(" · ")}</div>
-      {summary.title ? <h1>{summary.title}</h1> : <h1 className="missing">No title recorded</h1>}
+      <div className="row"><span className="meta mono">{where.join(" · ")}</span><OriginTag summary={summary} /></div>
+      {summary.title ? <h1>{summary.title}<TitleNote summary={summary} /></h1> : <h1 className="missing">No title recorded</h1>}
       <div className="meta">{when.join(" · ")}</div>
     </div>
     {counts.length > 0 && <div className="row" aria-label="Findings">{counts.map(([name, count]) => <Tag key={name} tone={toneOf(name)}>{name} {count}</Tag>)}</div>}

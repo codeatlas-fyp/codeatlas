@@ -5,11 +5,10 @@ import { isFixtureMode, SetupProvider, useSetup } from "./setup";
 import { Sidebar } from "./Sidebar";
 
 /**
- * Wording from the approved mock-up. The Jinja setup page says it differently and
- * names a Jira project, so it cannot be copied into src/. Listed as a wording gap:
- * ideally /api/setup sends this text.
+ * Fixture mode is the mode of new evaluations only: stored cases keep the origin their bundle
+ * records (UI audit 3.3). Listed as a wording gap: ideally /api/setup sends this text.
  */
-export const FIXTURE_BANNER = "Fixture mode: recorded sandbox data, no live Jira or GitHub calls. Credential forms are hidden.";
+export const FIXTURE_BANNER = "Fixture mode: new evaluations use recorded sandbox data. Stored cases keep their own origin.";
 
 function Frame() {
   const fixtures = isFixtureMode(useSetup());

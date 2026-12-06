@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router";
 import { getCaseView, getLinksView, getReplay } from "../api/endpoints";
 import type { CaseSummary, CaseView, LinksView, ReplayOutcome } from "../api/types";
 import { useCases } from "../app/cases";
+import { OriginTag } from "../app/caseLabels";
 import { formatUtc, shortHash } from "../app/format";
 import { PageHeader } from "../app/PageHeader";
 import { replayState } from "../app/replay";
@@ -24,6 +25,7 @@ export function compareRows(a: Side, b: Side): Row[] {
   const rule = (v: CaseView) => { const r = v.rules.find((x) => x.applied); return r ? `Rule ${r.index}: ${r.text}` : "not recorded"; };
   const rows: Row[] = [
     { label: "Verdict", a: a.view.verdict, b: b.view.verdict, showA: <Stamp label={a.view.verdict} />, showB: <Stamp label={b.view.verdict} /> },
+    { label: "Origin", a: a.view.summary.origin_label, b: b.view.summary.origin_label, showA: <OriginTag summary={a.view.summary} />, showB: <OriginTag summary={b.view.summary} /> },
     { label: "Deciding rule", a: rule(a.view), b: rule(b.view) },
     { label: "Reason", a: a.view.reason, b: b.view.reason },
     { label: "Replay", a: replayState(a.replay).label, b: replayState(b.replay).label,
@@ -96,6 +98,9 @@ export function ComparePage() {
 }
 
 function CompareTable({ a, b, hashA, hashB }: { a: Side; b: Side; hashA: string; hashB: string }) {
+  const head = (side: Side, hash: string, label: string) => <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 4 }}>
+    <Link to={`/cases/${encodeURIComponent(hash)}`}>{label} · {shortHash(hash, 8)}</Link><OriginTag summary={side.view.summary} />
+  </div>;
   const rows = compareRows(a, b);
   const differing = rows.filter((r) => r.a !== r.b).length;
   return <section className="card" aria-labelledby="cmp-h">
@@ -104,8 +109,8 @@ function CompareTable({ a, b, hashA, hashB }: { a: Side; b: Side; hashA: string;
     {hashA === hashB && <p className="note">Both sides are the same case.</p>}
     <div className="tablebox"><table className="compare">
       <thead><tr><th scope="col">Value</th>
-        <th scope="col"><Link to={`/cases/${encodeURIComponent(hashA)}`}>First · {shortHash(hashA, 8)}</Link></th>
-        <th scope="col"><Link to={`/cases/${encodeURIComponent(hashB)}`}>Second · {shortHash(hashB, 8)}</Link></th>
+        <th scope="col">{head(a, hashA, "First")}</th>
+        <th scope="col">{head(b, hashB, "Second")}</th>
         <th scope="col"><span className="sr-only">Difference</span></th></tr></thead>
       <tbody>{rows.map((row) => {
         const differs = row.a !== row.b;

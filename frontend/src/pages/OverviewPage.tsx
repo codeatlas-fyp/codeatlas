@@ -2,6 +2,7 @@ import { Link } from "react-router";
 import { getEvaluationStages, listEvaluations } from "../api/endpoints";
 import type { CaseSummary, EvaluationStages, EvaluationSummary } from "../api/types";
 import { useCases } from "../app/cases";
+import { OriginTag, TitleNote } from "../app/caseLabels";
 import { dayLabel, formatUtc, shortHash } from "../app/format";
 import { PageHeader } from "../app/PageHeader";
 import { useResource, type Resource } from "../hooks/useResource";
@@ -34,7 +35,7 @@ function CaseCard({ summary }: { summary: CaseSummary }) {
   if (corrupt) {
     return <Disclosure level={1} summary={<>
       <Stamp label="CORRUPT" tone="muted" />
-      <div className="grow"><div className="meta mono">{shortHash(summary.bundle_hash)}</div><h3>{summary.error ?? summary.title ?? shortHash(summary.bundle_hash)}</h3></div>
+      <div className="grow"><div className="row"><span className="meta mono">{shortHash(summary.bundle_hash)}</span><OriginTag summary={summary} /></div><h3>{summary.error ?? summary.title ?? shortHash(summary.bundle_hash)}</h3></div>
     </>}>
       <Link className="btn ghost" to={`${path}/replay`} style={{ alignSelf: "flex-start" }}>Open replay</Link>
     </Disclosure>;
@@ -42,8 +43,8 @@ function CaseCard({ summary }: { summary: CaseSummary }) {
   return <Disclosure level={1} summary={<>
     <Stamp label={summary.verdict ?? ""} />
     <div className="grow">
-      {where && <div className="meta mono">{where}</div>}
-      {summary.title ? <h3>{summary.title}</h3> : <h3 className="missing">No title recorded</h3>}
+      <div className="row">{where && <span className="meta mono">{where}</span>}<OriginTag summary={summary} /></div>
+      {summary.title ? <h3>{summary.title}<TitleNote summary={summary} /></h3> : <h3 className="missing">No title recorded</h3>}
       {when && <div className="meta">{when}</div>}
     </div>
     {counts.length > 0 && <div className="row">{counts.map(([name, count]) => <Tag key={name} tone={toneOf(name)}>{name} {count}</Tag>)}</div>}
