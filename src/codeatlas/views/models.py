@@ -196,13 +196,26 @@ _TONE_ORDER = {"fail": 0, "review": 1, "unknown": 2, "pass": 3, "muted": 4}
 
 
 @dataclass(frozen=True)
+class RequirementRef:
+    """One requirement key of a case, as the case page lists it."""
+
+    key: str
+    versions: int
+    # Whether the newest version is approved. None when it cannot be known: a frozen key whose
+    # versions are not rebuilt has only a cutoff snapshot (UI audit 2.4, GAP-V1).
+    latest_approved: bool | None
+    versions_label: str  # "2 versions", or "cutoff snapshot · versions not rebuilt"
+    approval_label: str  # "latest approved", "latest not approved" or "approval unknown"
+
+
+@dataclass(frozen=True)
 class CaseDetailView:
     checks: list[CheckView]
     counts: dict[str, int]
     rule_applied: int  # 1-4, row of the verdict truth table that decided
     reason: str
     evidence_counts: dict[str, int]
-    requirements: list[tuple[str, int, bool]]  # key, versions, latest version approved
+    requirements: list[RequirementRef]
     notes: list[str]
 
 
@@ -230,12 +243,43 @@ def _reason(rule: int, checks: list[CheckView]) -> str:
     return "Every required check was satisfied."
 
 
-def _latest_approved(bundle: EvidenceBundle, key: str) -> bool:
+FROZEN_VERSIONS_LABEL = "cutoff snapshot · versions not rebuilt"
+APPROVAL_LABELS = {True: "latest approved", False: "latest not approved", None: "approval unknown"}
+
+
+def _cutoff_only(bundle: EvidenceBundle, key: str) -> bool:
+    """A frozen key with a cutoff snapshot and no rebuilt requirement versions."""
+    return key in (bundle.frozen_jira_cutoff or {}) and not any(
+        v.key == key for v in bundle.versions
+    )
+
+
+def versions_label(bundle: EvidenceBundle, key: str) -> str:
+    if _cutoff_only(bundle, key):
+        return FROZEN_VERSIONS_LABEL
+    n = len([v for v in bundle.versions if v.key == key])
+    return f"{n} version" + ("" if n == 1 else "s")
+
+
+def _latest_approved(bundle: EvidenceBundle, key: str) -> bool | None:
+    if _cutoff_only(bundle, key):
+        return None  # no versions and no approval history: unknown, not "not approved"
     versions = sorted((v for v in bundle.versions if v.key == key), key=lambda v: v.version_no)
     facts = _facts(bundle, key)
     if not versions or facts is None:
         return False
     return bool(_approvals_in(facts, versions[-1]))
+
+
+def requirement_ref(bundle: EvidenceBundle, key: str) -> RequirementRef:
+    approved = _latest_approved(bundle, key)
+    return RequirementRef(
+        key=key,
+        versions=len([v for v in bundle.versions if v.key == key]),
+        latest_approved=approved,
+        versions_label=versions_label(bundle, key),
+        approval_label=APPROVAL_LABELS[approved],
+    )
 
 
 def case_detail(case: Case) -> CaseDetailView:
@@ -270,10 +314,7 @@ def case_detail(case: Case) -> CaseDetailView:
             "Reviews": len(bundle.reviews),
             "Changed functions": len([c for c in bundle.changed if c.entity_id]),
         },
-        requirements=[
-            (key, len([v for v in bundle.versions if v.key == key]), _latest_approved(bundle, key))
-            for key in case.summary.keys
-        ],
+        requirements=[requirement_ref(bundle, key) for key in case.summary.keys],
         notes=list(bundle.collection_notes),
     )
 
@@ -747,11 +788,6 @@ class LinksView:
     state_counts: dict[str, int] = field(default_factory=dict)
 
 
-def _versions_label(bundle: EvidenceBundle, key: str) -> str:
-    n = len([v for v in bundle.versions if v.key == key])
-    return f"{n} version" + ("" if n == 1 else "s")
-
-
 def _entity_label(entity_id: str) -> str:
     parts = entity_id.split(".")
     return ".".join(parts[-2:]) + "()" if len(parts) > 1 else entity_id
@@ -773,7 +809,7 @@ def links_view(case: Case, links: list[TraceLink]) -> LinksView:
 
     height = max(1, len(keys), len(changed_ids)) * (node_h + gap) + top
     left = [
-        GraphNode(k, k, _versions_label(bundle, k), lx, y, lw, node_h)
+        GraphNode(k, k, versions_label(bundle, k), lx, y, lw, node_h)
         for k, y in zip(keys, ys(len(keys)), strict=True)
     ]
 

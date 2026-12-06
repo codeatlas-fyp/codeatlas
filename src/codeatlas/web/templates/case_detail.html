@@ -66,9 +66,9 @@
 
     <div class="card">
       <h2 class="label">Requirement{{ 's' if view.requirements|length != 1 else '' }}</h2>
-      {% for key, n, approved in view.requirements %}
-      <a class="req" href="/cases/{{ case.summary.bundle_hash }}/requirements/{{ key|urlencode }}">
-        <span class="stack"><span class="mono strong key">{{ key }}</span><span class="small muted">{{ n }} version{{ '' if n == 1 else 's' }} · latest {{ 'approved' if approved else 'not approved' }}</span></span>
+      {% for r in view.requirements %}
+      <a class="req" href="/cases/{{ case.summary.bundle_hash }}/requirements/{{ r.key|urlencode }}">
+        <span class="stack"><span class="mono strong key">{{ r.key }}</span><span class="small muted">{{ r.versions_label }} · {{ r.approval_label }}</span></span>
         <span class="small key">Timeline →</span>
       </a>
       {% else %}

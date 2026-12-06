@@ -46,7 +46,11 @@ before contract v4 is `unknown`. `origin_label` is the text to print ("Frozen hi
 table the view computes; if it ever disagreed with the stored verdict the route returns
 `500 internal_error` rather than show an inconsistent page. `checks` keep the backend order
 (violated, missing evidence, satisfied, not checked). A check that did not run in the ruleset
-has `outcome`, `severity` and `required` set to `null`.
+has `outcome`, `severity` and `required` set to `null`. Each of `requirements` carries the
+page's `versions_label` and `approval_label`. A frozen key with a cutoff snapshot and no rebuilt
+versions has `versions_label: "cutoff snapshot · versions not rebuilt"`, `latest_approved: null`
+and `approval_label: "approval unknown"` (not `false` / "not approved"); the links view uses the
+same `versions_label`. Other keys keep "N versions" and "latest approved" / "latest not approved".
 
 **Requirement view.** Events keep the page order; `at` is UTC and `at_label` is the page's text.
 Version bands give `first_event_index` and `last_event_index` instead of grid columns.
@@ -85,8 +89,7 @@ Every `/api` error has one shape: `{"error": {"code", "message", "details"}}`.
 
 ## Open gaps (not changed in A1; need a team decision)
 
-- **GAP-V1** `latest_approved` is `false` for a key with no stored versions (every frozen6 key),
-  as on the page. Proposed: `null` and "not recorded". Areej decides the wording.
+- **GAP-V1** Resolved by the UI audit (2.4): see the case view notes.
 - **GAP-W1** The C9 name still says "Advisory" under C9@5, where C9 can block PASS.
 - **GAP-P1** Evidence notes, timeline details and implementer names fall back to the commit
   author's git email when the commit has no GitHub login. The pages already show this; the

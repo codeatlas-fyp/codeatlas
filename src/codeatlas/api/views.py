@@ -130,9 +130,11 @@ class VerdictRuleOut(_Out):
 class RequirementRefOut(_Out):
     key: str
     versions: int
-    # The page's "latest approved" value, unchanged. It is false (not null) for a key with no
-    # stored versions, e.g. every frozen6 key; plan GAP-V1 proposes null there (Areej decides).
+    # Whether the newest version is approved, as the page shows it. null ("approval unknown")
+    # for a frozen key with a cutoff snapshot and no rebuilt versions (UI audit 2.4, GAP-V1).
     latest_approved: bool | None
+    versions_label: str  # e.g. "2 versions" or "cutoff snapshot · versions not rebuilt"
+    approval_label: str  # "latest approved", "latest not approved" or "approval unknown"
     frozen_history: bool
 
 
@@ -196,12 +198,14 @@ def get_case_view(bundle_hash: str, store: Store) -> CaseViewV1:
         evidence_counts=[NamedCount(name=k, count=v) for k, v in view.evidence_counts.items()],
         requirements=[
             RequirementRefOut(
-                key=key,
-                versions=versions,
-                latest_approved=approved,
-                frozen_history=frozen_history(bundle, key) is not None,
+                key=r.key,
+                versions=r.versions,
+                latest_approved=r.latest_approved,
+                versions_label=r.versions_label,
+                approval_label=r.approval_label,
+                frozen_history=frozen_history(bundle, r.key) is not None,
             )
-            for key, versions, approved in view.requirements
+            for r in view.requirements
         ],
         policy_source=bundle.policy_source,
         policy_hash=bundle.effective_policy_hash,
