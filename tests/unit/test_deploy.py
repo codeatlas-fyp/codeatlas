@@ -252,13 +252,60 @@ def test_default_build_runs_exactly_the_default_uv_sync_commands(value: str) -> 
     assert all("hf-cache" not in _command(b, value) for b in _run_blocks())
 
 
-def test_dense_build_installs_the_embedding_stack_and_its_cache_folder() -> None:
+CPU_EXCLUDES = "$(python scripts/docker_excludes.py --cpu-torch uv.lock)"
+
+
+def test_dense_build_installs_the_embedding_stack_with_cpu_torch_and_no_cache() -> None:
     blocks = _run_blocks()
     syncs = [_command(b, "true") for b in blocks if "uv sync" in b]
-    assert syncs == [s.split(" $(")[0] for s in DEFAULT_SYNCS]  # the same sync, no excludes
+    assert syncs[0] == (
+        f"UV_NO_CACHE=1 uv sync --locked --no-dev --no-install-project {CPU_EXCLUDES}"
+    )
+    # The pinned CPU wheel goes in after the last sync, so no later sync puts the CUDA build back.
+    assert syncs[1] == (
+        f"UV_NO_CACHE=1 uv sync --locked --no-dev {CPU_EXCLUDES} "
+        '&& printf \'torch @ %s --hash=sha256:%s\\n\' "$TORCH_CPU_WHEEL" "$TORCH_CPU_SHA256" '
+        "> /tmp/torch-cpu.txt "
+        "&& UV_NO_CACHE=1 uv pip install --no-deps --require-hashes -r /tmp/torch-cpu.txt "
+        "&& rm /tmp/torch-cpu.txt"
+    )
     assert "mkdir -p /data/hf-cache && chown codeatlas:codeatlas /data/hf-cache" in [
         _command(b, "true") for b in blocks
     ]
+
+
+def test_dense_torch_wheel_is_the_cpu_build_of_the_locked_version_pinned_by_hash() -> None:
+    import re
+    import tomllib
+
+    lines = (ROOT / "Dockerfile").read_text(encoding="utf-8").splitlines()
+    wheel = next(x for x in lines if x.startswith("ARG TORCH_CPU_WHEEL=")).split("=", 1)[1]
+    digest = next(x for x in lines if x.startswith("ARG TORCH_CPU_SHA256=")).split("=", 1)[1]
+    lock = tomllib.loads((ROOT / "uv.lock").read_text(encoding="utf-8"))
+    locked = next(p["version"] for p in lock["package"] if p["name"] == "torch")
+    assert wheel == (
+        "https://download-r2.pytorch.org/whl/cpu/"
+        f"torch-{locked}%2Bcpu-cp312-cp312-manylinux_2_28_x86_64.whl"
+    )
+    assert re.fullmatch(r"[0-9a-f]{64}", digest)
+
+
+def test_cpu_torch_excludes_only_torch_and_its_cuda_packages() -> None:
+    names = excludes.cpu_torch_excludes(ROOT / "uv.lock")
+    assert "torch" in names
+    assert all(n == "torch" or excludes.is_cuda(n) for n in names)
+    assert {"triton", "nvidia-cublas", "nvidia-cudnn-cu13", "cuda-toolkit"} <= set(names)
+    # torch's own dependencies stay installed from the lockfile.
+    for kept in ("sympy", "networkx", "filelock", "jinja2", "fsspec", "typing-extensions"):
+        assert kept not in names
+    assert "sentence-transformers" not in names and "transformers" not in names
+
+
+def test_excludes_cli_cpu_torch_mode(capsys: pytest.CaptureFixture[str]) -> None:
+    assert excludes.main(["docker_excludes.py", "--cpu-torch", str(ROOT / "uv.lock")]) == 0
+    printed = capsys.readouterr().out.split()
+    assert printed[::2] == ["--no-install-package"] * (len(printed) // 2)
+    assert printed[1::2] == excludes.cpu_torch_excludes(ROOT / "uv.lock")
 
 
 def test_dense_compose_override_changes_only_the_worker() -> None:
