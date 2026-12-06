@@ -44,7 +44,7 @@ def test_case_summary_latest_approved_follows_authority() -> None:
     """REP-011: the case summary said latest approved=True for an unauthorized-only move."""
     from codeatlas.web.views import case_detail
 
-    unauthorized = {key: ok for key, _, ok in case_detail(_case(False)).requirements}
-    authorized = {key: ok for key, _, ok in case_detail(_case(True)).requirements}
+    unauthorized = {r.key: r.latest_approved for r in case_detail(_case(False)).requirements}
+    authorized = {r.key: r.latest_approved for r in case_detail(_case(True)).requirements}
     assert unauthorized["SBX-2"] is False
     assert authorized["SBX-2"] is True
