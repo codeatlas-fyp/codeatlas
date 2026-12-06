@@ -94,6 +94,28 @@ def test_frozen_case_title_comes_from_the_cutoff_text(frozen_case, tmp_path):
         assert "· summary at cutoff" in html
 
 
+def test_frozen_case_origin_is_frozen(frozen_case, tmp_path):
+    case, repo = frozen_case
+    _history(case, source=REST, edit_at=AFTER_COMMITS)  # contract v4: a cutoff snapshot
+    _, folder, _ = _run(case, repo, tmp_path / "out")
+    root, bundle_hash = tmp_path / "out", folder.name
+    client, store = _client(root), CaseStore(root)
+    summary = assert_case_view(client, store, bundle_hash)["summary"]
+    assert (summary["origin"], summary["origin_label"]) == ("frozen", "Frozen historical (offline)")
+    for page in ("/", f"/cases/{bundle_hash}"):
+        assert "Frozen historical (offline)" in client.get(page).text
+
+
+def test_a_frozen_bundle_without_a_cutoff_snapshot_has_no_recorded_origin(frozen_case, tmp_path):
+    # Before contract v4 a frozen bundle stores no cutoff snapshot and no source mode, so its
+    # origin is not recorded; it is never guessed.
+    case, repo = frozen_case
+    bundle, folder, _ = _run(case, repo, tmp_path / "out")
+    assert bundle.frozen_jira_cutoff is None
+    summary = CaseStore(tmp_path / "out").get(folder.name).summary
+    assert (summary.origin, summary.origin_label) == ("unknown", "Origin not recorded")
+
+
 def test_c9_5_undetermined_case(tmp_path: Path) -> None:
     store_root, bundle_hash = _c9_5_case(tmp_path, [("SBX-9 late fee", "late")])
     client, store = _client(store_root), CaseStore(store_root)
